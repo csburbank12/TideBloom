@@ -1,8 +1,8 @@
 {
-  "name": "tidebloom",
+  "name": "reefturn",
   "version": "1.0.0",
   "private": true,
-  "description": "Tidebloom: draw chains of glowing sea creatures and choose which way the tide falls.",
+  "description": "Reefturn: draw chains of glowing sea creatures and choose which way the tide falls.",
   "scripts": {
     "sync": "cap sync",
     "assets": "capacitor-assets generate --iconBackgroundColor \"#041a33\" --iconBackgroundColorDark \"#041a33\" --splashBackgroundColor \"#041a33\" --splashBackgroundColorDark \"#041a33\"",
@@ -13,7 +13,8 @@
     "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^9.1.0",
     "@capacitor/haptics": "^9.0.0",
-    "@capacitor/ios": "^9.1.0"
+    "@capacitor/ios": "^9.1.0",
+    "@capacitor/share": "^9.0.2"
   },
   "devDependencies": {
     "@capacitor/assets": "^4.0.0",

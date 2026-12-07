@@ -1,5 +1,5 @@
 /* ============================================================
-   TIDEBLOOM CONTENT — worlds, creatures, levels, modes.
+   REEFTURN CONTENT — worlds, creatures, levels, modes.
    Levels are generated deterministically from their index; move limits and
    star thresholds come from bot calibration (tools/calibrate.js → CAL).
    ============================================================ */
@@ -14,7 +14,7 @@
     { color: '#ffcf33', light: '#fff4b5', dark: '#b8740a' },   // 1 yellow
     { color: '#43dd7a', light: '#c6ffd8', dark: '#127a3a' },   // 2 green
     { color: '#3aa8ff', light: '#c2e7ff', dark: '#0b4f9c' },   // 3 blue
-    { color: '#b07bff', light: '#eadbff', dark: '#5426a8' },   // 4 purple
+    { color: '#845aed', light: '#e3d9ff', dark: '#3e1c96' },   // 4 purple: deep enough to tell from blue with red-green colour blindness
     { color: '#ff8c3a', light: '#ffd9bb', dark: '#ad4706' },   // 5 orange
   ];
   const CAST = [
@@ -87,7 +87,7 @@
     { name: 'Frostfin', shape: 'seahorse', color: '#9fe9ff', light: '#effdff', dark: '#2a7fa8', lore: 'Carves the glaciers into slides for younger Bloomlings.' },
     { name: 'Nyx the Lanternstar', shape: 'star', color: '#ffe08a', light: '#fff7d6', dark: '#a8781a', lore: 'Lights the way through the Midnight Sea, one pearl at a time.' },
     { name: 'The Leviathan', shape: 'puffer', color: '#ff9a4a', light: '#ffe0c2', dark: '#9a3c08', lore: 'Not a monster after all. It was lonely, and now it has friends.' },
-    { name: 'Tidebloom', shape: 'prism', color: '#6effe0', light: '#e6fff9', dark: '#1a8f80', lore: 'The heart of the ocean, blooming again because of you.' },
+    { name: 'The Reefheart', shape: 'prism', color: '#6effe0', light: '#e6fff9', dark: '#1a8f80', lore: 'The heart of the ocean, blooming again because of you.' },
   ];
 
   const SPECIALS = [
@@ -297,6 +297,25 @@
     d = d || new Date();
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   }
+  /* weeks run Monday to Sunday in the player's own time zone; keys are local dates, so DST never moves a day */
+  function parseKey(k) { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12); }
+  function weekKey(dateKey) {
+    const d = parseKey(dateKey), back = (d.getDay() + 6) % 7;   // days since Monday
+    d.setDate(d.getDate() - back);
+    return localDateKey(d);
+  }
+  function weekDays(dateKey) {
+    const d = parseKey(weekKey(dateKey)), out = [];
+    for (let i = 0; i < 7; i++) { out.push(localDateKey(d)); d.setDate(d.getDate() + 1); }
+    return out;
+  }
+  // a pearl for every week with PEARL_DAYS finished Daily Tides; pearls are never taken away
+  const PEARL_DAYS = 3;
+  function dailyPearls(daily) {
+    const weeks = {};
+    for (const k of Object.keys(daily || {})) if (/^\d{4}-\d{2}-\d{2}$/.test(k)) { const w = weekKey(k); weeks[w] = (weeks[w] || 0) + 1; }
+    return Object.values(weeks).filter(n => n >= PEARL_DAYS).length;
+  }
   function dailyConfig(dateKey) {
     const seed = hashString('tidebloom-daily-' + dateKey);
     const rng = new RNG(seed);
@@ -335,7 +354,7 @@
 
   // identifies this set of One Move boards, so progress saved against an older set is not shown on new boards
   const ONE_MOVE_SET = 'om' + hashString(ONE_MOVE.map(p => p.seed).join(',')).toString(36);
-  root.TideContent = { ONE_MOVE_SET, BLOOMLINGS, CAST, CLASSIC, castKeys, setCast, WORLDS, GUARDIANS, SPECIALS, RECIPES, LEVEL_COUNT, SURGE_FROM, LOOP_LESSON, buildLevel, engineFor, dailyConfig, localDateKey, ENDLESS, endlessDepth, endlessTune, ONE_MOVE, ONE_MOVE_TIERS, oneMoveEngine, setCal: c => { for (let i = 0; i < c.length; i++) (CAL_OVERRIDE[i] = c[i]); } };
+  root.TideContent = { weekKey, weekDays, dailyPearls, PEARL_DAYS, ONE_MOVE_SET, BLOOMLINGS, CAST, CLASSIC, castKeys, setCast, WORLDS, GUARDIANS, SPECIALS, RECIPES, LEVEL_COUNT, SURGE_FROM, LOOP_LESSON, buildLevel, engineFor, dailyConfig, localDateKey, ENDLESS, endlessDepth, endlessTune, ONE_MOVE, ONE_MOVE_TIERS, oneMoveEngine, setCal: c => { for (let i = 0; i < c.length; i++) (CAL_OVERRIDE[i] = c[i]); } };
   const CAL_OVERRIDE = [];
   // allow tools to inject calibration without editing the file
   const _build = buildLevel;

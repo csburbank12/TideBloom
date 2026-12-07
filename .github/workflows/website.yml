@@ -1,4 +1,4 @@
-# Publishes the Tidebloom website to GitHub Pages every time you push to main.
+# Publishes the Reefturn website to GitHub Pages every time you push to main.
 # One-time setup: repository Settings > Pages > Build and deployment > Source: GitHub Actions,
 # then Actions > Website > Run workflow. Until Pages is on, runs finish with a reminder instead of failing.
 # Optional: set a repository variable SUPPORT_EMAIL (Settings > Secrets and variables > Actions > Variables)

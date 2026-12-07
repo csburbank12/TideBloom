@@ -1,13 +1,15 @@
-# Tidebloom
+# Reefturn
 
-A calm, clever puzzle game on a glowing reef. Draw through three or more matching sea creatures, then choose which way the tide falls.
+A calm, clever puzzle game on a glowing reef. (Formerly Tidebloom: the repository, the app ID `com.chrisburbank.tidebloom`, save keys and the Android key keep that name; everything players see says Reefturn.)
+
+Draw through three or more matching sea creatures, then choose which way the tide falls.
 
 One game file, three places to play:
 
 | Where | What builds it | Native extras |
 |---|---|---|
-| iPhone app | Codemagic workflow `tidebloom-ios` → App Store Connect / TestFlight | Real haptics (Capacitor Haptics), full-screen play with edge swipes deferred so chains near the edge stay in the game |
-| Android app | Codemagic workflow `tidebloom-android` → an `.aab` you upload to Google Play | Vibration, Back button that closes dialogs, pauses a level or steps back before it ever quits (Capacitor App) |
+| iPhone app | Codemagic workflow `reefturn-ios` → App Store Connect / TestFlight | Real haptics (Capacitor Haptics), the native share sheet (Capacitor Share), full-screen play with edge swipes deferred so chains near the edge stay in the game |
+| Android app | Codemagic workflow `reefturn-android` → an `.aab` you upload to Google Play | Vibration, the native share sheet, Back button that closes dialogs, pauses a level or steps back before it ever quits (Capacitor App) |
 | Website | GitHub Actions workflow `Website` → GitHub Pages | Home page, privacy and support page, and the game at `/play/`, installable and playable offline |
 
 The game itself is `www/index.html`, built from the sources in `game/src`. It checks where it is running and turns the right extras on.
@@ -26,6 +28,8 @@ You don't need a Mac or Android Studio. Codemagic builds both apps in the cloud 
 | Support contact on the website | Repository variable `SUPPORT_EMAIL` (Settings > Secrets and variables > Actions > Variables). Without it the page links to GitHub Issues. |
 | Website pages | `site/index.html` (home), `site/privacy/index.html` (privacy and support) |
 | Store text, keywords, age rating and privacy answers | `STORE-LISTING.md` |
+| Store screenshots, Play icon and feature graphic, trailer and App Store preview video | `store/` (film a new trailer with `game/tools/trailer.py`) |
+| Link in shared results from the apps | `SITE_URL` near the top of the Share section in `game/src/ui.js` (the website uses its own address) |
 | App ID / package name | `capacitor.config.json`, `ios/App/App.xcodeproj/project.pbxproj`, `android/app/build.gradle`, `codemagic.yaml` (all `com.chrisburbank.tidebloom`) |
 | Version shown in the stores | iPhone: `MARKETING_VERSION` in `ios/App/App.xcodeproj/project.pbxproj`. Android: `versionName` in `android/app/build.gradle`. Build numbers are set automatically. |
 | App icon and splash | Source art in `assets/`. Generated copies: iPhone `ios/App/App/Assets.xcassets/`, Android `android/app/src/main/res/mipmap-*` and `drawable*/splash.png`, website `site/icons/` and `www/icons/`. |
@@ -53,6 +57,8 @@ npx cap sync
 node scripts/build-site.mjs        # website into _site/
 node game/tools/test_engine.js     # rules, previews, no deadlocks
 node game/tools/test_onemove.js    # all 30 One Move puzzles solvable at par
+node game/tools/test_daily.js      # Daily Tide boards and weekly pearls in 10 time zones, midnight, DST
+python3 game/tools/build.py && python3 game/tools/test_save.py   # saves, backup codes, old-save upgrades (needs playwright)
 node game/tools/verify_cal.js 24   # bot win rates for all 70 levels at their move limits
 ```
 

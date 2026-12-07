@@ -1,5 +1,5 @@
 /* ============================================================
-   TIDEBLOOM APP — screens, modes, tutorial, journal, saving.
+   REEFTURN APP — screens, modes, tutorial, journal, saving.
    ============================================================ */
 const C = TideContent;
 const $ = s => document.querySelector(s);
@@ -20,7 +20,7 @@ const Save = {
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     return { v: 1, stars: [], best: [], endlessBest: 0, endlessDepth: 0, daily: {}, zenMoves: 0, found: {}, ach: {}, seen: ['pip', 'lumo', 'fenn', 'nubi'], trail: 'glow', tutorial: false,
       oneMove: { stars: [], best: [] }, omSet: C.ONE_MOVE_SET, tips: {},
-      settings: { sfx: true, music: true, haptics: true, reduced: reduce, graphics: 'auto' } };
+      settings: { sfx: true, music: true, haptics: true, reduced: reduce, graphics: 'auto', symbols: false } };
   },
   load(fallback) {
     let raw = null;
@@ -28,9 +28,10 @@ const Save = {
     let obj = null;
     try { obj = raw ? JSON.parse(raw) : null; } catch (e) { obj = null; }
     if (!obj && fallback && fallback.v === 1) obj = fallback;
-    const d = this.defaults();
+    const d = this.defaults(), defSettings = d.settings;
     this.data = Object.assign(d, obj || {});
-    this.data.settings = Object.assign(d.settings, (obj && obj.settings) || {});
+    // fill in settings added since this save was made (the line above replaced the defaults wholesale)
+    this.data.settings = Object.assign(defSettings, (obj && obj.settings) || {});
     this.data.oneMove = Object.assign({ stars: [], best: [] }, this.data.oneMove || {});
     if (this.data.omSet !== C.ONE_MOVE_SET) { this.data.oneMove = { stars: [], best: [] }; this.data.omSet = C.ONE_MOVE_SET; }   // the puzzle boards changed
     this.data.tips = this.data.tips || {};
@@ -46,6 +47,8 @@ const Save = {
   unlocked(i) { return i === 0 || (this.data.stars[i - 1] || 0) > 0; },
   worldStars(w) { let n = 0; for (let i = w * 10; i < w * 10 + 10; i++) n += this.data.stars[i] || 0; return n; },
   worldDone(w) { for (let i = w * 10; i < w * 10 + 10; i++) if (!(this.data.stars[i] > 0)) return false; return true; },
+  pearls() { return C.dailyPearls(this.data.daily); },
+  weekDone(dateKey) { return C.weekDays(dateKey).filter(k => this.data.daily[k] != null).length; },
   nextLevel() { for (let i = 0; i < C.LEVEL_COUNT; i++) if (!(this.data.stars[i] > 0)) return i; return C.LEVEL_COUNT - 1; },
 };
 
@@ -74,6 +77,7 @@ const ACH = [
   { id: 'whirlpool', name: 'Into the Whirlpool', desc: 'Close a loop' },
   { id: 'star', name: 'Prickly Customer', desc: 'Leave an Urchin behind (3 cascades in one swipe)' },
   { id: 'surge', name: 'Storm Surge', desc: 'Send a Tide Surge' },
+  { id: 'pearl', name: 'Pearl of the Week', desc: `Finish ${C.PEARL_DAYS} Daily Tides in one week` },
 ];
 const TRAILS = [
   { id: 'glow', name: 'Bioglow', need: 'Always yours', ok: () => true },
@@ -81,7 +85,9 @@ const TRAILS = [
   { id: 'ember', name: 'Ember Vent', need: 'Collect 40 stars', ok: () => Save.totalStars() >= 40, colors: ['#ffe08a', '#ff8c3a', '#ff4f7a'] },
   { id: 'pearl', name: 'Pearlescent', need: 'Collect 80 stars', ok: () => Save.totalStars() >= 80, colors: ['#ffffff', '#ffd6f0', '#c8f0ff'] },
   { id: 'abyss', name: 'Abyssal', need: 'Unleash a Legendary Tide', ok: () => !!Save.data.ach.legend, colors: ['#b07bff', '#3a8aff', '#6effe0'] },
-  { id: 'rainbow', name: 'Tidebloom', need: 'Collect 150 stars', ok: () => Save.totalStars() >= 150, rainbow: true },
+  { id: 'seaglass', name: 'Sea Glass', need: 'Earn a weekly pearl', ok: () => Save.pearls() >= 1, colors: ['#e6fffa', '#7fe6c8', '#9fd9f0'] },
+  { id: 'moonlit', name: 'Moonlit', need: 'Earn 4 weekly pearls', ok: () => Save.pearls() >= 4, colors: ['#fff4cc', '#a9b8ff', '#6a5cff'] },
+  { id: 'rainbow', name: 'Rainbow Reef', need: 'Collect 150 stars', ok: () => Save.totalStars() >= 150, rainbow: true },
 ];
 
 /* toasts show one at a time; while a dialog is open they dock below it instead of covering its heading */
@@ -243,6 +249,7 @@ function applySettings() {
   const s = Save.data.settings;
   Sound.setSfx(s.sfx); Sound.setMusic(s.music); Haptic.on = s.haptics;
   view.reduced = s.reduced; backdrop.reduced = s.reduced;
+  Art.symbols = !!s.symbols;
   document.documentElement.classList.toggle('reduced', s.reduced);
   applyLite(s.graphics === 'saver' ? true : s.graphics === 'high' ? false : Perf.autoLite);
 }
@@ -266,12 +273,19 @@ const UI = {
   },
 };
 function refreshTitle() {
+  const first = !Save.data.tutorial;
+  $('#scr-title').classList.toggle('first', first);
+  if (!first && Save.data.tips.modes_new && UI.cur === 'title') {
+    delete Save.data.tips.modes_new; Save.save();
+    setTimeout(() => toast('More ways to play', 'Daily Tide, Endless, One Move puzzles and Zen are open'), 500);
+  }
   $('#t-stars').textContent = Save.totalStars();
   const nx = Save.nextLevel();
   $('#adv-sub').textContent = Save.data.tutorial ? 'Level ' + (nx + 1) + ' · ' + C.WORLDS[Math.floor(nx / 10)].name : 'Learn the tide in 20 seconds';
   $('#sub-endless').textContent = 'Best ' + fmt(Save.data.endlessBest);
   const dk = C.localDateKey();
-  $('#sub-daily').textContent = Save.data.daily[dk] ? 'Best ' + fmt(Save.data.daily[dk]) : 'New today';
+  const wk = Save.weekDone(dk);
+  $('#sub-daily').textContent = Save.data.daily[dk] ? 'Best ' + fmt(Save.data.daily[dk]) : wk && wk < C.PEARL_DAYS ? `${wk}/${C.PEARL_DAYS} this week` : 'New today';
   const solved = Save.omSolved();
   $('#sub-onemove').textContent = solved ? `${solved} of ${C.ONE_MOVE.length} solved` : `${C.ONE_MOVE.length} puzzles`;
   backdrop.setWorld(C.WORLDS[Math.min(6, Math.floor(nx / 10))]);
@@ -851,21 +865,29 @@ class Session {
   }
   dailyEnd() {
     this.over = true;
-    const e = this.engine, prev = Save.data.daily[this.dateKey] || 0;
+    const e = this.engine, prev = Save.data.daily[this.dateKey] || 0, firstToday = Save.data.daily[this.dateKey] == null;
+    const pearlsBefore = Save.pearls();
     Telemetry.track('mode_end', { mode: 'daily', score: e.score, moves: e.movesUsed });
     Save.data.daily[this.dateKey] = Math.max(prev, e.score);
     Save.save();
     unlock('daily');
+    const pearls = Save.pearls(), newPearl = pearls > pearlsBefore;
+    if (newPearl) { unlock('pearl'); Telemetry.track('pearl', { n: pearls }); }
+    checkStarAch();
+    if (firstToday) Telemetry.track('daily_week', { days: Save.weekDone(this.dateKey) });
     Sound.win();
+    const best = Math.max(prev, e.score), stats = { chain: this.stats.chain, cascade: this.stats.cascade + 1 };
     Modal.open(card => {
       card.append(el('p', null, 'Daily Tide'), el('h2', null, 'Today’s tide is done'));
       card.appendChild(el('div', 'score-big', fmt(e.score)));
       card.appendChild(el('p', null, e.score > prev ? (prev ? 'Beat your best today!' : 'Your score for today') : 'Today’s best ' + fmt(prev)));
-      card.appendChild(statsGrid([['Longest chain', this.stats.chain], ['Biggest cascade', '×' + (this.stats.cascade + 1)]]));
-      card.appendChild(el('p', null, 'Everyone gets this same board today. A new tide arrives tomorrow.'));
+      card.appendChild(statsGrid([['Longest chain', stats.chain], ['Biggest cascade', '×' + stats.cascade]]));
+      card.appendChild(weekStrip(this.dateKey, newPearl, pearls));
       const acts = el('div', 'acts');
-      acts.appendChild(btn('Try again', 'btn-gold', () => { Modal.close(); new Session('daily').start(); }));
-      acts.appendChild(btn('Menu', 'btn-glass', () => { Modal.close(); UI.show('title'); }));
+      acts.appendChild(btn('Share today’s tide', 'btn-gold', () => Share.result({ kind: 'daily', score: best, chain: stats.chain, cascade: stats.cascade, date: this.dateKey })));
+      const two = el('div', 'two');
+      two.append(btn('Try again', 'btn-glass', () => { Modal.close(); new Session('daily').start(); }), btn('Menu', 'btn-glass', () => { Modal.close(); UI.show('title'); }));
+      acts.appendChild(two);
       card.appendChild(acts);
     }, { locked: true });
   }
@@ -912,6 +934,7 @@ class Session {
           two.append(stars > 0 && next ? btn('Try again', 'btn-glass', again) : btn('All puzzles', 'btn-glass', list), btn('See the best tide', 'btn-glass', best));
           acts.appendChild(two);
           if (stars > 0 && next) acts.appendChild(btn('All puzzles', 'btn-glass', list));
+          if (stars > 0) acts.appendChild(btn('Share this tide', 'btn-glass', () => Share.result({ kind: 'onemove', puzzle: this.puzzle, stars, score, par: P.par, linked: res.n, cascade: res.cascades + 1 })));
         }
         card.appendChild(acts);
       }, { locked: true });
@@ -935,6 +958,79 @@ class Session {
     App.cur = null;
   }
 }
+/* this week's Daily Tides: Monday to Sunday, a pearl for every PEARL_DAYS days, nothing lost for a missed day */
+function weekStrip(dateKey, newPearl, pearls) {
+  const box = el('div', 'week'), days = el('div', 'days');
+  const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  C.weekDays(dateKey).forEach((k, i) => {
+    const d = el('div', 'day' + (Save.data.daily[k] != null ? ' done' : '') + (k === dateKey ? ' today' : ''));
+    d.append(el('i'), el('b', null, names[i])); days.appendChild(d);
+  });
+  box.appendChild(days);
+  const n = Save.weekDone(dateKey), need = C.PEARL_DAYS;
+  const p = el('p');
+  if (newPearl) p.innerHTML = `<b>Pearl of the week!</b> You have ${pearls} ${pearls === 1 ? 'pearl' : 'pearls'}. They’re yours to keep.`;
+  else if (n < need) p.innerHTML = `${n} of ${need} this week. <b>${need - n} more</b> for this week’s pearl.`;
+  else p.innerHTML = `This week’s pearl is yours. ${pearls} ${pearls === 1 ? 'pearl' : 'pearls'} so far.`;
+  box.appendChild(p);
+  box.setAttribute('aria-label', `Daily Tides this week: ${n} of 7 days. ${p.textContent}`);
+  return box;
+}
+
+/* sharing a result: words everyone can paste, plus a picture card where the device can share files.
+   Nothing is sent anywhere by the game itself. */
+const SITE_URL = 'https://csburbank12.github.io/TideBloom/';
+const Share = {
+  url() {
+    // on the website, share the address the player is actually on
+    if (/^https?:$/.test(location.protocol) && /\/play\/?/.test(location.pathname)) return location.origin + location.pathname.replace(/play\/?.*$/, '');
+    return SITE_URL;
+  },
+  text(r) {
+    if (r.kind === 'daily') {
+      const [y, m, dd] = r.date.split('-').map(Number), d = new Date(y, m - 1, dd, 12);
+      return `Reefturn · Daily Tide · ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}\n${fmt(r.score)} points · chain of ${r.chain} · cascade ×${r.cascade}\nSame board for everyone today. Can you beat it?`;
+    }
+    return `Reefturn · One Move #${r.puzzle} ${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}\n${fmt(r.score)} of par ${fmt(r.par)} with a single swipe\n${r.linked} linked · cascade ×${r.cascade}`;
+  },
+  card(r) {
+    const W = 1080, H = 1080, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+    const g = ctx.createRadialGradient(W * .5, H * .25, 40, W * .5, H * .55, W * .85);
+    g.addColorStop(0, '#1aa6c9'); g.addColorStop(.4, '#0b5b8f'); g.addColorStop(1, '#03142b');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+    const word = (txt, y, size, fill, stroke) => { ctx.font = `700 ${size}px Fredoka, ui-rounded, system-ui, sans-serif`; if (stroke) { ctx.lineWidth = size * .16; ctx.strokeStyle = stroke; ctx.strokeText(txt, W / 2, y); } ctx.fillStyle = fill; ctx.fillText(txt, W / 2, y); };
+    const tg = ctx.createLinearGradient(0, 70, 0, 170); tg.addColorStop(0, '#fff6c2'); tg.addColorStop(.6, '#ffd84d'); tg.addColorStop(1, '#ff9f1c');
+    word('REEFTURN', 130, 112, tg, '#03142b');
+    word(r.kind === 'daily' ? 'Daily Tide' : `One Move · Puzzle ${r.puzzle}`, 250, 58, '#e6fbff');
+    if (r.kind === 'onemove') { for (let k = 0; k < 3; k++) Art.starShape(ctx, W / 2 + (k - 1) * 120, 360, 50, k < r.stars ? '#ffd84d' : 'rgba(255,255,255,0.18)', k < r.stars ? '#b25e00' : 'rgba(255,255,255,0.3)'); }
+    word(fmt(r.score), r.kind === 'daily' ? 420 : 500, 150, '#ffffff', '#03142b');
+    word(r.kind === 'daily' ? `chain of ${r.chain} · cascade ×${r.cascade}` : `of par ${fmt(r.par)} · ${r.linked} linked · ×${r.cascade}`, r.kind === 'daily' ? 540 : 615, 46, '#bff3ff');
+    [[0, 230], [3, 400], [1, 560], [4, 720], [2, 880]].forEach(([col, x], i) => Art.creature(ctx, x - 20, 790 + (i % 2) * 40, 150, { col }, { t: i * .7, mood: 'happy' }));
+    word(this.url().replace(/^https:\/\//, ''), 1010, 34, 'rgba(230,251,255,0.85)');
+    return new Promise(res => cv.toBlob(b => res(b), 'image/png'));
+  },
+  async result(r) {
+    const text = this.text(r), url = this.url();
+    Telemetry.track('share', { kind: r.kind });
+    const native = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share;
+    try {
+      if (native) { await native.share({ title: 'Reefturn', text, url, dialogTitle: 'Share your tide' }); return; }
+      if (navigator.share) {
+        try {
+          const blob = await this.card(r);
+          const file = blob && new File([blob], 'reefturn-' + r.kind + '.png', { type: 'image/png' });
+          if (file && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: text + '\n' + url }); return; }
+        } catch (e) { if (e && e.name === 'AbortError') return; }
+        await navigator.share({ title: 'Reefturn', text, url }); return;
+      }
+    } catch (e) { if (e && e.name === 'AbortError') return; /* fall through to copying */ }
+    try { await navigator.clipboard.writeText(text + '\n' + url); toast('Copied', 'Your result is ready to paste anywhere'); }
+    catch (e) { toast('Sharing isn’t available here', text.split('\n')[1] || ''); }
+  },
+};
+
 function moveSummary(s, res) {
   const e = s.engine, parts = [`Plus ${fmt(res.gained)} points`];
   if (res.surge) parts.unshift('Tide Surge from the ' + res.surge);
@@ -1064,6 +1160,7 @@ class Tutorial {
   finish(skipped) {
     clearTimeout(this.timer); this.next = null;
     if (!skipped) Telemetry.track('tutorial_done', { sec: Math.round((performance.now() - this.t0) / 1000) });
+    if (!Save.data.tutorial) Save.data.tips.modes_new = 1;   // the title shows its other modes from now on
     Save.data.tutorial = true; Save.save();
     $('#tut').classList.add('hidden'); view.guide = null; App.cur = null;
     new Session('adventure', { index: 0 }).start();
@@ -1126,6 +1223,9 @@ function renderJournal(tab) {
     });
     wrap.appendChild(list);
   } else {
+    const pl = Save.pearls();
+    wrap.appendChild(el('h3', 'j-sec', `Weekly pearls: ${pl}`));
+    wrap.appendChild(el('p', 'j-note', `Finish ${C.PEARL_DAYS} Daily Tides in a week (Monday to Sunday) to earn a pearl. Missing a day never costs you one.`));
     wrap.appendChild(el('h3', 'j-sec', 'Trail for your swipes'));
     const list = el('div', 'list');
     TRAILS.forEach(t => {
@@ -1156,7 +1256,7 @@ function settingsModal(fromPause) {
   Modal.open(card => {
     card.appendChild(el('h2', null, 'Settings'));
     const s = el('div', 'settings');
-    s.append(toggleRow('Sound effects', 'sfx'), toggleRow('Music', 'music'), toggleRow('Vibration', 'haptics'), toggleRow('Reduced motion', 'reduced'));
+    s.append(toggleRow('Sound effects', 'sfx'), toggleRow('Music', 'music'), toggleRow('Vibration', 'haptics'), toggleRow('Reduced motion', 'reduced'), toggleRow('Colour-blind symbols', 'symbols', () => { if (UI.cur === 'game' && App.cur) HUD.setup(App.cur); }));
     const gRow = el('div', 'seg-row'); gRow.appendChild(el('span', null, 'Graphics'));
     const seg = el('div', 'seg'); seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', 'Graphics');
     const opts = [['auto', 'Auto'], ['high', 'Best'], ['saver', 'Saver']];
@@ -1196,7 +1296,7 @@ async function copyText(text, button, area) {
 function backupModal() {
   Modal.open(card => {
     card.append(el('h2', null, 'Move your progress'));
-    card.appendChild(el('p', null, Cloud.state === 'on' ? 'You’re signed in, so your progress already follows your Claude account. This code is a spare copy.' : 'Copy this code, then paste it into Tidebloom on your other device.'));
+    card.appendChild(el('p', null, Cloud.state === 'on' ? 'You’re signed in, so your progress already follows your Claude account. This code is a spare copy.' : 'Copy this code, then paste it into Reefturn on your other device.'));
     const out = el('textarea', 'code'); out.readOnly = true; out.rows = 3; out.id = 'backup-code'; out.setAttribute('aria-label', 'Your backup code'); out.value = 'Making your code…';
     card.appendChild(out);
     Codes.encode(progressOf(Save.data)).then(c => { out.value = c; }).catch(() => { out.value = 'This browser can’t make a code.'; });
@@ -1302,7 +1402,7 @@ function runBench(wrap, cv, out, res) {
   };
 }
 function deviceReport(res) {
-  const L = ['TIDEBLOOM DEVICE CHECK', new Date().toLocaleString()];
+  const L = ['REEFTURN DEVICE CHECK', new Date().toLocaleString()];
   L.push(`Build: ${Telemetry.build}`, `Screen: ${res.screen}`, `Saving: ${res.storage}`, `Account sync: ${res.cloud}`);
   L.push(`Graphics: ${res.fps != null ? res.fps + ' fps, slowest frames ' + res.p95 + ' ms' : 'not finished'}${view.lite ? ', battery saver on' : ''}`);
   L.push(`Sound: context ${res.audio || Sound.state}, heard: ${res.sound_heard || 'not tested'}`);
@@ -1499,7 +1599,7 @@ function wire() {
   });
 }
 
-window.__tide = { view, App, Save, UI, Session, Tutorial, C, Telemetry, Cloud, Codes, Perf, mergeProgress, Art, goBack, Demo };
+window.__tide = { view, App, Save, UI, Session, Tutorial, C, Telemetry, Cloud, Codes, Perf, mergeProgress, progressOf, Art, goBack, Demo, Share, refreshTitle };
 function frame(now) {
   requestAnimationFrame(frame);           // schedule first: one bad frame can never stop the game
   const raw = now - (frame.last || now);

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#041a33">
-<title>Tidebloom</title>
+<title>Reefturn</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
@@ -72,6 +72,11 @@ button:focus-visible{outline:3px solid var(--aqua);outline-offset:3px}
 .t-row .btn{font-size:15px;min-height:48px;padding:8px 6px;white-space:nowrap}
 .btn-play::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;animation:ring 2.2s ease-out infinite}
 @keyframes ring{0%{box-shadow:0 0 0 0 rgba(255,216,77,.6)}70%{box-shadow:0 0 0 16px rgba(255,216,77,0)}100%{box-shadow:0 0 0 0 rgba(255,216,77,0)}}
+/* first visit: one big Play button; the other modes appear once the 20-second tutorial is done */
+#scr-title.first .modes,#scr-title.first .t-row{display:none}
+#scr-title.first .t-actions{gap:10px}
+.first-note{display:none;margin:0;text-align:center;font-size:15px;font-weight:600;color:var(--ink2)}
+#scr-title.first .first-note{display:block}
 @media (max-height:700px){.emblem{width:58px}.wordmark{font-size:42px}.tagline{font-size:15px}#title-cast{height:82px}.btn-play{min-height:60px}.mode{min-height:54px}.t-actions{gap:10px}.logo{margin-top:0}}
 </style>
 <div class="t-top">
@@ -83,12 +88,13 @@ button:focus-visible{outline:3px solid var(--aqua);outline-offset:3px}
     <g id="petals"></g>
     <circle r="11" fill="#fff"/><circle r="7" fill="#5ff6ff"/>
   </svg>
-  <h1 class="wordmark">TIDEBLOOM</h1>
+  <h1 class="wordmark">REEFTURN</h1>
   <p class="tagline">One swipe changes everything.</p>
 </div>
 <canvas id="title-cast" aria-hidden="true"></canvas>
 <div class="t-actions">
   <button class="btn btn-gold btn-play" id="btn-adventure">Play<small id="adv-sub">Learn the tide in 20 seconds</small></button>
+  <p class="first-note">Daily Tide, Endless, puzzles and Zen open after your first dive.</p>
   <div class="modes">
     <button class="btn btn-glass mode" id="btn-endless"><svg viewBox="0 0 24 24" fill="none" stroke="#5ff6ff" stroke-width="2.4" stroke-linecap="round"><path d="M6.5 8.5c-2 0-3.5 1.6-3.5 3.5s1.5 3.5 3.5 3.5c3.6 0 7.4-7 11-7 2 0 3.5 1.6 3.5 3.5s-1.5 3.5-3.5 3.5c-3.6 0-7.4-7-11-7z"/></svg><span class="ml">Endless<small id="sub-endless">Best 0</small></span></button>
     <button class="btn btn-glass mode" id="btn-daily"><svg viewBox="0 0 24 24" fill="none" stroke="#ffd84d" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7L7 17M17 7l1.7-1.7"/></svg><span class="ml">Daily Tide<small id="sub-daily">New today</small></span></button>
@@ -287,6 +293,7 @@ button:focus-visible{outline:3px solid var(--aqua);outline-offset:3px}
 .j-body{flex:1;overflow-y:auto;padding:4px 16px 40px;touch-action:pan-y}
 .j-wrap{max-width:560px;margin:0 auto}
 .j-sec{margin:12px 0 8px;font-size:18px;color:var(--ink2)}
+.j-note{margin:-4px 0 10px;font-size:15px;color:var(--ink2);line-height:1.35}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
 .card{display:flex;flex-direction:column;align-items:center;padding:10px 6px 12px;border-radius:20px;background:rgba(3,18,40,.55);border:2px solid var(--edge);text-align:center}
 .card b{font-size:16px;line-height:1.15}.card small{font-size:13px;color:var(--ink2)}
@@ -335,6 +342,14 @@ button:focus-visible{outline:3px solid var(--aqua);outline-offset:3px}
 .stats div{padding:8px;border-radius:14px;background:rgba(255,255,255,.07);font-size:14px;color:var(--ink2)}
 .stats b{display:block;font-size:20px;color:#fff;font-variant-numeric:tabular-nums}
 .goal-list{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+.week{margin:14px 0 2px;padding:10px 10px 12px;border-radius:18px;background:rgba(255,255,255,.07)}
+.week .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:8px}
+.week .day{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:600;color:var(--ink2)}
+.week .day i{width:26px;height:26px;border-radius:50%;border:2px dashed rgba(200,245,255,.35);display:block}
+.week .day.done i{border:0;background:radial-gradient(circle at 35% 30%,#fff 0 12%,#e6fbff 22%,#9fd9f0 60%,#5a8fb8 100%);box-shadow:0 0 10px rgba(180,240,255,.6)}
+.week .day.today b{color:#fff}
+.week p{margin:0!important;font-size:15px!important}
+.week p b{color:#fff}
 .found{margin-top:12px;padding:10px;border-radius:16px;background:rgba(255,216,77,.12);border:2px dashed rgba(255,216,77,.5);font-size:15px;color:#ffe9a0}
 .toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:6px 6px 6px 14px;border-radius:16px;background:rgba(255,255,255,.07);font-size:18px;font-weight:600;text-align:left;width:100%}
 .toggle i{position:relative;width:58px;height:34px;border-radius:17px;background:rgba(0,0,0,.4);border:2px solid var(--edge);flex:none;transition:background .2s}

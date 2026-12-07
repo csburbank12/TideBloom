@@ -1,15 +1,16 @@
 # Store listing draft
 
-**Name:** Tidebloom
-**Subtitle (App Store, 30 chars max):** Chain it. Choose the tide.
+**Name (both stores, 30 chars max):** Reefturn: Choose the Tide
+**Subtitle (App Store, 30 chars max):** Calm chain puzzle. No ads.
+(The app's internal ID stays `com.chrisburbank.tidebloom`; players never see it.)
 **Short description (Play, 80 chars max):** Draw chains of glowing sea creatures, then choose which way the tide falls.
 
 **Promotional text (App Store, 170 chars max):**
 Draw a chain, pick the tide, close loops into Whirlpools and send Tide Surges across the reef. One swipe sets off
-cascade after cascade. No ads, no paywalls.
+cascade after cascade. No ads, nothing to buy.
 
 **Description:**
-Tidebloom is a calm, clever puzzle game set on a glowing reef.
+Reefturn is a calm, clever puzzle game set on a glowing reef.
 
 Drag through three or more matching Bloomlings, side to side or corner to corner, to clear them. The direction of your last swipe decides which way
 the tide flows, so everything left on the board falls that way. Pick the right tide and a single move can set off
@@ -24,9 +25,11 @@ cascade after cascade.
 • Fourteen specials and combos to discover, from the Compass Rose to the Legendary Tide
 • One Move: thirty puzzles with one swipe each. Can you find the best tide?
 • Endless dives, a fresh Daily Tide every day, and Zen mode for no goals and no limits
+• Finish three Daily Tides in a week to earn a pearl. Miss a day and you lose nothing
+• Share a Daily Tide or One Move result with a friend, as words or a picture card
 • A journal of Bloomlings and specials to discover
 • Learn by watching: every new idea comes with a tiny animated demo, not a wall of text
-• Playable with a keyboard, with screen-reader announcements and reduced motion
+• Colour-blind symbols, keyboard play, screen-reader announcements and reduced motion
 • Plays offline. No ads, no lives, no energy timers, no purchases
 
 **Keywords (App Store, 100 chars max):** puzzle,match,chain,relaxing,ocean,cascade,brain,casual,offline,calm,sea,gravity,swipe,zen
@@ -46,6 +49,9 @@ content, no chat, no web browsing, no purchases. Expected result: 4+ (Apple), Ev
 - Analytics on: App activity (in-app interactions) and App info and performance (crash logs, diagnostics);
   collected, not shared, processed ephemerally where your receiver allows; users cannot request deletion of
   anonymous data unless you build that.
+
+**App preview video (App Store, 6.9-inch):** `store/video/reefturn-app-preview-6.9in.mp4` (886 × 1920, 19 seconds, real gameplay).
+**Promo video (Google Play):** upload `store/video/reefturn-trailer.mp4` to YouTube (public or unlisted) and paste the link. The same file works for TikTok, Reels and Shorts.
 
 **Screenshots:** seven per device, in `store/screenshots/iphone-6.9in` (App Store, 1290 × 2796) and `store/screenshots/android-phone` (Google Play).
 **Icon:** the App Store takes it from the build. Google Play: `store/play-icon-512.png`. **Play feature graphic:** `store/play-feature-graphic-1024x500.png`.

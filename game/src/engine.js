@@ -1,5 +1,5 @@
 /* ============================================================
-   TIDEBLOOM ENGINE — pure game logic. No DOM, no timing.
+   REEFTURN ENGINE — pure game logic. No DOM, no timing.
    The renderer reads the "steps" this engine returns and animates them.
    ============================================================ */
 (function (root) {

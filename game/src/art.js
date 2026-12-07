@@ -1,5 +1,5 @@
 /* ============================================================
-   TIDEBLOOM ART — every creature, obstacle and icon is drawn here
+   REEFTURN ART — every creature, obstacle and icon is drawn here
    with canvas paths. Static parts are cached as sprites; faces,
    specials and bubbles animate live.
    ============================================================ */
@@ -479,6 +479,24 @@ const Art = (() => {
   }
 
   /* Full creature draw (live) */
+  /* Colour-blind symbols (Settings): a white mark per colour, so a match never depends on hue alone.
+     circle, triangle, square, diamond, plus, ring: all different outlines, readable at 40px */
+  function symbol(ctx, col, R) {
+    const r = R * 0.27, x = R * 0.7, y = R * 0.66;
+    ctx.save(); ctx.translate(x, y);
+    ctx.beginPath(); ctx.arc(0, 0, r * 1.32, 0, TAU); ctx.fillStyle = 'rgba(3,18,40,0.88)'; ctx.fill();
+    ctx.lineWidth = R * 0.05; ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#fff'; ctx.beginPath();
+    switch (col % 6) {
+      case 0: ctx.arc(0, 0, r * 0.62, 0, TAU); ctx.fill(); break;
+      case 1: ctx.moveTo(0, -r * 0.78); ctx.lineTo(r * 0.76, r * 0.56); ctx.lineTo(-r * 0.76, r * 0.56); ctx.closePath(); ctx.fill(); break;
+      case 2: ctx.rect(-r * 0.56, -r * 0.56, r * 1.12, r * 1.12); ctx.fill(); break;
+      case 3: ctx.moveTo(0, -r * 0.82); ctx.lineTo(r * 0.66, 0); ctx.lineTo(0, r * 0.82); ctx.lineTo(-r * 0.66, 0); ctx.closePath(); ctx.fill(); break;
+      case 4: ctx.rect(-r * 0.22, -r * 0.74, r * 0.44, r * 1.48); ctx.rect(-r * 0.74, -r * 0.22, r * 1.48, r * 0.44); ctx.fill(); break;
+      default: ctx.arc(0, 0, r * 0.58, 0, TAU); ctx.lineWidth = r * 0.34; ctx.stroke();
+    }
+    ctx.restore();
+  }
   function creature(ctx, x, y, px, d, o) {
     o = o || {};
     const t = o.t || 0;
@@ -501,6 +519,7 @@ const Art = (() => {
     if (d.sp === 'rh' || d.sp === 'rv') overlay(ctx, d.sp, R, t, spec);
     if (!o.noFace) face(ctx, isPrism ? 'prism' : spec.shape, R, o);
     if (d.sp === 'lev') crown(ctx, R);
+    if (api.symbols && !isPrism && !d.spec && d.col >= 0 && !o.noSymbol) symbol(ctx, d.col, R);
 
     if (isPrism) { ctx.fillStyle = '#fff'; sparkle(ctx, R * 0.62, -R * 0.62, R * (0.16 + 0.06 * Math.sin(t * 4))); }
     ctx.restore();
@@ -680,5 +699,6 @@ const Art = (() => {
   }
   function clear() { cache.clear(); }
 
-  return { bodyPath, body, face, creature, bubble, rock, pearl, frost, prism, overlay, crown, sparkle, starShape, goalIcon, portrait, silhouette, iconCanvas, clear };
+  const api = { symbols: false, bodyPath, body, face, creature, symbol, bubble, rock, pearl, frost, prism, overlay, crown, sparkle, starShape, goalIcon, portrait, silhouette, iconCanvas, clear };
+  return api;
 })();

@@ -1,21 +1,21 @@
-# Codemagic builds Tidebloom on a cloud Mac. Start each build by hand from the Codemagic dashboard.
+# Codemagic builds Reefturn on a cloud Mac. Start each build by hand from the Codemagic dashboard.
 #
 # Before the first iPhone build (see LAUNCH.md):
-#   1. App Store Connect API key: Tidebloom reuses the team integration you already made for
+#   1. App Store Connect API key: Reefturn reuses the team integration you already made for
 #      Pastlight, named PastlightKey. Nothing new to add.
 #   2. On developer.apple.com: register the App ID com.chrisburbank.tidebloom and make an
-#      App Store provisioning profile for it.
+#      App Store provisioning profile for it. (The ID keeps its first name; players never see it.)
 #   3. In Codemagic: codemagic.yaml settings > Code signing identities > iOS provisioning profiles >
 #      fetch that profile. The Apple Distribution certificate you made for Pastlight covers it.
 #
-# Android (tidebloom-android): builds the file you upload to Google Play (.aab). Download it from
+# Android (reefturn-android): builds the file you upload to Google Play (.aab). Download it from
 # the build's Artifacts list. Before its first build, in Codemagic: codemagic.yaml settings >
 # Code signing identities > Android keystores > upload tidebloom-upload.jks with its password,
 # key alias "upload", and the reference name tidebloom_upload.
 
 workflows:
-  tidebloom-ios:
-    name: Tidebloom iOS
+  reefturn-ios:
+    name: Reefturn iOS
     max_build_duration: 60
     instance_type: mac_mini_m2
     integrations:
@@ -47,8 +47,8 @@ workflows:
         auth: integration
         submit_to_testflight: true
 
-  tidebloom-ios-check:
-    name: Tidebloom iPhone check (no signing needed)
+  reefturn-ios-check:
+    name: Reefturn iPhone check (no signing needed)
     # Compiles the iPhone app without signing it, to catch problems before you set up
     # the App Store profile. It makes nothing to upload.
     max_build_duration: 30
@@ -69,8 +69,8 @@ workflows:
             -quiet build
           echo "The iPhone app compiled."
 
-  tidebloom-android:
-    name: Tidebloom Android
+  reefturn-android:
+    name: Reefturn Android
     max_build_duration: 45
     instance_type: mac_mini_m2
     environment:

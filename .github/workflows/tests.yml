@@ -1,6 +1,7 @@
-# Checks the game's rules on every push that touches the game: the engine tests (no deadlocks,
-# previews keep their promises, specials and combos), the tutorial lessons, and all 30 One Move
-# puzzles. Also checks that www/index.html was rebuilt from game/src.
+# Checks the game on every push that touches it: the engine tests (no deadlocks, previews keep their
+# promises, specials and combos), the tutorial lessons, all 30 One Move puzzles, the Daily Tide calendar
+# in ten time zones, and that www/index.html was rebuilt from game/src. A second job loads the game in a
+# real browser to check saves, backup codes, older saves, midnight and weekly pearls.
 name: Tests
 
 on:
@@ -23,6 +24,8 @@ jobs:
         run: node game/tools/test_lessons.js
       - name: One Move puzzles
         run: node game/tools/test_onemove.js
+      - name: Daily Tide calendar
+        run: node game/tools/test_daily.js
       - name: www/index.html matches game/src
         run: |
           cp www/index.html /tmp/shipped.html
@@ -33,3 +36,18 @@ jobs:
             echo "::error title=Rebuild the game::game/src changed but www/index.html was not rebuilt. Run: python3 game/tools/make_www.py"
             exit 1
           fi
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install a headless browser
+        run: |
+          python3 -m venv /tmp/pw
+          /tmp/pw/bin/pip install --quiet playwright
+          /tmp/pw/bin/python -m playwright install --with-deps chromium
+      - name: Saves, backup codes, Daily calendar, first visit
+        run: |
+          python3 game/tools/build.py
+          /tmp/pw/bin/python game/tools/test_save.py chromium

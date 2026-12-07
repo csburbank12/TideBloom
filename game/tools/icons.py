@@ -1,4 +1,4 @@
-"""Renders the Tidebloom icon set and splash art from the game's own Bloomling art.
+"""Renders the Reefturn icon set and splash art from the game's own Bloomling art.
 usage: python3 tools/icons.py OUTDIR
 Writes: icon-1024.png (App Store), icon-512/192 (PWA), icon-maskable-512/192 (Android/PWA safe zone),
 apple-touch-icon-180.png, favicon-32/16.png, Capacitor assets (icon-only, icon-foreground, icon-background,
@@ -75,9 +75,9 @@ DRAW = r"""
     const fs = S * (ts || .13);
     ctx.font = `700 ${fs}px Fredoka, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const ty = H * .83;
-    ctx.lineJoin = 'round'; ctx.lineWidth = fs * .16; ctx.strokeStyle = '#03142b'; ctx.strokeText('Tidebloom', W / 2, ty);
+    ctx.lineJoin = 'round'; ctx.lineWidth = fs * .16; ctx.strokeStyle = '#03142b'; ctx.strokeText('Reefturn', W / 2, ty);
     const tg = ctx.createLinearGradient(0, ty - fs * .5, 0, ty + fs * .5); tg.addColorStop(0, '#fff6c2'); tg.addColorStop(.55, '#ffd84d'); tg.addColorStop(1, '#ff9f1c');
-    ctx.fillStyle = tg; ctx.fillText('Tidebloom', W / 2, ty);
+    ctx.fillStyle = tg; ctx.fillText('Reefturn', W / 2, ty);
   }
   return cv.toDataURL('image/png');
 }

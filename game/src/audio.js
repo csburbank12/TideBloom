@@ -1,5 +1,5 @@
 /* ============================================================
-   TIDEBLOOM AUDIO — every sound is synthesised with WebAudio.
+   REEFTURN AUDIO — every sound is synthesised with WebAudio.
    Notes climb a pentatonic scale as chains and cascades grow.
    ============================================================ */
 const Sound = (() => {

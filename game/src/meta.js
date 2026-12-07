@@ -1,5 +1,5 @@
 /* ============================================================
-   TIDEBLOOM META — telemetry & playtest report, crash capture,
+   REEFTURN META — telemetry & playtest report, crash capture,
    cloud save + merge + backup codes, device check, performance
    governor, screen-reader announcements.
    Loaded before ui.js; touches Save/UI only at run time.
@@ -65,7 +65,7 @@ const Telemetry = {
     const by = name => ev.filter(x => x.e === name);
     const sessions = new Set(ev.map(x => x.s)).size;
     const first = ev[0], last = ev[ev.length - 1];
-    L.push('TIDEBLOOM PLAYTEST REPORT');
+    L.push('REEFTURN PLAYTEST REPORT');
     L.push(`Recorded ${ev.length} events over ${sessions} session${sessions === 1 ? '' : 's'}` + (first ? `, ${new Date(first.t).toLocaleString()} to ${new Date(last.t).toLocaleString()}` : ''));
     // time played per session (first to last event)
     const spans = {};
@@ -163,7 +163,7 @@ const Codes = {
   },
   async decode(code) {
     const m = String(code || '').trim().replace(/\s+/g, '').match(/^(TIDE1z?)\.([A-Za-z0-9_-]+)\.([a-z0-9]{1,4})$/);
-    if (!m) throw new Error('That doesn’t look like a Tidebloom backup code.');
+    if (!m) throw new Error('That doesn’t look like a Reefturn backup code.');
     if (Tide.hashString(m[2]).toString(36).slice(0, 4) !== m[3]) throw new Error('The code is incomplete. Copy the whole thing and try again.');
     let bytes = this.unb64(m[2]);
     if (m[1] === 'TIDE1z') {

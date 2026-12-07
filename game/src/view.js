@@ -1,5 +1,5 @@
 /* ============================================================
-   TIDEBLOOM BOARD VIEW — draws the board, plays engine steps as
+   REEFTURN BOARD VIEW — draws the board, plays engine steps as
    animation, and turns touches into paths + a tide direction.
    Knows nothing about levels, menus or saving.
    ============================================================ */

@@ -34,7 +34,7 @@ head_extra = '''<link rel="stylesheet" href="fonts/fredoka.css">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Tidebloom">
+<meta name="apple-mobile-web-app-title" content="Reefturn">
 <!-- Optional analytics: uncomment and point at an HTTPS endpoint you control (see LAUNCH.md, "Analytics").
 <meta name="tidebloom-telemetry" content="https://your-endpoint.example/tidebloom">
 -->'''

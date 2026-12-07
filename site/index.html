@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Tidebloom: chain it, choose the tide</title>
+<title>Reefturn: chain it, choose the tide</title>
 <meta name="description" content="A calm, clever puzzle game on a glowing reef. Draw chains of sea creatures, then choose which way the tide falls. Play free in your browser.">
 <meta name="theme-color" content="#041a33">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
@@ -57,7 +57,7 @@ a{color:inherit}
 .shots .in{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px max(5vw,20px) 14px;scrollbar-width:none;max-width:none}
 .shots .in::-webkit-scrollbar{display:none}
 .shots figure{flex:0 0 min(64vw,270px);margin:0;scroll-snap-align:center}
-.shots img{width:100%;height:auto;display:block;border-radius:clamp(18px,3vw,28px);border:1.5px solid var(--line);background:#06223f}
+.shots img,.shots video{width:100%;height:auto;display:block;border-radius:clamp(18px,3vw,28px);border:1.5px solid var(--line);background:#06223f}
 .shots figcaption{font:600 16px Fredoka,system-ui,sans-serif;color:var(--soft);text-align:center;margin-top:10px}
 @media (min-width:900px){.shots .in{overflow:visible;justify-content:center;max-width:1180px;padding:4px 20px 14px}.shots figure{flex:1 1 0;max-width:270px}}
 .feat{padding:72px max(5vw,20px) 40px}
@@ -78,7 +78,7 @@ footer a{color:var(--soft);text-underline-offset:3px}
 </head>
 <body>
 <header class="top"><div class="in">
-  <a class="brand" href="./"><img src="icons/icon-192.png" width="36" height="36" alt="">Tidebloom</a>
+  <a class="brand" href="./"><img src="icons/icon-192.png" width="36" height="36" alt="">Reefturn</a>
   <a class="nav" href="privacy/">Support</a>
 </div></header>
 
@@ -102,6 +102,7 @@ footer a{color:var(--soft);text-underline-offset:3px}
 
 <section class="shots" aria-label="Screenshots">
   <div class="in">
+    <figure><video src="img/same-chain.mp4" poster="img/same-chain-poster.jpg" width="540" height="1170" autoplay muted loop playsinline preload="metadata" aria-label="The same three-creature chain played twice: swiping up makes a small splash, swiping right sets off a six-step cascade."></video><figcaption>Same chain, different tide</figcaption></figure>
     <figure><img src="img/shot-1.jpg" width="540" height="1170" loading="lazy" alt="A chain drawn corner to corner through green Bloomlings, with the tide set to fall down."><figcaption>Chain any way, even corner to corner</figcaption></figure>
     <figure><img src="img/shot-2.jpg" width="540" height="1170" loading="lazy" alt="A closed loop turns into a Whirlpool that swallows a block of the reef."><figcaption>Close a loop for a Whirlpool</figcaption></figure>
     <figure><img src="img/shot-3.jpg" width="540" height="1170" loading="lazy" alt="A Tide Surge wave crashes in from the bottom of the board and clears three rows."><figcaption>Send a Tide Surge from any side</figcaption></figure>
@@ -115,15 +116,15 @@ footer a{color:var(--soft);text-underline-offset:3px}
     <div class="grid">
       <div><span class="dot" style="background:var(--gold);color:var(--gold)"></span><h3>You pick the tide</h3><p>Every move ends with a choice: up, down, left or right. Pick well and the falling creatures line up for more clears on their own.</p></div>
       <div><span class="dot" style="background:var(--coral);color:var(--coral)"></span><h3>Big, satisfying clears</h3><p>Long chains make Ripples, Pulses and Prisms. Close a loop for a Whirlpool, chain cascades into an Urchin, and fill the meter for a Tide Surge.</p></div>
-      <div><span class="dot" style="background:var(--aqua);color:var(--aqua)"></span><h3>Seventy levels, nine friends</h3><p>Dive from Coral Cove to the Lost Ocean and meet an octopus, a sea turtle, a seahorse, a crab and more. Plus a Daily Tide, Endless, Zen and thirty one-move puzzles.</p></div>
-      <div><span class="dot" style="background:#9b8cff;color:#9b8cff"></span><h3>Calm and fair</h3><p>No ads, no lives, no energy timers, no purchases. It plays offline, works with a keyboard and screen readers, and every new idea comes with a tiny animated demo.</p></div>
+      <div><span class="dot" style="background:var(--aqua);color:var(--aqua)"></span><h3>Seventy levels, nine friends</h3><p>Dive from Coral Cove to the Lost Ocean and meet an octopus, a sea turtle, a seahorse, a crab and more. Plus a Daily Tide that earns weekly pearls, Endless, Zen and thirty one-move puzzles.</p></div>
+      <div><span class="dot" style="background:#9b8cff;color:#9b8cff"></span><h3>Calm and fair</h3><p>No ads, no lives, no energy timers, no purchases. It plays offline, works with a keyboard and screen readers, has colour-blind symbols, and every new idea comes with a tiny animated demo.</p></div>
     </div>
   </div>
 </section>
 
 <section class="end">
   <h2 class="d">One more dive?</h2>
-  <div class="ctas"><a class="btn primary" href="play/">Play Tidebloom</a></div>
+  <div class="ctas"><a class="btn primary" href="play/">Play Reefturn</a></div>
 </section>
 </main>
 
@@ -171,6 +172,10 @@ footer a{color:var(--soft);text-underline-offset:3px}
   for(let i=0;i<400;i++)step();
   draw();if(!still)requestAnimationFrame(loop);
 })();
+</script>
+<script>
+// the gameplay loop stays still for people who ask for reduced motion; they can press play
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) document.querySelectorAll('video[autoplay]').forEach(v => { v.removeAttribute('autoplay'); v.pause(); v.controls = true; });
 </script>
 </body>
 </html>
