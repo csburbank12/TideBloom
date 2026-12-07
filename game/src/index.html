@@ -239,6 +239,15 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 .goal .ok{display:none;color:var(--kelp)}
 .goal.done .ok{display:inline}.goal.done .cnt{display:none}
 .goal.bump{animation:bump .35s ease}
+/* short, wide screens (a laptop browser, a game portal's frame): goals sit beside the score so the board gets the height */
+@media (max-height:600px) and (min-aspect-ratio:4/3){
+  .plate{display:flex;align-items:center;gap:6px;margin-top:6px;padding:0 10px 0 0;width:min(calc(100% - 20px),640px)}
+  .plate .hud{flex:1;padding:6px 6px 6px 8px}
+  .plate .goals{padding:0;flex-wrap:nowrap}
+  .goal{height:38px;font-size:16px}
+  .moves{width:58px;height:58px}
+  .hud-score{font-size:22px}
+}
 @keyframes bump{40%{transform:scale(1.15)}}
 .stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
 .board-wrap{position:relative;width:100%;flex:none;touch-action:none;border-radius:22px;outline:none}
@@ -396,6 +405,12 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 .stats div:nth-child(even){border-radius:20px 12px 18px 14px/14px 20px 12px 18px}
 .stats b{display:block;font-size:21px;font-weight:900;color:var(--ink);font-variant-numeric:tabular-nums}
 .goal-list{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+.tidegrid{margin:12px 0 0;text-align:center}
+.tidegrid .cells{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;max-width:216px;margin:0 auto}
+.tidegrid i{width:18px;height:18px;border:2px solid var(--ink);border-radius:5px 3px 6px 4px;display:block}
+.tidegrid .g0{background:#5b8fd6}.tidegrid .g1{background:#3fae6a}.tidegrid .g2{background:var(--sand)}.tidegrid .g3{background:#ee8a3a}.tidegrid .g4{background:var(--coral)}
+.tidegrid .gs{background:var(--seaglass) radial-gradient(circle at 50% 120%,#2a9f9a 0 45%,transparent 47%)}
+.tidegrid p{margin:6px 0 0!important;font-size:13px!important;color:var(--ink2)}
 .week{margin:14px 0 2px;padding:10px 10px 12px;border-radius:var(--cut2);background:var(--paper2);border:2px solid var(--ink)}
 .week .days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:8px}
 .week .day{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;font-weight:800;color:var(--ink2)}

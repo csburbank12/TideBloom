@@ -603,6 +603,7 @@ class Session {
     }
     this.engine = e; this.world = world;
     this.stats = { chain: 0, cascade: 0, specials: 0 };
+    this.moveLog = '';   // Daily Tide: one character per move, for the shareable grid
     Coach.cancel();
     backdrop.setWorld(world);
     document.documentElement.style.setProperty('--accent', world.accent);
@@ -710,6 +711,7 @@ class Session {
     this.stats.chain = Math.max(this.stats.chain, res.n);
     this.stats.cascade = Math.max(this.stats.cascade, res.cascades);
     this.stats.specials += res.triggered.length;
+    if (this.mode === 'daily') this.moveLog += res.surge ? 's' : String(gridTier(res.cascades));
     HUD.update(e.score, e.goals.map(g => g.have));
     for (const sp of res.created) { const k = SP_KEY[sp]; if (discover(k)) this.found.push(k); unlock(k); }
     if (res.combo && discover(res.combo)) this.found.push(res.combo);
@@ -869,6 +871,7 @@ class Session {
     const pearlsBefore = Save.pearls();
     Telemetry.track('mode_end', { mode: 'daily', score: e.score, moves: e.movesUsed });
     Save.data.daily[this.dateKey] = Math.max(prev, e.score);
+    if (e.score >= prev && this.moveLog) Save.data.dailyGrid = { date: this.dateKey, cells: this.moveLog };
     Save.save();
     unlock('daily');
     const pearls = Save.pearls(), newPearl = pearls > pearlsBefore;
@@ -882,9 +885,11 @@ class Session {
       card.appendChild(el('div', 'score-big', fmt(e.score)));
       card.appendChild(el('p', null, e.score > prev ? (prev ? 'Beat your best today!' : 'Your score for today') : 'Today’s best ' + fmt(prev)));
       card.appendChild(statsGrid([['Longest chain', stats.chain], ['Biggest cascade', '×' + stats.cascade]]));
+      const grid = bestGrid(this.dateKey);
+      if (grid) card.appendChild(tideGrid(grid, e.score < prev));
       card.appendChild(weekStrip(this.dateKey, newPearl, pearls));
       const acts = el('div', 'acts');
-      acts.appendChild(btn('Share today’s tide', 'btn-gold', () => Share.result({ kind: 'daily', score: best, chain: stats.chain, cascade: stats.cascade, date: this.dateKey })));
+      acts.appendChild(btn('Share today’s tide', 'btn-gold', () => Share.result({ kind: 'daily', score: best, chain: stats.chain, cascade: stats.cascade, date: this.dateKey, grid })));
       const two = el('div', 'two');
       two.append(btn('Try again', 'btn-glass', () => { Modal.close(); new Session('daily').start(); }), btn('Menu', 'btn-glass', () => { Modal.close(); UI.show('title'); }));
       acts.appendChild(two);
@@ -980,8 +985,25 @@ function weekStrip(dateKey, newPearl, pearls) {
 /* sharing a result: words everyone can paste, plus a picture card where the device can share files.
    Nothing is sent anywhere by the game itself. */
 const SITE_URL = 'https://csburbank12.github.io/TideBloom/';
+// Daily Tide moves as a Wordle-style grid: cooler to warmer squares for bigger cascades, a wave for a Tide Surge
+const GRID_EMOJI = { 0: '🟦', 1: '🟩', 2: '🟨', 3: '🟧', 4: '🟥', s: '🌊' };
+function gridTier(c) { return c >= 6 ? 4 : c >= 4 ? 3 : c >= 2 ? 2 : c >= 1 ? 1 : 0; }
+function bestGrid(dateKey) { const g = Save.data.dailyGrid; return g && g.date === dateKey && g.cells ? g.cells : ''; }
+function gridRows(cells) { const rows = []; for (let i = 0; i < cells.length; i += 5) rows.push([...cells.slice(i, i + 5)].map(c => GRID_EMOJI[c] || '⬜').join('')); return rows; }
+function tideGrid(cells, older) {
+  const box = el('div', 'tidegrid');
+  const row = el('div', 'cells'); row.setAttribute('role', 'img');
+  const big = [...cells].filter(c => c >= '2' && c <= '4').length, waves = [...cells].filter(c => c === 's').length;
+  row.setAttribute('aria-label', `${cells.length} moves: ${big} with big cascades` + (waves ? `, ${waves} Tide Surge${waves > 1 ? 's' : ''}` : ''));
+  for (const c of cells) row.appendChild(el('i', 'g' + c));
+  box.append(row, el('p', null, (older ? 'Your best run today. ' : '') + 'One square per move: warmer colours, bigger cascades.'));
+  return box;
+}
+// on game portals such as CrazyGames, shares carry no link back to other websites
+const PORTAL = document.documentElement.dataset.portal || '';
 const Share = {
   url() {
+    if (PORTAL) return '';
     // on the website, share the address the player is actually on
     if (/^https?:$/.test(location.protocol) && /\/play\/?/.test(location.pathname)) return location.origin + location.pathname.replace(/play\/?.*$/, '');
     return SITE_URL;
@@ -989,7 +1011,8 @@ const Share = {
   text(r) {
     if (r.kind === 'daily') {
       const [y, m, dd] = r.date.split('-').map(Number), d = new Date(y, m - 1, dd, 12);
-      return `Reefturn Daily Tide, ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}\n${fmt(r.score)} points, chain of ${r.chain}, cascade ×${r.cascade}\nSame board for everyone today. Can you beat it?`;
+      const grid = r.grid ? '\n' + gridRows(r.grid).join('\n') : '';
+      return `Reefturn Daily Tide, ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}\n${fmt(r.score)} points, chain of ${r.chain}, cascade ×${r.cascade}${grid}\nSame board for everyone today. Can you beat it?`;
     }
     return `Reefturn One Move #${r.puzzle} ${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}\n${fmt(r.score)} of par ${fmt(r.par)} with a single swipe\n${r.linked} linked, cascade ×${r.cascade}`;
   },
@@ -1035,25 +1058,25 @@ const Share = {
     inked(fmt(r.score), W / 2, r.kind === 'daily' ? 430 : 505, 160, PAPER, -0.02);
     note(r.kind === 'daily' ? `chain of ${r.chain}, cascade ×${r.cascade}` : `of par ${fmt(r.par)}, ${r.linked} linked, ×${r.cascade}`, r.kind === 'daily' ? 570 : 635, 40, PAPER, INK, 0.02);
     [[0, 230], [3, 400], [1, 560], [4, 720], [2, 880]].forEach(([col, x], i) => Art.creature(ctx, x - 20, 800 + (i % 2) * 40, 150, { col }, { t: i * .7, mood: 'happy' }));
-    inked(this.url().replace(/^https:\/\//, ''), W / 2, 1018, 34, PAPER);
+    if (this.url()) inked(this.url().replace(/^https:\/\//, ''), W / 2, 1018, 34, PAPER);
     return new Promise(res => cv.toBlob(b => res(b), 'image/png'));
   },
   async result(r) {
-    const text = this.text(r), url = this.url();
+    const text = this.text(r), url = this.url(), withUrl = url ? text + '\n' + url : text;
     Telemetry.track('share', { kind: r.kind });
     const native = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share;
     try {
-      if (native) { await native.share({ title: 'Reefturn', text, url, dialogTitle: 'Share your tide' }); return; }
+      if (native) { await native.share(Object.assign({ title: 'Reefturn', text, dialogTitle: 'Share your tide' }, url ? { url } : {})); return; }
       if (navigator.share) {
         try {
           const blob = await this.card(r);
           const file = blob && new File([blob], 'reefturn-' + r.kind + '.png', { type: 'image/png' });
-          if (file && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: text + '\n' + url }); return; }
+          if (file && navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: withUrl }); return; }
         } catch (e) { if (e && e.name === 'AbortError') return; }
-        await navigator.share({ title: 'Reefturn', text, url }); return;
+        await navigator.share(Object.assign({ title: 'Reefturn', text }, url ? { url } : {})); return;
       }
     } catch (e) { if (e && e.name === 'AbortError') return; /* fall through to copying */ }
-    try { await navigator.clipboard.writeText(text + '\n' + url); toast('Copied', 'Your result is ready to paste anywhere'); }
+    try { await navigator.clipboard.writeText(withUrl); toast('Copied', 'Your result is ready to paste anywhere'); }
     catch (e) { toast('Sharing isn’t available here', text.split('\n')[1] || ''); }
   },
 };

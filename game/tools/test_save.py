@@ -138,6 +138,16 @@ with sync_playwright() as p:
     t2 = pg.evaluate("() => __tide.Share.text({ kind: 'onemove', puzzle: 17, stars: 2, score: 8000, par: 8420, linked: 9, cascade: 4 })")
     check('Daily share text', t1.startswith('Reefturn Daily Tide, Dec 7') and '12,345 points' in t1, t1)
     check('One Move share text', t2.startswith('Reefturn One Move #17 ★★☆') and 'par 8,420' in t2, t2)
+    t3 = pg.evaluate("() => __tide.Share.text({ kind: 'daily', score: 12345, chain: 9, cascade: 5, date: '2026-12-07', grid: '0123401234s0123401234' })")
+    lines = t3.split('\n')
+    check('Daily share has a grid of five-square rows', lines[2] == '🟦🟩🟨🟧🟥' and '🌊' in lines[4] and len(lines) == 8 and lines[1].startswith('12,345 points'), t3)
+    g = pg.evaluate("""() => { const T = __tide; T.Save.data.daily = {}; T.Save.data.dailyGrid = null;
+      const s = new T.Session('daily'); s.start(); s.moveLog = '01234'.repeat(4); s.engine.score = 4321; s.stats.chain = 6; s.stats.cascade = 3; s.dailyEnd();
+      const card = document.querySelector('#modal'); const r = { saved: T.Save.data.dailyGrid, squares: card.querySelectorAll('.tidegrid i').length };
+      document.querySelector('#modal').classList.remove('on'); T.UI.show('title');
+      const s2 = new T.Session('daily'); s2.start(); s2.moveLog = '00000'; s2.engine.score = 100; s2.dailyEnd();
+      r.kept = T.Save.data.dailyGrid.cells; r.note = card.querySelector('.tidegrid p').textContent; return r; }""")
+    check('Daily end keeps the best run as a grid and shows it', g['saved'] and g['saved']['cells'] == '01234' * 4 and g['squares'] == 20 and g['kept'] == '01234' * 4 and g['note'].startswith('Your best run today'), g)
     url = pg.evaluate("() => __tide.Share.url()")
     check('share link points at the website from a local file', url.startswith('https://'), url)
     ctx.close()
