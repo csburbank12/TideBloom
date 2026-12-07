@@ -34,13 +34,12 @@ localStorage.setItem('tidebloom.save.v1', JSON.stringify({ v: 1, tutorial: true,
 OVERLAY = """() => {
   const css = document.createElement('style');
   css.textContent = `#toasts{display:none!important}
-  #cap{position:fixed;left:0;right:0;z-index:50;text-align:center;font:700 31px/1.12 Fredoka,system-ui,sans-serif;color:#fff;
-       text-shadow:0 3px 0 #03142b,0 0 18px rgba(0,20,50,.9),0 0 3px #03142b;pointer-events:none;padding:0 18px}
-  #cap em{font-style:normal;color:#ffd84d}
+  #cap{position:fixed;left:0;right:0;z-index:50;text-align:center;font:900 32px/1.12 Grandstander,system-ui,sans-serif;color:#eef8f2;
+       -webkit-text-stroke:4px #173033;paint-order:stroke fill;text-shadow:0 4px 0 #173033;pointer-events:none;padding:0 18px}
+  #cap em{font-style:normal;color:#f0c06a}
   #tip-dot{position:fixed;z-index:60;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;pointer-events:none;
-       background:radial-gradient(circle,rgba(255,255,255,.55) 0 38%,rgba(255,255,255,.18) 39% 62%,rgba(255,255,255,0) 64%);
-       box-shadow:0 0 0 2px rgba(255,255,255,.65);opacity:0}
-  #veil{position:fixed;inset:0;z-index:40;background:radial-gradient(circle at 50% 45%,#0f5a86,#041a33 75%);opacity:0;pointer-events:none}`;
+       background:rgba(238,248,242,.55);box-shadow:0 0 0 3px #173033,0 4px 0 3px rgba(23,48,51,.35);opacity:0}
+  #veil{position:fixed;inset:0;z-index:40;background:var(--grain),#2a9f9a;opacity:0;pointer-events:none}`;
   document.head.appendChild(css);
   for (const id of ['veil', 'cap', 'tip-dot']) { const d = document.createElement('div'); d.id = id; document.body.appendChild(d); }
   // CSS animations follow the fake clock: each one is paused and set to (now - when it was first seen)

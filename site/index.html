@@ -4,98 +4,119 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Reefturn: chain it, choose the tide</title>
-<meta name="description" content="A calm, clever puzzle game on a glowing reef. Draw chains of sea creatures, then choose which way the tide falls. Play free in your browser.">
-<meta name="theme-color" content="#041a33">
+<meta name="description" content="A calm, clever puzzle game in a paper tide pool. Draw chains of sea creatures, then choose which way the tide falls. Play free in your browser.">
+<meta name="theme-color" content="#2a9f9a">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <!--HEAD-->
 <style>
 /* VOICE warm, bright, a little playful: a game that feels good to touch
-   IDEA the page is the reef at night: light shafts from above, bubbles rising, the Bloomlings floating in the hero
-   COLOUR deep sea #041a33, ink #eaf6ff, gold #ffc83d for the main button (as in the game), coral #ff5e7e and aqua #3fe0d0 accents
-   TYPE Fredoka (the game's face) for headings and buttons, system sans for reading
-   LAYOUT hero over a live canvas; screenshots; four reasons; one more dive; footer */
-@font-face{font-family:Fredoka;font-weight:500;font-display:swap;src:url(play/fonts/fredoka-latin-500-normal.woff2) format("woff2")}
-@font-face{font-family:Fredoka;font-weight:600;font-display:swap;src:url(play/fonts/fredoka-latin-600-normal.woff2) format("woff2")}
-@font-face{font-family:Fredoka;font-weight:700;font-display:swap;src:url(play/fonts/fredoka-latin-700-normal.woff2) format("woff2")}
-:root{color-scheme:dark;--bg:#041a33;--deep:#020f20;--ink:#eaf6ff;--soft:#b9d6ea;--dim:#86a9c4;--gold:#ffc83d;--coral:#ff5e7e;--aqua:#3fe0d0;--line:#143a5e}
+   IDEA a paper tide pool, like the game: a teal sheet with torn layers of reef, inked paper notes and buttons, the Bloomlings on a sand disc
+   COLOUR sea #2a9f9a (deeper layers #238f8b #1a7c7a #136664), paper #eef8f2, ink #173033, sand #f0c06a, coral #d63a46 for the main button
+   TYPE Grandstander (the game's face) for the name, headings and buttons; system sans for reading
+   LAYOUT hero on the teal sheet; screenshots on the deep layer; reasons on a paper page; one more dive; footer in the pool */
+@font-face{font-family:Grandstander;font-weight:600;font-display:swap;src:url(play/fonts/grandstander-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Grandstander;font-weight:800;font-display:swap;src:url(play/fonts/grandstander-latin-800-normal.woff2) format("woff2")}
+@font-face{font-family:Grandstander;font-weight:900;font-display:swap;src:url(play/fonts/grandstander-latin-900-normal.woff2) format("woff2")}
+:root{color-scheme:light;--sea:#2a9f9a;--sea2:#238f8b;--sea3:#1a7c7a;--sea4:#136664;--pool:#0b3a46;--paper:#eef8f2;--paper2:#d9eee5;--ink:#173033;--ink2:#3c5a5c;--sand:#f0c06a;--coral:#d63a46;--seaglass:#9fdcc4;
+  --cut1:26px 18px 24px 16px/18px 26px 16px 24px;--cut2:14px 22px 12px 20px/20px 12px 22px 14px;
+  --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .09  0 0 0 0 .19  0 0 0 0 .2  0 0 0 .11 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
 *{box-sizing:border-box;min-width:0}
-html{background:var(--bg)}
+html{background:var(--sea)}
 body{margin:0;color:var(--ink);font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;overflow-x:clip}
 a{color:inherit}
-.d{font-family:Fredoka,system-ui,sans-serif;font-weight:700;letter-spacing:-.01em;line-height:1.02;text-wrap:balance}
+.d{font-family:Grandstander,ui-rounded,system-ui,sans-serif;font-weight:900;line-height:1.04;text-wrap:balance}
+.inked{color:var(--paper);-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:0 4px 0 var(--ink)}
 .in{max-width:1100px;margin:0 auto;width:100%}
-.top{position:absolute;z-index:2;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top,0px) + 16px) max(5vw,20px) 0}
+.top{position:absolute;z-index:2;top:0;left:0;right:0;padding:calc(env(safe-area-inset-top,0px) + 14px) max(5vw,20px) 0}
 .top .in{display:flex;justify-content:space-between;align-items:center;gap:16px}
-.brand{display:flex;align-items:center;gap:10px;font:700 21px Fredoka,system-ui,sans-serif;text-decoration:none}
-.brand img{border-radius:10px;display:block}
-.top a.nav{color:var(--soft);text-decoration:none;font-weight:600;font-size:15px;padding:12px 4px}
-.hero{position:relative;min-height:min(100svh,920px);display:grid;align-items:end;padding:100px max(5vw,20px) max(52px,7vh);isolation:isolate;overflow:hidden;background:radial-gradient(120% 80% at 70% 0%,#0f5a86 0%,#0a3a63 38%,var(--bg) 78%)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font:900 23px Grandstander,ui-rounded,system-ui,sans-serif}
+.brand img{border-radius:11px;display:block;border:2.5px solid var(--ink);box-shadow:0 3px 0 var(--ink)}
+.top a.nav{text-decoration:none;font:800 15px Grandstander,ui-rounded,system-ui,sans-serif;padding:7px 14px 8px;background:var(--paper);border:2.5px solid var(--ink);border-radius:var(--cut2);box-shadow:0 3px 0 var(--ink)}
+.hero{position:relative;padding:92px max(5vw,20px) 150px;isolation:isolate;overflow:hidden;background:var(--grain),var(--sea)}
 #reef{position:absolute;inset:0;width:100%;height:100%;z-index:-2;display:block}
-.hero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,rgba(4,26,51,0) 30%,rgba(4,26,51,.78) 70%,var(--bg) 100%)}
-.hero .in{display:grid;gap:8px}
-.friends{width:min(78vw,420px);height:auto;justify-self:center;margin:0 0 8px;filter:drop-shadow(0 18px 40px rgba(63,224,208,.25));animation:bob 6s ease-in-out infinite}
-@keyframes bob{50%{transform:translateY(-12px) rotate(-1.5deg)}}
-@media (min-width:900px){
-  .hero{align-items:center;min-height:min(88svh,800px)}
-  .hero .in{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;gap:40px}
-  .hero::before{background:linear-gradient(90deg,rgba(4,26,51,.9) 0%,rgba(4,26,51,.5) 42%,rgba(4,26,51,0) 70%),linear-gradient(180deg,rgba(4,26,51,0) 80%,var(--bg))}
-  .friends{order:2;width:min(100%,500px);margin:0}
-}
-.hero h1{font-size:clamp(44px,8.4vw,88px);margin:0;max-width:10ch}
-.hero h1 em{font-style:normal;color:var(--gold)}
-.lede{font-size:clamp(17px,2.1vw,20px);color:var(--soft);max-width:36ch;margin:16px 0 26px}
+.layers{position:absolute;left:0;right:0;bottom:0;width:100%;height:150px;z-index:-1;display:block}
+.hero .in{display:grid;gap:10px;justify-items:center;text-align:center}
+.friends{width:min(74vw,400px);height:auto;margin:6px 0 4px;animation:bob 6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-10px) rotate(-1.5deg)}}
+.word{margin:0;display:flex;justify-content:center;font-size:clamp(62px,15vw,112px);line-height:.95;letter-spacing:-.01em}
+.word span{display:inline-block;-webkit-text-stroke:.045em var(--ink);text-shadow:0 .06em 0 var(--ink)}
+.word span:nth-child(1){rotate:-5deg;translate:0 .03em}.word span:nth-child(2){rotate:2deg}.word span:nth-child(3){rotate:-3deg;translate:0 .02em;color:var(--sand)}
+.word span:nth-child(4){rotate:4deg;translate:0 -.03em}.word span:nth-child(5){rotate:-2deg;translate:0 .01em}.word span:nth-child(6){rotate:5deg;translate:0 -.02em;color:var(--sand)}
+.word span:nth-child(7){rotate:-4deg;translate:0 .02em}.word span:nth-child(8){rotate:3deg;translate:0 -.01em}
+.tagline{margin:14px 0 8px;padding:5px 18px 7px;font:800 clamp(18px,2.6vw,23px)/1.2 Grandstander,ui-rounded,system-ui,sans-serif;color:#fff;background:var(--grain),var(--coral);border:3px solid var(--ink);border-radius:var(--cut2);box-shadow:0 4px 0 var(--ink);rotate:-2deg}
+.note{margin:18px 0 0;max-width:560px;padding:22px 24px 24px;background:var(--grain),var(--paper);border:3px solid var(--ink);border-radius:var(--cut1);box-shadow:0 6px 0 var(--ink);rotate:.6deg;text-align:left}
+.lede{font-size:clamp(17px,2vw,19px);margin:0 0 18px;color:var(--ink)}
 .ctas{display:flex;flex-wrap:wrap;gap:12px}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 26px;border-radius:999px;font:600 18px Fredoka,system-ui,sans-serif;text-decoration:none;border:1.5px solid #2d5f8a;background:rgba(4,26,51,.55);color:var(--ink);transition:transform .15s,background-color .15s}
-.btn:hover{background:rgba(20,58,94,.8)}
-.btn:active{transform:scale(.97)}
-.btn.primary{background:linear-gradient(180deg,#ffd862,#ffb21f);border-color:#ffc83d;color:#3a2200;box-shadow:0 10px 34px rgba(255,200,61,.3),inset 0 -3px 0 rgba(160,90,0,.25)}
-.btn.primary:hover{background:linear-gradient(180deg,#ffe07d,#ffbc3a)}
-.btn:focus-visible,.brand:focus-visible,a:focus-visible{outline:3px solid var(--aqua);outline-offset:3px}
-.soon{color:var(--dim);font-size:15px;margin:14px 0 0}
-.shots{padding:8px 0 0}
-.shots .in{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px max(5vw,20px) 14px;scrollbar-width:none;max-width:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 24px;font:800 19px Grandstander,ui-rounded,system-ui,sans-serif;text-decoration:none;color:var(--ink);
+  background:var(--grain),var(--paper);border:3px solid var(--ink);border-radius:var(--cut2);box-shadow:0 4px 0 var(--ink);transition:transform .08s,box-shadow .08s}
+.btn:hover{background:var(--grain),#fff}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.btn.primary{color:#fff;background:var(--grain),var(--coral)}
+.btn.primary:hover{background:var(--grain),#e04652}
+.btn:focus-visible,.brand:focus-visible,a:focus-visible{outline:3px solid var(--sand);outline-offset:4px}
+.soon{color:var(--ink2);font-size:15px;margin:14px 0 0}
+@media (min-width:900px){
+  .hero{padding:110px max(5vw,20px) 170px}
+  .hero .in{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;justify-items:start;text-align:left;gap:20px 40px}
+  .hero .copy{display:grid;justify-items:start}
+  .word{justify-content:flex-start}
+  .friends{grid-column:2;grid-row:1;width:min(100%,480px);justify-self:center}
+}
+.shots{background:var(--grain),var(--sea4);padding:18px 0 54px;margin-top:-1px}
+.shots .in{display:flex;gap:22px;overflow-x:auto;scroll-snap-type:x mandatory;padding:10px max(5vw,20px) 18px;scrollbar-width:none;max-width:none}
 .shots .in::-webkit-scrollbar{display:none}
-.shots figure{flex:0 0 min(64vw,270px);margin:0;scroll-snap-align:center}
-.shots img,.shots video{width:100%;height:auto;display:block;border-radius:clamp(18px,3vw,28px);border:1.5px solid var(--line);background:#06223f}
-.shots figcaption{font:600 16px Fredoka,system-ui,sans-serif;color:var(--soft);text-align:center;margin-top:10px}
-@media (min-width:900px){.shots .in{overflow:visible;justify-content:center;max-width:1180px;padding:4px 20px 14px}.shots figure{flex:1 1 0;max-width:270px}}
-.feat{padding:72px max(5vw,20px) 40px}
-.feat h2{font-size:clamp(32px,5vw,50px);margin:0 0 34px;max-width:16ch}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:30px 40px}
-.grid h3{font:700 22px/1.2 Fredoka,system-ui,sans-serif;margin:0 0 8px}
-.grid p{margin:0;color:var(--soft);max-width:36ch}
-.dot{display:block;width:16px;height:16px;border-radius:50%;margin-bottom:16px;box-shadow:0 0 16px currentColor}
-.end{padding:56px max(5vw,20px) 84px;text-align:center}
-.end h2{font-size:clamp(34px,6vw,60px);margin:0 0 24px}
+.shots figure{flex:0 0 min(64vw,260px);margin:0;scroll-snap-align:center}
+.shots figure:nth-child(odd){rotate:-1.4deg}.shots figure:nth-child(even){rotate:1.2deg}
+.shots img,.shots video{width:100%;height:auto;display:block;border:4px solid var(--ink);border-radius:30px 24px 32px 26px;box-shadow:0 7px 0 var(--ink);background:var(--pool)}
+.shots figcaption{font:800 17px/1.25 Grandstander,ui-rounded,system-ui,sans-serif;color:var(--paper);text-align:center;margin-top:14px}
+@media (min-width:900px){.shots .in{overflow:visible;justify-content:center;max-width:1240px;padding:10px 20px 18px}.shots figure{flex:1 1 0;max-width:260px}}
+.page{position:relative;background:var(--grain),var(--paper)}
+.torn{position:absolute;left:0;right:0;top:-29px;width:100%;height:30px;display:block}
+.feat{padding:64px max(5vw,20px) 40px}
+.feat h2{font-size:clamp(34px,5vw,52px);margin:0 0 36px;max-width:16ch;color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:34px 44px}
+.grid h3{font:900 23px/1.2 Grandstander,ui-rounded,system-ui,sans-serif;margin:0 0 8px}
+.grid p{margin:0;color:var(--ink2);max-width:36ch}
+.pebble{display:block;width:40px;height:30px;margin-bottom:14px;border:3px solid var(--ink);box-shadow:0 3px 0 var(--ink);border-radius:58% 42% 55% 45%/52% 48% 52% 48%}
+.end{padding:40px max(5vw,20px) 88px;text-align:center}
+.end h2{font-size:clamp(38px,6vw,64px);margin:0 0 26px;color:var(--ink)}
 .end .ctas{justify-content:center}
-footer{border-top:1px solid var(--line);padding:26px max(5vw,20px) calc(env(safe-area-inset-bottom,0px) + 30px);color:var(--dim);font-size:15px;background:var(--deep)}
+footer{background:var(--pool);padding:26px max(5vw,20px) calc(env(safe-area-inset-bottom,0px) + 30px);color:var(--paper2);font-size:15px}
 footer .in{display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between}
 footer nav{display:flex;flex-wrap:wrap;gap:8px 20px}
-footer a{color:var(--soft);text-underline-offset:3px}
+footer a{color:var(--seaglass);text-underline-offset:3px}
 @media (prefers-reduced-motion:reduce){.btn{transition:none}.friends{animation:none}}
 </style>
 </head>
 <body>
 <header class="top"><div class="in">
-  <a class="brand" href="./"><img src="icons/icon-192.png" width="36" height="36" alt="">Reefturn</a>
+  <a class="brand inked" href="./"><img src="icons/icon-192.png" width="38" height="38" alt="">Reefturn</a>
   <a class="nav" href="privacy/">Support</a>
 </div></header>
 
 <main>
 <section class="hero">
   <canvas id="reef" aria-hidden="true"></canvas>
+  <svg class="layers" viewBox="0 0 1200 150" preserveAspectRatio="none" aria-hidden="true">
+    <path d="M0 40 C150 18 260 62 430 38 S760 14 900 42 S1110 56 1200 30 V150 H0Z" fill="#238f8b"/>
+    <path d="M0 78 C130 60 290 98 470 74 S780 56 950 82 S1120 88 1200 70 V150 H0Z" fill="#1a7c7a"/>
+    <path d="M0 116 C170 100 320 132 500 112 S800 98 980 120 S1130 122 1200 110 V150 H0Z" fill="#136664"/>
+  </svg>
   <div class="in">
-    <img class="friends" src="img/reef-friends.webp" width="599" height="569" alt="Three Bloomlings: a round red spiky one, a blue jellyfish and a little yellow starfish riding a ribbon of kelp.">
-    <div>
-      <h1 class="d">Chain it. <em>Choose the tide.</em></h1>
-      <p class="lede">Draw through matching sea creatures to clear them. The way your last swipe points is the way the reef falls, so one good move can set off cascade after cascade.</p>
-      <div class="ctas">
-        <a class="btn primary" href="play/">Play free in your browser</a>
-        <!--APPSTORE--><a class="btn" href="{{APP_STORE_URL}}">Download for iPhone</a><!--/APPSTORE-->
-        <!--PLAYSTORE--><a class="btn" href="{{PLAY_STORE_URL}}">Get it for Android</a><!--/PLAYSTORE-->
+    <img class="friends" src="img/reef-friends.webp" width="640" height="551" alt="Three Bloomlings: a round red spiky one on a sand-coloured disc, a blue jellyfish and a little yellow starfish riding a paper wave.">
+    <div class="copy">
+      <h1 class="d word inked" aria-label="Reefturn"><span aria-hidden="true">R</span><span aria-hidden="true">e</span><span aria-hidden="true">e</span><span aria-hidden="true">f</span><span aria-hidden="true">t</span><span aria-hidden="true">u</span><span aria-hidden="true">r</span><span aria-hidden="true">n</span></h1>
+      <p class="tagline">One swipe changes everything.</p>
+      <div class="note">
+        <p class="lede">Draw through matching sea creatures to clear them. The way your last swipe points is the way the reef falls, so one good move can set off cascade after cascade.</p>
+        <div class="ctas">
+          <a class="btn primary" href="play/">Play free in your browser</a>
+          <!--APPSTORE--><a class="btn" href="{{APP_STORE_URL}}">Download for iPhone</a><!--/APPSTORE-->
+          <!--PLAYSTORE--><a class="btn" href="{{PLAY_STORE_URL}}">Get it for Android</a><!--/PLAYSTORE-->
+        </div>
+        <!--SOON--><p class="soon">{{SOON}}</p><!--/SOON-->
       </div>
-      <!--SOON--><p class="soon">{{SOON}}</p><!--/SOON-->
     </div>
   </div>
 </section>
@@ -110,14 +131,16 @@ footer a{color:var(--soft);text-underline-offset:3px}
   </div>
 </section>
 
+<div class="page">
+<svg class="torn" viewBox="0 0 1200 30" preserveAspectRatio="none" aria-hidden="true"><path d="M0 30 V14 L40 9 L78 16 L120 7 L170 13 L214 6 L262 15 L300 10 L352 17 L398 8 L446 14 L490 6 L540 12 L584 18 L630 9 L680 15 L722 7 L770 13 L818 5 L866 14 L910 10 L960 17 L1004 8 L1052 13 L1100 6 L1150 15 L1200 9 V30Z" fill="#eef8f2"/></svg>
 <section class="feat">
   <div class="in">
     <h2 class="d">Easy to start. Lovely to master.</h2>
     <div class="grid">
-      <div><span class="dot" style="background:var(--gold);color:var(--gold)"></span><h3>You pick the tide</h3><p>Every move ends with a choice: up, down, left or right. Pick well and the falling creatures line up for more clears on their own.</p></div>
-      <div><span class="dot" style="background:var(--coral);color:var(--coral)"></span><h3>Big, satisfying clears</h3><p>Long chains make Ripples, Pulses and Prisms. Close a loop for a Whirlpool, chain cascades into an Urchin, and fill the meter for a Tide Surge.</p></div>
-      <div><span class="dot" style="background:var(--aqua);color:var(--aqua)"></span><h3>Seventy levels, nine friends</h3><p>Dive from Coral Cove to the Lost Ocean and meet an octopus, a sea turtle, a seahorse, a crab and more. Plus a Daily Tide that earns weekly pearls, Endless, Zen and thirty one-move puzzles.</p></div>
-      <div><span class="dot" style="background:#9b8cff;color:#9b8cff"></span><h3>Calm and fair</h3><p>No ads, no lives, no energy timers, no purchases. It plays offline, works with a keyboard and screen readers, has colour-blind symbols, and every new idea comes with a tiny animated demo.</p></div>
+      <div><span class="pebble" style="background:var(--sand)"></span><h3>You pick the tide</h3><p>Every move ends with a choice: up, down, left or right. Pick well and the falling creatures line up for more clears on their own.</p></div>
+      <div><span class="pebble" style="background:var(--coral);border-radius:45% 55% 42% 58%/55% 45% 55% 45%"></span><h3>Big, satisfying clears</h3><p>Long chains make Ripples, Pulses and Prisms. Close a loop for a Whirlpool, chain cascades into an Urchin, and fill the meter for a Tide Surge.</p></div>
+      <div><span class="pebble" style="background:var(--seaglass);border-radius:52% 48% 60% 40%/46% 56% 44% 54%"></span><h3>Seventy levels, nine friends</h3><p>Dive from Coral Cove to the Lost Ocean and meet an octopus, a sea turtle, a seahorse, a crab and more. Plus a Daily Tide that earns weekly pearls, Endless, Zen and thirty one-move puzzles.</p></div>
+      <div><span class="pebble" style="background:#b7a6e8;border-radius:40% 60% 50% 50%/58% 44% 56% 42%"></span><h3>Calm and fair</h3><p>No ads, no lives, no energy timers, no purchases. It plays offline, works with a keyboard and screen readers, has colour-blind symbols, and every new idea comes with a tiny animated demo.</p></div>
     </div>
   </div>
 </section>
@@ -126,6 +149,7 @@ footer a{color:var(--soft);text-underline-offset:3px}
   <h2 class="d">One more dive?</h2>
   <div class="ctas"><a class="btn primary" href="play/">Play Reefturn</a></div>
 </section>
+</div>
 </main>
 
 <footer><div class="in">
@@ -134,42 +158,37 @@ footer a{color:var(--soft);text-underline-offset:3px}
 </div></footer>
 
 <script>
-// The reef at night: slow light shafts from above, bubbles rising, motes drifting. Pauses when off screen.
+// The paper tide pool: patches of light drift slowly and paper bubbles rise. Pauses when off screen; still for reduced motion.
 (()=>{
   const c=document.getElementById('reef'),x=c.getContext('2d');
   const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let W=0,H=0,t=0,last=0,seen=true;const bubbles=[],motes=[];
+  let W=0,H=0,t=0,last=0,seen=true;const bubbles=[],dapples=[];
   const rnd=(a,b)=>a+Math.random()*(b-a);
   function size(){
     const r=c.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);
     W=r.width;H=r.height;c.width=Math.round(W*d);c.height=Math.round(H*d);x.setTransform(d,0,0,d,0,0);
-    const want=Math.round(Math.min(46,W*H/26000));
-    while(bubbles.length<want)bubbles.push({x:rnd(0,W),y:rnd(0,H),r:rnd(1.5,6.5),v:rnd(.25,.9),p:rnd(0,7)});
-    while(motes.length<want*1.4)motes.push({x:rnd(0,W),y:rnd(0,H),a:rnd(.15,.5),p:rnd(0,7)});
+    const want=Math.round(Math.min(22,W*H/48000));
+    while(bubbles.length<want)bubbles.push({x:rnd(0,W),y:rnd(0,H),r:rnd(3,9),v:rnd(.2,.6),p:rnd(0,7)});
+    while(dapples.length<6)dapples.push({x:rnd(0,1),y:rnd(0,.7),r:rnd(60,140),p:rnd(0,7),k:Array.from({length:9},()=>rnd(.72,1.12))});
   }
-  function step(){
-    t++;
-    for(const b of bubbles){b.y-=b.v;b.x+=Math.sin(t*.02+b.p)*.25;if(b.y<-12){b.y=H+12;b.x=rnd(0,W)}}
-    for(const m of motes){m.y+=.06;m.x+=Math.sin(t*.006+m.p)*.12;if(m.y>H+4){m.y=-4;m.x=rnd(0,W)}}
-  }
+  function step(){t++;for(const b of bubbles){b.y-=b.v;b.x+=Math.sin(t*.02+b.p)*.2;if(b.y<-14){b.y=H+14;b.x=rnd(0,W)}}}
   function draw(){
     x.clearRect(0,0,W,H);
-    // light shafts
-    for(let i=0;i<5;i++){
-      const cx=W*(.18+i*.19)+Math.sin(t*.004+i*1.7)*W*.03,w=W*(.05+.03*((i*7)%3)),a=.05+.03*Math.sin(t*.01+i);
-      const g=x.createLinearGradient(0,0,0,H*.9);g.addColorStop(0,`rgba(140,220,255,${a})`);g.addColorStop(1,'rgba(140,220,255,0)');
-      x.fillStyle=g;x.beginPath();x.moveTo(cx-w*.5,0);x.lineTo(cx+w*.5,0);x.lineTo(cx+w*1.6-W*.08,H*.9);x.lineTo(cx-w*.2-W*.08,H*.9);x.closePath();x.fill();
+    x.fillStyle='rgba(99,198,188,.42)';
+    for(const d of dapples){
+      const cx=d.x*W+Math.sin(t*.0015+d.p)*30,cy=d.y*H+Math.cos(t*.0012+d.p)*16;x.beginPath();
+      d.k.forEach((q,i)=>{const a=i/d.k.length*6.283,r=d.r*q;x[i?'lineTo':'moveTo'](cx+Math.cos(a)*r,cy+Math.sin(a)*r*.62)});x.closePath();x.fill();
     }
-    for(const m of motes){x.fillStyle=`rgba(190,240,255,${m.a*(.6+.4*Math.sin(t*.03+m.p))})`;x.fillRect(m.x,m.y,1.6,1.6)}
     for(const b of bubbles){
-      x.strokeStyle='rgba(200,240,255,.38)';x.lineWidth=1.2;x.beginPath();x.arc(b.x,b.y,b.r,0,7);x.stroke();
-      x.fillStyle='rgba(255,255,255,.5)';x.beginPath();x.arc(b.x-b.r*.35,b.y-b.r*.35,b.r*.28,0,7);x.fill();
+      x.beginPath();x.arc(b.x,b.y,b.r,0,7);x.fillStyle='rgba(238,248,242,.3)';x.fill();
+      x.lineWidth=1.6;x.strokeStyle='rgba(23,48,51,.45)';x.stroke();
+      x.fillStyle='rgba(255,255,255,.8)';x.beginPath();x.arc(b.x-b.r*.32,b.y-b.r*.32,b.r*.24,0,7);x.fill();
     }
   }
   function loop(n){const dt=Math.min(100,n-(last||n));last=n;if(seen){for(let k=0;k<Math.max(1,Math.round(dt/16.67));k++)step();draw()}requestAnimationFrame(loop)}
   addEventListener('resize',()=>{size();draw()});size();
   if('IntersectionObserver' in window)new IntersectionObserver(e=>{seen=e[0].isIntersecting}).observe(c);
-  for(let i=0;i<400;i++)step();
+  for(let i=0;i<200;i++)step();
   draw();if(!still)requestAnimationFrame(loop);
 })();
 </script>

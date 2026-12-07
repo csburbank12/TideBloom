@@ -6,8 +6,8 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#041a33",
-  "theme_color": "#041a33",
+  "background_color": "#2a9f9a",
+  "theme_color": "#2a9f9a",
   "description": "Draw chains of glowing sea creatures and choose which way the tide falls.",
   "categories": [
     "games",

@@ -14,49 +14,40 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const SP_LABEL = { rh: 'Ripple!', rv: 'Ripple!', pulse: 'Pulse!', prism: 'Prism!', lev: 'Leviathan!', star: 'Urchin!' };
 const OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
 
+/* Paper tide pool: each world is a sheet of tinted paper with torn layers of reef along the bottom,
+   paper kelp, slow patches of light and a few paper bubbles. Colours: page, light, then three layers front to back. */
+const PAPER = {
+  coral: ['#2a9f9a', '#63c6bc', '#238f8b', '#1a7c7a', '#136664'],
+  jelly: ['#7d6bbf', '#a796dc', '#6f5daf', '#604f9c', '#4f4087'],
+  reef: ['#4b9576', '#80bfa0', '#418668', '#36745a', '#2b604a'],
+  glacier: ['#5fa8cc', '#9fd3ea', '#5297ba', '#4585a7', '#377290'],
+  midnight: ['#3c4a8c', '#6573b0', '#34417d', '#2c376c', '#232c59'],
+  kingdom: ['#8c4a5b', '#b7737f', '#7c404f', '#6a3543', '#562a36'],
+  lost: ['#2f6e86', '#5d9db2', '#296177', '#225367', '#1b4555'],
+};
 class Backdrop {
   constructor(cv) {
     this.cv = cv; this.ctx = cv.getContext('2d');
-    this.sky = ['#0e5a8a', '#073459', '#041a33']; this.target = null; this.glow = '#5ff6ff';
-    this.bubbles = []; this.motes = []; this.reduced = false;
-    for (let i = 0; i < 26; i++) this.bubbles.push(this.newBubble(true));
-    for (let i = 0; i < 70; i++) this.motes.push({ x: Math.random(), y: Math.random(), r: 0.6 + Math.random() * 1.8, ph: Math.random() * 6.28, sp: 0.2 + Math.random() * 0.6 });
-    this.kelp = null; this.resize();
+    this.pal = PAPER.coral.slice(); this.target = null; this.reduced = false; this.lite = false;
+    this.bubbles = []; for (let i = 0; i < 16; i++) this.bubbles.push(this.newBubble(true));
+    let s = 11; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+    // patches of light: soft-cornered paper shapes that drift a little
+    this.dapples = [];
+    for (let i = 0; i < 7; i++) this.dapples.push({ x: rnd(), y: rnd() * 0.6, r: 40 + rnd() * 70, ph: rnd() * 6.28, pts: Array.from({ length: 9 }, () => 0.72 + rnd() * 0.42) });
+    this.paper = null; this.resize();
   }
-  newBubble(any) { return { x: Math.random(), y: any ? Math.random() : 1.1, r: 2 + Math.random() * 7, sp: 0.025 + Math.random() * 0.05, ph: Math.random() * 6.28 }; }
+  newBubble(any) { return { x: Math.random(), y: any ? Math.random() : 1.08, r: 3 + Math.random() * 7, sp: 0.018 + Math.random() * 0.035, ph: Math.random() * 6.28 }; }
   resize() {
     const d = Math.min(1.5, window.devicePixelRatio || 1);
     this.dpr = d; this.W = window.innerWidth; this.H = window.innerHeight;
     this.cv.width = Math.round(this.W * d); this.cv.height = Math.round(this.H * d);
-    this.kelp = null;
+    this.paper = null;
   }
-  setWorld(w) { this.target = w; this.kelp = null; this.glow = w.glow; }
-  buildKelp() {
-    const cv = document.createElement('canvas'), W = this.W, H = this.H, d = this.dpr;
-    cv.width = Math.round(W * d); cv.height = Math.round(H * 0.45 * d);
-    const ctx = cv.getContext('2d'); ctx.scale(d, d);
-    const h = H * 0.45;
-    let s = 7; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
-    const layer = (col, count, hmin, hmax, base) => {
-      ctx.fillStyle = col;
-      for (let i = 0; i < count; i++) {
-        const x = rnd() * W, hh = hmin + rnd() * (hmax - hmin), w = 8 + rnd() * 14;
-        ctx.beginPath(); ctx.moveTo(x - w / 2, h);
-        const bend = (rnd() - 0.5) * 60;
-        ctx.bezierCurveTo(x - w / 2 + bend, h - hh * 0.4, x - w / 2 - bend, h - hh * 0.7, x + bend * 0.3, h - hh);
-        ctx.bezierCurveTo(x + w / 2 - bend, h - hh * 0.7, x + w / 2 + bend, h - hh * 0.4, x + w / 2, h);
-        ctx.fill();
-        if (rnd() < 0.5) { ctx.beginPath(); ctx.arc(x + bend * 0.3, h - hh, w * 0.7, 0, 6.28); ctx.fill(); }
-      }
-      // reef mounds
-      ctx.beginPath(); ctx.moveTo(0, h);
-      for (let x = 0; x <= W + 40; x += 40) ctx.lineTo(x, h - base - Math.sin(x * 0.013 + count) * base * 0.6 - rnd() * 8);
-      ctx.lineTo(W, h); ctx.closePath(); ctx.fill();
-    };
-    const sky = this.sky;
-    layer(this.mix(sky[2], '#000', 0.25) + 'aa', Math.ceil(W / 40), h * 0.25, h * 0.7, 30);
-    layer(this.mix(sky[2], '#000', 0.55) + 'ee', Math.ceil(W / 60), h * 0.15, h * 0.45, 18);
-    this.kelp = cv;
+  setWorld(w) {
+    const to = PAPER[w.key] || PAPER.coral;
+    if (to === this.target || (!this.target && to.every((c, i) => c === this.pal[i]))) return;
+    if (this.reduced) { this.pal = to.slice(); this.target = null; this.paper = null; return; }
+    this.from = this.pal.slice(); this.target = to; this.fade = 0;
   }
   mix(a, b, t) {
     const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
@@ -64,49 +55,89 @@ class Backdrop {
     const m = s => Math.round(ch(pa, s) + (ch(pb, s) - ch(pa, s)) * t);
     return '#' + [16, 8, 0].map(s => m(s).toString(16).padStart(2, '0')).join('');
   }
+  // the parts that don't move: the page, torn reef layers, kelp and the paper grain
+  buildPaper() {
+    const W = this.W, H = this.H, d = this.dpr, P = this.pal;
+    const cv = document.createElement('canvas'); cv.width = Math.round(W * d); cv.height = Math.round(H * d);
+    const ctx = cv.getContext('2d'); ctx.scale(d, d);
+    ctx.fillStyle = P[0]; ctx.fillRect(0, 0, W, H);
+    let s = 7; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+    const torn = (y0, amp, freq, phase) => {
+      // a wavy edge with small tears along it, like paper torn by hand
+      ctx.beginPath(); ctx.moveTo(-10, H + 10); ctx.lineTo(-10, y0);
+      for (let x = -10; x <= W + 10; x += 6) ctx.lineTo(x, y0 + Math.sin(x * freq + phase) * amp + Math.sin(x * freq * 3.1 + phase * 2) * amp * 0.25 + (rnd() - 0.5) * 2.2);
+      ctx.lineTo(W + 10, H + 10); ctx.closePath();
+    };
+    const kelp = (base, col, n) => {
+      ctx.fillStyle = col;
+      for (let i = 0; i < n; i++) {
+        const x = rnd() * W, h = H * (0.12 + rnd() * 0.22), w = 10 + rnd() * 12, bend = (rnd() - 0.5) * 50;
+        ctx.beginPath(); ctx.moveTo(x - w / 2, base + 20);
+        ctx.bezierCurveTo(x - w / 2 + bend, base - h * 0.4, x - w / 2 - bend, base - h * 0.75, x + bend * 0.3, base - h);
+        ctx.bezierCurveTo(x + w / 2 - bend, base - h * 0.75, x + w / 2 + bend, base - h * 0.4, x + w / 2, base + 20);
+        ctx.fill();
+        // a leaf or two
+        for (let k = 0; k < 2; k++) { const ly = base - h * (0.35 + k * 0.3), lx = x + bend * (0.1 + k * 0.15); ctx.beginPath(); ctx.ellipse(lx + (k ? 8 : -8), ly, 9, 4, k ? -0.6 : 0.6, 0, 6.28); ctx.fill(); }
+      }
+    };
+    ctx.save(); ctx.shadowColor = 'rgba(8,30,32,0.32)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = -2;
+    const layers = [[H * 0.6, 14, 0.011, 1.3, P[2]], [H * 0.72, 12, 0.014, 2.6, P[3]], [H * 0.85, 10, 0.017, 4.1, P[4]]];
+    layers.forEach(([y0, amp, f, ph, col], i) => {
+      ctx.shadowColor = 'transparent'; kelp(y0 + 30, this.mix(col, '#0a1f22', 0.18), Math.ceil(W / (120 + i * 40)));
+      ctx.shadowColor = 'rgba(8,30,32,0.32)';
+      torn(y0, amp, f, ph); ctx.fillStyle = col; ctx.fill();
+    });
+    ctx.restore();
+    // grain over everything
+    if (!this.lite) {
+      if (!this.grain) {
+        const n = document.createElement('canvas'); n.width = n.height = 96;
+        const nx = n.getContext('2d'), img = nx.createImageData(96, 96);
+        for (let i = 0; i < img.data.length; i += 4) { const v = Math.random() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 18; }
+        nx.putImageData(img, 0, 0); this.grain = n;
+      }
+      ctx.globalCompositeOperation = 'overlay'; ctx.fillStyle = ctx.createPattern(this.grain, 'repeat'); ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+    this.paper = cv;
+  }
   draw(t, dt) {
     const ctx = this.ctx, W = this.W, H = this.H;
     if (this.target) {
-      const k = Math.min(1, dt * 2.5);
-      this.sky = this.sky.map((c, i) => this.mix(c, this.target.sky[i], k));
-      if (this.sky.every((c, i) => c === this.target.sky[i])) { this.target = null; this.kelp = null; }
+      // fade to the next world's paper over about half a second; the sheet is redrawn a few times, not every frame
+      this.fade = Math.min(1, this.fade + dt * 2.2);
+      const e = this.fade * this.fade * (3 - 2 * this.fade);
+      if (this.fade >= 1) { this.pal = this.target.slice(); this.target = null; this.paper = null; }
+      else if (t - (this.built || 0) > 0.06) { this.pal = this.from.map((c, i) => this.mix(c, this.target[i], e)); this.paper = null; }
     }
+    if (!this.paper) { this.buildPaper(); this.built = t; }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(this.paper, 0, 0);
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, this.sky[0]); g.addColorStop(0.45, this.sky[1]); g.addColorStop(1, this.sky[2]);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    // god rays
-    ctx.globalCompositeOperation = 'lighter';
-    for (let i = 0; i < (this.lite ? 0 : 5); i++) {
-      const sway = this.reduced ? 0 : Math.sin(t * 0.15 + i * 1.7) * 40;
-      const x = W * (0.1 + i * 0.22) + sway, w = 40 + i % 3 * 30;
-      const rg = ctx.createLinearGradient(0, 0, 0, H * 0.8);
-      rg.addColorStop(0, `rgba(190,240,255,${0.07 + 0.03 * Math.sin(t * 0.4 + i)})`); rg.addColorStop(1, 'rgba(190,240,255,0)');
-      ctx.fillStyle = rg;
-      ctx.beginPath(); ctx.moveTo(x - w * 0.3, -10); ctx.lineTo(x + w * 0.3, -10); ctx.lineTo(x + w * 1.6 + 80, H * 0.8); ctx.lineTo(x - w + 80, H * 0.8); ctx.closePath(); ctx.fill();
+    // patches of light drifting over the pool floor
+    if (!this.lite) {
+      ctx.fillStyle = this.pal[1]; ctx.globalAlpha = 0.28;
+      for (const p of this.dapples) {
+        const cx = p.x * W + (this.reduced ? 0 : Math.sin(t * 0.07 + p.ph) * 24), cy = p.y * H + (this.reduced ? 0 : Math.cos(t * 0.05 + p.ph) * 14);
+        ctx.beginPath();
+        p.pts.forEach((q, i) => {
+          const a = i / p.pts.length * 6.283, r = p.r * q * (1 + (this.reduced ? 0 : 0.05 * Math.sin(t * 0.4 + i + p.ph)));
+          const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r * 0.62;
+          if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+        });
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
     }
-    // bioluminescent motes
-    for (let mi = 0; mi < this.motes.length; mi += this.lite ? 3 : 1) {
-      const m = this.motes[mi];
-      if (!this.reduced) { m.y -= m.sp * dt * 0.01; m.x += Math.sin(t * 0.3 + m.ph) * dt * 0.002; }
-      if (m.y < -0.02) { m.y = 1.02; m.x = Math.random(); }
-      const a = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(t * 1.3 + m.ph));
-      ctx.fillStyle = this.glow; ctx.globalAlpha = a;
-      ctx.beginPath(); ctx.arc(m.x * W, m.y * H, m.r, 0, 6.28); ctx.fill();
-    }
-    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-    if (!this.kelp) this.buildKelp();
-    const kh = H * 0.45;
-    ctx.drawImage(this.kelp, 0, H - kh + (this.reduced ? 0 : Math.sin(t * 0.25) * 3), W, kh);
-    // rising bubbles
+    // paper bubbles, outlined in ink
     for (const b of this.bubbles) {
-      if (!this.reduced) { b.y -= b.sp * dt; b.x += Math.sin(t * 2 + b.ph) * 0.0004; }
+      if (!this.reduced) { b.y -= b.sp * dt; b.x += Math.sin(t * 1.6 + b.ph) * 0.0003; }
       if (b.y < -0.05) Object.assign(b, this.newBubble(false));
       const x = b.x * W, y = b.y * H;
       ctx.beginPath(); ctx.arc(x, y, b.r, 0, 6.28);
-      ctx.strokeStyle = 'rgba(200,245,255,0.35)'; ctx.lineWidth = 1.2; ctx.stroke();
-      ctx.fillStyle = 'rgba(200,245,255,0.06)'; ctx.fill();
-      ctx.beginPath(); ctx.arc(x - b.r * 0.35, y - b.r * 0.35, b.r * 0.25, 0, 6.28); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fill();
+      ctx.fillStyle = 'rgba(238,248,242,0.32)'; ctx.fill();
+      ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(23,48,51,0.45)'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x - b.r * 0.32, y - b.r * 0.32, b.r * 0.24, 0, 6.28); ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fill();
     }
   }
 }
@@ -768,17 +799,23 @@ class BoardView {
       if (p < 1 && !this.reduced) { const a = Math.sin(p * Math.PI) * (1 - p) * T * 0.1, [dx, dy] = DIRV[this.lurch.dir]; ctx.translate(dx * a, dy * a); }
       else if (p >= 1) this.lurch = null;
     }
-    // board panel
-    this.roundRect(M - 6, M - 6, S + 12, S + 12, T * 0.32);
+    // the pool: a paper rim (sea-glass, ink outline, sitting on its shadow) around dark water where the Bloomlings glow
+    const rim = Math.max(6, Math.round(T * 0.16));
+    ctx.save();
+    this.cutRect(M - rim, M - rim + 5, S + rim * 2, S + rim * 2, T * 0.36); ctx.fillStyle = '#173033'; ctx.fill();
+    this.cutRect(M - rim, M - rim, S + rim * 2, S + rim * 2, T * 0.36); ctx.fillStyle = '#eef8f2'; ctx.fill();
+    ctx.lineWidth = 3; ctx.strokeStyle = '#173033'; ctx.stroke();
+    this.roundRect(M - 3, M - 3, S + 6, S + 6, T * 0.26);
     const pg = ctx.createLinearGradient(0, M, 0, M + S);
-    pg.addColorStop(0, 'rgba(10,40,78,0.82)'); pg.addColorStop(1, 'rgba(3,14,34,0.9)');
+    pg.addColorStop(0, '#08303b'); pg.addColorStop(1, '#0c4250');
     ctx.fillStyle = pg; ctx.fill();
-    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(140,235,255,0.35)'; ctx.stroke();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = '#173033'; ctx.stroke();
+    ctx.restore();
     this.drawGates(ctx, t);
     // cells
     for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
       this.roundRect(M + c * T + 2, M + r * T + 2, T - 4, T - 4, T * 0.2);
-      ctx.fillStyle = (r + c) % 2 ? 'rgba(120,200,255,0.06)' : 'rgba(120,200,255,0.1)';
+      ctx.fillStyle = (r + c) % 2 ? 'rgba(130,225,220,0.06)' : 'rgba(130,225,220,0.11)';
       ctx.fill();
     }
     // frost
@@ -821,6 +858,14 @@ class BoardView {
     if (this.guide && !this.dragging && !this.locked) this.drawGuide(ctx, t);
     if (this.surgeArmed && !this.locked) this.drawSurgeAim(ctx, t);
     if (this.flash > 0.01) { ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.globalAlpha = this.flash; ctx.fillStyle = this.flashColor; ctx.fillRect(0, 0, full, full); ctx.globalAlpha = 1; }
+  }
+  cutRect(x, y, w, h, r) {
+    const c = this.ctx, k = [1.08, 0.82, 1.15, 0.9].map(f => r * f);
+    c.beginPath();
+    c.moveTo(x + k[0], y); c.lineTo(x + w - k[1], y); c.quadraticCurveTo(x + w, y, x + w, y + k[1]);
+    c.lineTo(x + w, y + h - k[2]); c.quadraticCurveTo(x + w, y + h, x + w - k[2], y + h);
+    c.lineTo(x + k[3], y + h); c.quadraticCurveTo(x, y + h, x, y + h - k[3]);
+    c.lineTo(x, y + k[0]); c.quadraticCurveTo(x, y, x + k[0], y); c.closePath();
   }
   roundRect(x, y, w, h, r) {
     const ctx = this.ctx;
@@ -991,10 +1036,10 @@ class BoardView {
       const [x, y] = pts[pts.length - 1];
       const n = loop ? pts.length - 1 : pts.length;
       const sp = loop ? 'loop' : TideEngine.specialFor(n, this.aim || 'down');
-      ctx.font = `700 ${T * 0.3}px Fredoka, ui-rounded, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `900 ${T * 0.3}px Grandstander, ui-rounded, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const bx = x + T * 0.34, by = y - T * 0.38;
       ctx.beginPath(); ctx.arc(bx, by, T * 0.2, 0, 6.28); ctx.fillStyle = sp === 'loop' ? '#5ff6ff' : sp ? '#ffd84d' : '#ffffff'; ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.stroke();
+      ctx.lineWidth = 2; ctx.strokeStyle = '#173033'; ctx.stroke();
       ctx.fillStyle = '#1a1033'; ctx.fillText(String(n), bx, by + 1);
     }
     ctx.restore();
@@ -1180,17 +1225,23 @@ class BoardView {
     ctx.restore();
     // floating score text
     ctx.save(); ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const full = this.S + this.M * 2;
     for (const tx of this.texts) {
       const p = (now - tx.t0) / tx.dur;
       const y = tx.y - ease.outCubic(p) * T * 0.8;
       const s = p < 0.15 ? ease.outBack(p / 0.15) : 1;
       ctx.globalAlpha = p > 0.7 ? 1 - (p - 0.7) / 0.3 : 1;
-      ctx.font = `700 ${tx.size * s}px Fredoka, ui-rounded, system-ui, sans-serif`;
-      ctx.lineWidth = tx.size * 0.22; ctx.strokeStyle = 'rgba(10,10,40,0.85)'; ctx.lineJoin = 'round';
-      ctx.strokeText(tx.text, tx.x, y); ctx.fillStyle = tx.color || '#ffffff'; ctx.fillText(tx.text, tx.x, y);
+      ctx.font = `900 ${tx.size * s}px Grandstander, ui-rounded, system-ui, sans-serif`;
+      // keep the words on the board: near an edge they slide inward instead of being cut off
+      const half = ctx.measureText(tx.text).width / 2 + tx.size * 0.2;
+      const x = Math.max(half, Math.min(full - half, tx.x));
+      ctx.lineWidth = tx.size * 0.2; ctx.strokeStyle = '#173033'; ctx.lineJoin = 'round';
+      ctx.strokeText(tx.text, x, y + tx.size * 0.09); ctx.fillStyle = '#173033'; ctx.fillText(tx.text, x, y + tx.size * 0.09);
+      ctx.strokeText(tx.text, x, y); ctx.fillStyle = tx.color || '#eef8f2'; ctx.fillText(tx.text, x, y);
       if (tx.sub) {
-        ctx.font = `700 ${tx.size * 0.7 * s}px Fredoka, ui-rounded, system-ui, sans-serif`;
-        ctx.strokeText(tx.sub, tx.x, y + tx.size * 0.85); ctx.fillStyle = '#ffd84d'; ctx.fillText(tx.sub, tx.x, y + tx.size * 0.85);
+        ctx.font = `900 ${tx.size * 0.7 * s}px Grandstander, ui-rounded, system-ui, sans-serif`;
+        ctx.lineWidth = tx.size * 0.16;
+        ctx.strokeText(tx.sub, x, y + tx.size * 0.85); ctx.fillStyle = '#f0c06a'; ctx.fillText(tx.sub, x, y + tx.size * 0.85);
       }
     }
     ctx.restore();

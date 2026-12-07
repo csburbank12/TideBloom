@@ -207,7 +207,7 @@ const Demo = (() => {
       if (this.made && t >= tl.made && t < tl.made + 900) {
         const k = (t - tl.made) / 900;
         ctx.save(); ctx.globalAlpha = k > 0.7 ? 1 - (k - 0.7) / 0.3 : 1; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = `700 ${T * 0.42}px Fredoka, ui-rounded, system-ui, sans-serif`; ctx.lineWidth = T * 0.1; ctx.strokeStyle = 'rgba(10,10,40,0.85)';
+        ctx.font = `900 ${T * 0.42}px Grandstander, ui-rounded, system-ui, sans-serif`; ctx.lineWidth = T * 0.1; ctx.strokeStyle = '#173033';
         const y = this.cy(this.made.r) - T * (0.6 + k * 0.3);
         ctx.strokeText(SP_WORD[this.made.sp], this.cx(this.made.c), y); ctx.fillStyle = '#ffd84d'; ctx.fillText(SP_WORD[this.made.sp], this.cx(this.made.c), y);
         ctx.restore();
@@ -234,7 +234,7 @@ const Demo = (() => {
           // live count, like the game's badge
           const bx = finger.x + T * 0.3, by = finger.y - T * 0.34;
           ctx.beginPath(); ctx.arc(bx, by, T * 0.19, 0, 6.283); ctx.fillStyle = this.loop && finger.n >= 4 && linkedN === this.path.length ? '#5ff6ff' : finger.n >= 4 ? '#ffd84d' : '#fff'; ctx.fill();
-          ctx.fillStyle = '#1a1033'; ctx.font = `700 ${T * 0.26}px Fredoka, ui-rounded, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#173033'; ctx.font = `900 ${T * 0.26}px Grandstander, ui-rounded, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
           ctx.fillText(String(finger.n), bx, by + 1);
         }
         ctx.restore();

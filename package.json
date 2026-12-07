@@ -5,7 +5,7 @@
   "description": "Reefturn: draw chains of glowing sea creatures and choose which way the tide falls.",
   "scripts": {
     "sync": "cap sync",
-    "assets": "capacitor-assets generate --iconBackgroundColor \"#041a33\" --iconBackgroundColorDark \"#041a33\" --splashBackgroundColor \"#041a33\" --splashBackgroundColorDark \"#041a33\"",
+    "assets": "capacitor-assets generate --iconBackgroundColor \"#2a9f9a\" --iconBackgroundColorDark \"#2a9f9a\" --splashBackgroundColor \"#2a9f9a\" --splashBackgroundColorDark \"#2a9f9a\"",
     "site": "node scripts/build-site.mjs"
   },
   "dependencies": {

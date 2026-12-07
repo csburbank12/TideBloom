@@ -10,7 +10,7 @@ Draw a chain, pick the tide, close loops into Whirlpools and send Tide Surges ac
 cascade after cascade. No ads, nothing to buy.
 
 **Description:**
-Reefturn is a calm, clever puzzle game set on a glowing reef.
+Reefturn is a calm, clever puzzle game set in a hand-cut paper tide pool.
 
 Drag through three or more matching Bloomlings, side to side or corner to corner, to clear them. The direction of your last swipe decides which way
 the tide flows, so everything left on the board falls that way. Pick the right tide and a single move can set off

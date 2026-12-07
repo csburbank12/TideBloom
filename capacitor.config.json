@@ -2,15 +2,15 @@
   "appId": "com.chrisburbank.tidebloom",
   "appName": "Reefturn",
   "webDir": "www",
-  "backgroundColor": "#041a33",
+  "backgroundColor": "#2a9f9a",
   "ios": {
     "contentInset": "never",
     "scrollEnabled": false,
-    "backgroundColor": "#041a33",
+    "backgroundColor": "#2a9f9a",
     "preferredContentMode": "mobile"
   },
   "android": {
-    "backgroundColor": "#041a33"
+    "backgroundColor": "#2a9f9a"
   },
   "plugins": {
     "SystemBars": {

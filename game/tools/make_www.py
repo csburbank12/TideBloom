@@ -3,7 +3,7 @@
 
     python3 game/tools/make_www.py
 
-It inlines the scripts into one page, swaps the Google Fonts link for the local Fredoka files in
+It inlines the scripts into one page, swaps the Google Fonts link for the local Grandstander files in
 www/fonts, and adds the app icons, web-app manifest and offline support. The fonts, icons and
 manifest already in www/ are kept as they are. Then push: the website rebuilds itself, and the
 next Codemagic builds pick the new game up through `npx cap sync`.
@@ -23,9 +23,9 @@ ui = ui.replace("'TIDEBLOOM_BUILD'", repr(stamp))
 assert '</script' not in core and '</script' not in ui, 'a source file contains </script'
 html = html.replace('<!--SCRIPTS-->', f"<script>\n{core}\n</script>\n<script>\n(function () {{\n'use strict';\n{ui}\n}})();\n</script>")
 
-fonts_re = re.compile(r'<link rel="preconnect" href="https://fonts.googleapis.com">\s*<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\s*<link href="https://fonts.googleapis.com/css2\?family=Fredoka[^"]*" rel="stylesheet">')
+fonts_re = re.compile(r'<link rel="preconnect" href="https://fonts.googleapis.com">\s*<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\s*<link href="https://fonts.googleapis.com/css2\?family=[^"]*" rel="stylesheet">')
 assert fonts_re.search(html), 'Google Fonts link not found in src/index.html'
-head_extra = '''<link rel="stylesheet" href="fonts/fredoka.css">
+head_extra = '''<link rel="stylesheet" href="fonts/grandstander.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
@@ -47,7 +47,7 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !wind
 </script>
 </body>''')
 
-for need in ['fonts/fredoka.css', 'manifest.webmanifest', 'icons/icon-192.png']:
+for need in ['fonts/grandstander.css', 'manifest.webmanifest', 'icons/icon-192.png']:
     assert (www / need).exists(), f'www/{need} is missing'
 (www / 'index.html').write_text(html, encoding='utf-8')
 print(f'www/index.html rebuilt: {len(html) // 1024} KB, build {stamp}')

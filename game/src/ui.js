@@ -125,7 +125,7 @@ function unlock(id) {
 function flushTrophies() {
   const names = achPending; achPending = [];
   if (!names.length) return;
-  toast(names.length > 1 ? `${names.length} trophies earned` : 'Trophy earned', names.join(' · '), Art.iconCanvas(36, (ctx, s) => Art.starShape(ctx, s / 2, s / 2, s * 0.42, '#ffd84d', '#b25e00')));
+  toast(names.length > 1 ? `${names.length} trophies earned` : 'Trophy earned', names.join(', '), Art.iconCanvas(36, (ctx, s) => Art.starShape(ctx, s / 2, s / 2, s * 0.42, '#ffd84d', '#b25e00')));
   Sound.star(2);
 }
 function discover(key) {
@@ -175,7 +175,7 @@ function checkStarAch() {
   if (n >= 100) unlock('stars100');
   for (const tr of TRAILS) {
     const k = 'trail_' + tr.id;
-    if (tr.id !== 'glow' && tr.ok() && !Save.data.found[k]) { Save.data.found[k] = 1; toast('New trail unlocked', tr.name + ' — pick it in the Journal'); }
+    if (tr.id !== 'glow' && tr.ok() && !Save.data.found[k]) { Save.data.found[k] = 1; toast('New trail unlocked', tr.name + ' is ready in the Journal'); }
   }
 }
 
@@ -255,7 +255,7 @@ function applySettings() {
 }
 function applyLite(on) {
   const changed = view.lite !== on;
-  view.lite = on; backdrop.lite = on; view.dprCap = on ? 1.5 : 2;
+  view.lite = on; backdrop.lite = on; backdrop.paper = null; view.dprCap = on ? 1.5 : 2;
   if (changed && UI.cur === 'game') view.resize();
 }
 
@@ -281,7 +281,7 @@ function refreshTitle() {
   }
   $('#t-stars').textContent = Save.totalStars();
   const nx = Save.nextLevel();
-  $('#adv-sub').textContent = Save.data.tutorial ? 'Level ' + (nx + 1) + ' · ' + C.WORLDS[Math.floor(nx / 10)].name : 'Learn the tide in 20 seconds';
+  $('#adv-sub').textContent = Save.data.tutorial ? 'Level ' + (nx + 1) + ' in ' + C.WORLDS[Math.floor(nx / 10)].name : 'Learn the tide in 20 seconds';
   $('#sub-endless').textContent = 'Best ' + fmt(Save.data.endlessBest);
   const dk = C.localDateKey();
   const wk = Save.weekDone(dk);
@@ -320,7 +320,7 @@ function renderMap() {
     const unlockedW = Save.unlocked(wi * 10);
     const ws = Save.worldStars(wi), prog = ws / 30;
     const ban = el('div', 'w-banner');
-    ban.style.background = `linear-gradient(160deg, ${w.sky[0]}, ${w.sky[2]})`;
+    ban.style.setProperty('--wc', (PAPER[w.key] || PAPER.coral)[0]);
     ban.innerHTML = `<svg class="art" viewBox="0 0 340 140" preserveAspectRatio="xMidYMax slice" style="filter:saturate(${(0.2 + 0.8 * (unlockedW ? Math.max(0.15, prog) : 0)).toFixed(2)}) brightness(${unlockedW ? 1 : 0.6})">${BANNER_ART[wi](w.accent)}</svg>`;
     const txt = el('div', 'txt');
     txt.append(el('h3', null, w.name), el('p', null, w.blurb));
@@ -348,7 +348,7 @@ function renderMap() {
     const svg = document.createElementNS(svgNS, 'svg'); svg.setAttribute('class', 'trail'); svg.setAttribute('viewBox', `0 0 100 ${H}`); svg.setAttribute('preserveAspectRatio', 'none');
     const pth = document.createElementNS(svgNS, 'path');
     pth.setAttribute('d', pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' '));
-    pth.setAttribute('fill', 'none'); pth.setAttribute('stroke', 'rgba(160,240,255,0.35)'); pth.setAttribute('stroke-width', '6'); pth.setAttribute('stroke-dasharray', '2 14'); pth.setAttribute('stroke-linecap', 'round'); pth.setAttribute('vector-effect', 'non-scaling-stroke');
+    pth.setAttribute('fill', 'none'); pth.setAttribute('stroke', 'rgba(23,48,51,0.55)'); pth.setAttribute('stroke-width', '5'); pth.setAttribute('stroke-dasharray', '1 13'); pth.setAttribute('stroke-linecap', 'round'); pth.setAttribute('vector-effect', 'non-scaling-stroke');
     svg.appendChild(pth); nodes.appendChild(svg);
     for (let j = 0; j < 10; j++) {
       const i = wi * 10 + j, st = Save.data.stars[i] || 0, open = Save.unlocked(i);
@@ -538,19 +538,19 @@ const TIPS = [
   'Last swipe direction = <b>tide</b>',
   'Drag <b>past the end</b> to aim',
   '<b>Corners</b> link too',
-  'Link <b>4</b> Ripple · <b>5</b> Pulse · <b>6</b> Prism · <b>8</b> Leviathan',
+  'Link <b>4</b> for a Ripple, <b>5</b> Pulse, <b>6</b> Prism, <b>8</b> Leviathan',
   'Link a power to <b>fire</b> it',
   'Two powers, one swipe = <b>combo</b>',
 ];
 const LEVEL_TIPS = {
   0: '<b>Gold glow</b> = chain reaction',
-  1: 'Link 4 → <b>Ripple</b> · link it to fire',
-  2: 'Link 5 → <b>Pulse</b>',
+  1: 'Link 4 for a <b>Ripple</b>, then link it to fire',
+  2: 'Link 5 for a <b>Pulse</b>',
   3: 'Drag <b>past the end</b> to aim',
   4: 'Two powers, one swipe = <b>combo</b>',
-  5: 'Link 6 → <b>Prism</b>',
-  6: 'Close a loop → <b>Whirlpool</b>',
-  8: 'Full meter → tap <b>≋</b>, pick a side',
+  5: 'Link 6 for a <b>Prism</b>',
+  6: 'Close a loop for a <b>Whirlpool</b>',
+  8: 'Meter full? Tap <b>≋</b>, then pick a side',
 };
 // animated coach cards shown the first time a level needs a new idea
 const LEVEL_COACH = { 1: ['ripple', 'fire'], 2: ['pulse'], 3: ['aim'], 4: ['combo'], 5: ['prism'], 6: ['loop'], 8: ['surge'] };
@@ -565,10 +565,10 @@ const OBSTACLE_TIPS = {
 class Session {
   constructor(mode, opt) { this.mode = mode; this.opt = opt || {}; this.over = false; this.found = []; }
   title() {
-    if (this.mode === 'adventure') return `Level ${this.level.number} · ${C.WORLDS[this.level.world].name}`;
-    if (this.mode === 'endless') return `Endless · Depth ${this.depth}`;
-    if (this.mode === 'daily') { const d = new Date(); return 'Daily Tide · ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
-    if (this.mode === 'onemove') return `One Move · Puzzle ${this.puzzle}`;
+    if (this.mode === 'adventure') return `Level ${this.level.number} in ${C.WORLDS[this.level.world].name}`;
+    if (this.mode === 'endless') return `Endless, depth ${this.depth}`;
+    if (this.mode === 'daily') { const d = new Date(); return 'Daily Tide for ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
+    if (this.mode === 'onemove') return `One Move, puzzle ${this.puzzle}`;
     return 'Zen';
   }
   infoText() {
@@ -615,7 +615,7 @@ class Session {
     view.noPreview = this.mode === 'onemove';
     if (this.mode === 'onemove' && this.opt.guided) view.guide = { path: this.P.sol.path, dir: this.P.sol.dir };
     HUD.setup(this);
-    this.tipText = this.mode === 'endless' ? 'Big moves earn <b>extra moves</b>' : this.mode === 'zen' ? 'No limits. Just the tide.' : this.mode === 'daily' ? 'Same board for everyone · <b>20 moves</b>'
+    this.tipText = this.mode === 'endless' ? 'Big moves earn <b>extra moves</b>' : this.mode === 'zen' ? 'No limits. Just the tide.' : this.mode === 'daily' ? 'Same board for everyone today, <b>20 moves</b>'
       : this.mode === 'onemove' ? (this.opt.guided ? '<b>Follow the dots</b>' : 'One swipe. <b>Read the board.</b>') : TIPS[0];
     HUD.tip(this.tipText);
     $('#tut').classList.add('hidden');
@@ -680,14 +680,14 @@ class Session {
     const e = this.engine;
     if (this.over || !e.surgeOn || view.locked || view.blocked || view.dragging) return;
     if (!e.surgeReady()) {
-      HUD.tip(`Surge charging · <b>${e.surgeCharge}/${e.surgeNeed}</b>`);
+      HUD.tip(`Surge charging: <b>${e.surgeCharge}/${e.surgeNeed}</b>`);
       Speak.say(`Tide Surge ${Math.round(e.surgeCharge / e.surgeNeed * 100)} percent charged.`);
       return;
     }
     if (view.surgeArmed) return this.cancelSurge();
     view.surgeArmed = true; view.surgeSide = null; view.hint = null;
     HUD.armed(true); Sound.ui();
-    HUD.tip('<b>Tap a side</b> · tap ≋ to cancel');
+    HUD.tip('<b>Tap a side</b>, or tap ≋ to cancel');
     Speak.say('Pick a side with the arrow keys, then Enter. Escape cancels.');
   }
   cancelSurge() { view.surgeArmed = false; view.surgeSide = null; HUD.armed(false); HUD.tip(this.tipText || TIPS[0]); }
@@ -755,7 +755,7 @@ class Session {
     this.bank();
     Telemetry.track('level_win', { n: L.number, used: e.movesUsed, left: e.movesLeft, sec: Math.round((performance.now() - this.t0) / 1000) });
     view.blocked = true;
-    announce('Level complete!', e.movesLeft > 0 ? 'Bloom Rush · tap to speed up' : '', '#8dffb8');
+    announce('Level complete!', e.movesLeft > 0 ? 'Bloom Rush! Tap to speed up' : '', '#8dffb8');
     Sound.win(); Haptic.tap([30, 50, 30]);
     setTimeout(() => {
       if (App.cur !== this) return;
@@ -910,7 +910,7 @@ class Session {
     setTimeout(() => {
       if (App.cur !== this) return;
       Modal.open(card => {
-        card.append(el('p', null, `${C.ONE_MOVE_TIERS[P.tier].name} · Puzzle ${this.puzzle}`));
+        card.append(el('p', null, `${C.ONE_MOVE_TIERS[P.tier].name}, puzzle ${this.puzzle}`));
         const head = guided ? 'The best tide' : score >= P.par ? 'Perfect tide!' : stars === 3 ? 'Almost perfect!' : stars === 2 ? 'Great tide!' : stars === 1 ? 'Good tide' : 'Not quite';
         card.appendChild(el('h2', null, head));
         if (!guided) {
@@ -919,7 +919,7 @@ class Session {
           for (let k = 0; k < stars; k++) setTimeout(() => { svgs[k].classList.add('lit'); Sound.star(k); }, 300 + k * 320);
         }
         card.appendChild(el('div', 'score-big', fmt(score)));
-        card.appendChild(el('p', null, guided ? `That’s par. Now find it yourself.` : `${pct}% of par (${fmt(P.par)})` + (score > prevBest && prevBest ? ' · new best' : '')));
+        card.appendChild(el('p', null, guided ? `That’s par. Now find it yourself.` : `${pct}% of par (${fmt(P.par)})` + (score > prevBest && prevBest ? ', new best' : '')));
         card.appendChild(statsGrid([['Cleared', `${49 - left} of 49`], ['Chain', '×' + (res.cascades + 1)], ['Specials fired', res.triggered.length], ['Swipe', res.n + ' linked']]));
         const acts = el('div', 'acts');
         const next = i + 1 < C.ONE_MOVE.length && Save.omOpen(i + 1);
@@ -989,26 +989,53 @@ const Share = {
   text(r) {
     if (r.kind === 'daily') {
       const [y, m, dd] = r.date.split('-').map(Number), d = new Date(y, m - 1, dd, 12);
-      return `Reefturn · Daily Tide · ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}\n${fmt(r.score)} points · chain of ${r.chain} · cascade ×${r.cascade}\nSame board for everyone today. Can you beat it?`;
+      return `Reefturn Daily Tide, ${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}\n${fmt(r.score)} points, chain of ${r.chain}, cascade ×${r.cascade}\nSame board for everyone today. Can you beat it?`;
     }
-    return `Reefturn · One Move #${r.puzzle} ${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}\n${fmt(r.score)} of par ${fmt(r.par)} with a single swipe\n${r.linked} linked · cascade ×${r.cascade}`;
+    return `Reefturn One Move #${r.puzzle} ${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}\n${fmt(r.score)} of par ${fmt(r.par)} with a single swipe\n${r.linked} linked, cascade ×${r.cascade}`;
   },
   card(r) {
+    // a square card in the paper style: teal sheet, torn reef along the bottom, the wordmark and the score in inked paper letters
     const W = 1080, H = 1080, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    const ctx = cv.getContext('2d');
-    const g = ctx.createRadialGradient(W * .5, H * .25, 40, W * .5, H * .55, W * .85);
-    g.addColorStop(0, '#1aa6c9'); g.addColorStop(.4, '#0b5b8f'); g.addColorStop(1, '#03142b');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    const ctx = cv.getContext('2d'), INK = '#173033', PAPER = '#eef8f2', SAND = '#f0c06a';
+    ctx.fillStyle = '#2a9f9a'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(99,198,188,0.45)';
+    [[230, 330, 190], [860, 470, 150]].forEach(([x, y, rr]) => { ctx.beginPath(); ctx.ellipse(x, y, rr, rr * 0.6, 0.2, 0, 6.28); ctx.fill(); });
+    ctx.save(); ctx.shadowColor = 'rgba(8,30,32,0.35)'; ctx.shadowBlur = 14;
+    [[700, '#238f8b', 1.3], [800, '#1a7c7a', 2.6], [900, '#136664', 4.1]].forEach(([y0, col, ph]) => {
+      ctx.beginPath(); ctx.moveTo(-10, H + 10); ctx.lineTo(-10, y0);
+      for (let x = -10; x <= W + 10; x += 8) ctx.lineTo(x, y0 + Math.sin(x * 0.008 + ph) * 18 + Math.sin(x * 0.025 + ph * 2) * 5);
+      ctx.lineTo(W + 10, H + 10); ctx.closePath(); ctx.fillStyle = col; ctx.fill();
+    });
+    ctx.restore();
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-    const word = (txt, y, size, fill, stroke) => { ctx.font = `700 ${size}px Fredoka, ui-rounded, system-ui, sans-serif`; if (stroke) { ctx.lineWidth = size * .16; ctx.strokeStyle = stroke; ctx.strokeText(txt, W / 2, y); } ctx.fillStyle = fill; ctx.fillText(txt, W / 2, y); };
-    const tg = ctx.createLinearGradient(0, 70, 0, 170); tg.addColorStop(0, '#fff6c2'); tg.addColorStop(.6, '#ffd84d'); tg.addColorStop(1, '#ff9f1c');
-    word('REEFTURN', 130, 112, tg, '#03142b');
-    word(r.kind === 'daily' ? 'Daily Tide' : `One Move · Puzzle ${r.puzzle}`, 250, 58, '#e6fbff');
-    if (r.kind === 'onemove') { for (let k = 0; k < 3; k++) Art.starShape(ctx, W / 2 + (k - 1) * 120, 360, 50, k < r.stars ? '#ffd84d' : 'rgba(255,255,255,0.18)', k < r.stars ? '#b25e00' : 'rgba(255,255,255,0.3)'); }
-    word(fmt(r.score), r.kind === 'daily' ? 420 : 500, 150, '#ffffff', '#03142b');
-    word(r.kind === 'daily' ? `chain of ${r.chain} · cascade ×${r.cascade}` : `of par ${fmt(r.par)} · ${r.linked} linked · ×${r.cascade}`, r.kind === 'daily' ? 540 : 615, 46, '#bff3ff');
-    [[0, 230], [3, 400], [1, 560], [4, 720], [2, 880]].forEach(([col, x], i) => Art.creature(ctx, x - 20, 790 + (i % 2) * 40, 150, { col }, { t: i * .7, mood: 'happy' }));
-    word(this.url().replace(/^https:\/\//, ''), 1010, 34, 'rgba(230,251,255,0.85)');
+    const inked = (txt, x, y, size, fill, rot = 0) => {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+      ctx.font = `900 ${size}px Grandstander, ui-rounded, system-ui, sans-serif`;
+      ctx.lineWidth = size * 0.09; ctx.strokeStyle = INK; ctx.fillStyle = INK;
+      ctx.strokeText(txt, 0, size * 0.06); ctx.fillText(txt, 0, size * 0.06);
+      ctx.strokeText(txt, 0, 0); ctx.fillStyle = fill; ctx.fillText(txt, 0, 0); ctx.restore();
+    };
+    const note = (txt, y, size, bg, fg, rot) => {
+      ctx.save(); ctx.translate(W / 2, y); ctx.rotate(rot);
+      ctx.font = `800 ${size}px Grandstander, ui-rounded, system-ui, sans-serif`;
+      const w = ctx.measureText(txt).width + size * 1.4, h = size * 1.7;
+      const box = dy => { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(-w / 2, -h / 2 + dy, w, h, [22, 14, 20, 12]); else ctx.rect(-w / 2, -h / 2 + dy, w, h); };
+      box(7); ctx.fillStyle = INK; ctx.fill();
+      box(0); ctx.fillStyle = bg; ctx.fill();
+      ctx.lineWidth = 5; ctx.strokeStyle = INK; ctx.stroke();
+      ctx.fillStyle = fg; ctx.fillText(txt, 0, 2); ctx.restore();
+    };
+    // the wordmark, letter by letter as on the title screen
+    ctx.font = '900 128px Grandstander, ui-rounded, system-ui, sans-serif';
+    const word = [...'Reefturn'], ws = word.map(ch => ctx.measureText(ch).width), tilt = [-5, 2, -3, 4, -2, 5, -4, 3];
+    let x = W / 2 - ws.reduce((a, b) => a + b, 0) / 2;
+    word.forEach((ch, i) => { inked(ch, x + ws[i] / 2, 128 + (i % 2 ? -3 : 3), 128, i === 2 || i === 5 ? SAND : PAPER, tilt[i] * Math.PI / 180); x += ws[i]; });
+    note(r.kind === 'daily' ? 'Daily Tide' : `One Move, puzzle ${r.puzzle}`, 262, 50, '#d63a46', '#ffffff', -0.03);
+    if (r.kind === 'onemove') { for (let k = 0; k < 3; k++) Art.starShape(ctx, W / 2 + (k - 1) * 120, 380, 50, k < r.stars ? SAND : 'rgba(238,248,242,0.35)', INK); }
+    inked(fmt(r.score), W / 2, r.kind === 'daily' ? 430 : 505, 160, PAPER, -0.02);
+    note(r.kind === 'daily' ? `chain of ${r.chain}, cascade ×${r.cascade}` : `of par ${fmt(r.par)}, ${r.linked} linked, ×${r.cascade}`, r.kind === 'daily' ? 570 : 635, 40, PAPER, INK, 0.02);
+    [[0, 230], [3, 400], [1, 560], [4, 720], [2, 880]].forEach(([col, x], i) => Art.creature(ctx, x - 20, 800 + (i % 2) * 40, 150, { col }, { t: i * .7, mood: 'happy' }));
+    inked(this.url().replace(/^https:\/\//, ''), W / 2, 1018, 34, PAPER);
     return new Promise(res => cv.toBlob(b => res(b), 'image/png'));
   },
   async result(r) {
@@ -1081,7 +1108,7 @@ function startLevel(i) {
 const LESSONS = [
   { coach: 'Swipe the <b>3 glowing</b> ones. Corners link!', seed: 2,
     layout: ['.......', '.......', '.......', '.......', '..13...', '..2233.', '1121...'], path: [[5, 2], [5, 3], [6, 2]], dir: 'down',
-    after: 'Swipe ended <b>down ↓</b> · tide fell <b>down</b>' },
+    after: 'Swipe ended <b>down ↓</b>, so the tide fell <b>down</b>' },
   { coach: 'Drag <b>left ←</b> past the end, then let go', seed: 5,
     layout: ['.......', '.......', '.33003.', '.1101..', '.......', '.......', '.......'], path: [[2, 4], [2, 3], [3, 3]], dir: 'left',
     after: '<b>Gold glow</b> = chain reaction' },
@@ -1282,7 +1309,7 @@ function settingsModal(fromPause) {
         if (reset.dataset.armed) {
           const settings = Save.data.settings; Save.data = Save.defaults(); Save.data.settings = settings; Save.save();
           Modal.close(); refreshTitle(); toast('Progress reset', 'A fresh ocean awaits');
-        } else { reset.dataset.armed = '1'; reset.textContent = 'Tap again to erase all progress'; reset.style.color = '#ff9cb0'; }
+        } else { reset.dataset.armed = '1'; reset.textContent = 'Tap again to erase all progress'; reset.style.color = 'var(--coraldk)'; }
       });
       acts.appendChild(reset);
     }
@@ -1291,7 +1318,7 @@ function settingsModal(fromPause) {
 }
 async function copyText(text, button, area) {
   try { await navigator.clipboard.writeText(text); button.textContent = 'Copied!'; }
-  catch (e) { if (area) { area.focus(); area.select(); } button.textContent = 'Selected · copy it now'; }
+  catch (e) { if (area) { area.focus(); area.select(); } button.textContent = 'Selected. Copy it now'; }
 }
 function backupModal() {
   Modal.open(card => {
@@ -1449,7 +1476,7 @@ function howtoModal() {
     });
     card.appendChild(grid);
     const keys = el('p', 'howto-keys');
-    keys.innerHTML = 'Keyboard: <b>arrows</b> move · <b>Space</b> starts · arrows link · <b>Q E Z C</b> link corners · <b>Enter</b> lets go · <b>Shift+arrow</b> aims · <b>S</b> Surge';
+    keys.innerHTML = 'Keyboard: <b>arrows</b> move, <b>Space</b> starts, arrows link, <b>Q E Z C</b> link corners, <b>Enter</b> lets go, <b>Shift+arrow</b> aims, <b>S</b> Surge';
     card.appendChild(keys);
     const acts = el('div', 'acts');
     acts.appendChild(btn('Play the tutorial', 'btn-gold', () => { Modal.close(); new Tutorial().start(); }));
@@ -1510,7 +1537,7 @@ view.cb = {
   onSurgeSide: side => App.cur && App.cur.onSurge && App.cur.onSurge(side),
   onSurgeKey: () => App.cur && App.cur.toggleSurge && App.cur.toggleSurge(),
   onSurgeCancel: () => App.cur && App.cur.cancelSurge && App.cur.cancelSurge(),
-  onSurgeAim: side => { HUD.tip(`Wave from the <b>${WORD[side].toLowerCase()}</b> · lift to send`); Speak.say(`Wave from the ${side}. Enter to send.`); },
+  onSurgeAim: side => { HUD.tip(`Wave from the <b>${WORD[side].toLowerCase()}</b>. Lift to send`); Speak.say(`Wave from the ${side}. Enter to send.`); },
   onBig: kind => { const s = C.SPECIALS.find(q => q.key === kind); announce(s ? s.name + '!' : kind, null, COMBO_COLOR[kind]); },
   onMove: (p, d) => App.cur && App.cur.onMove(p, d),
   onStep: s => App.cur && App.cur.onStep(s),
@@ -1520,10 +1547,10 @@ view.cb = {
     if (info.aim) HUD.compass(info.aim);
     if (info.n < 3) { HUD.tip(`Link <b>${3 - info.n}</b> more to make a match`); if (view.kbFocus) Speak.say(`${info.n} linked. Link ${3 - info.n} more.`); return; }
     const sp = info.loop ? null : TideEngine.specialFor(info.n, info.aim || 'down');
-    const grow = info.loop ? ` · <b class="hot">Whirlpool</b> swallows <b>${info.blast}</b>` : sp ? ` · grows a <b>${SP_NAME[sp]}</b>` : '';
+    const grow = info.loop ? `, <b class="hot">Whirlpool</b> swallows <b>${info.blast}</b>` : sp ? `, grows a <b>${SP_NAME[sp]}</b>` : '';
     HUD.tip(info.chain
-      ? `<b class="hot">×${info.chain + 1} chain ready</b> · tide <b>${ARROW[info.aim]}</b>${grow}`
-      : `<b>${info.n}</b> linked · tide <b>${ARROW[info.aim] || ''} ${WORD[info.aim] || ''}</b>${grow}`);
+      ? `<b class="hot">×${info.chain + 1} chain ready</b>, tide <b>${ARROW[info.aim]}</b>${grow}`
+      : `<b>${info.n}</b> linked, tide <b>${ARROW[info.aim] || ''} ${(WORD[info.aim] || '').toLowerCase()}</b>${grow}`);
     if (view.kbFocus) Speak.say(`${info.n} linked${info.loop ? ', loop closed, Whirlpool' : ''}, tide ${WORD[info.aim] ? WORD[info.aim].toLowerCase() : ''}${sp ? ', grows a ' + SP_NAME[sp] : ''}${info.chain ? `, chain times ${info.chain + 1} ready` : ''}. Enter to let go.`);
   },
   onShort: (n, path) => {
@@ -1599,7 +1626,7 @@ function wire() {
   });
 }
 
-window.__tide = { view, App, Save, UI, Session, Tutorial, C, Telemetry, Cloud, Codes, Perf, mergeProgress, progressOf, Art, goBack, Demo, Share, refreshTitle };
+window.__tide = { view, backdrop, App, Save, UI, Session, Tutorial, C, Telemetry, Cloud, Codes, Perf, mergeProgress, progressOf, Art, goBack, Demo, Share, refreshTitle };
 function frame(now) {
   requestAnimationFrame(frame);           // schedule first: one bad frame can never stop the game
   const raw = now - (frame.last || now);

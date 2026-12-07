@@ -18,7 +18,7 @@ const PKG = 'com.chrisburbank.tidebloom';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, '_site');
-const DESC = 'A calm, clever puzzle game on a glowing reef. Draw chains of sea creatures, then choose which way the tide falls. Play free in your browser.';
+const DESC = 'A calm, clever puzzle game in a paper tide pool. Draw chains of sea creatures, then choose which way the tide falls. Play free in your browser.';
 
 let SITE = process.env.SITE_URL || '';
 if (SITE && !SITE.endsWith('/')) SITE += '/';

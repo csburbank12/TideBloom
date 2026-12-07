@@ -692,9 +692,9 @@ const Art = (() => {
     return iconCanvas(size, (ctx, s) => {
       ctx.translate(s / 2, s / 2);
       bodyPath(ctx, 'puffer', s * 0.3);
-      ctx.fillStyle = 'rgba(160,220,255,0.12)'; ctx.fill();
-      ctx.lineWidth = 2; ctx.setLineDash([4, 5]); ctx.strokeStyle = 'rgba(160,220,255,0.35)'; ctx.stroke();
-      ctx.setLineDash([]); ctx.fillStyle = 'rgba(200,240,255,0.5)'; ctx.font = `700 ${s * 0.28}px Fredoka, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', 0, s * 0.02);
+      ctx.fillStyle = 'rgba(23,48,51,0.07)'; ctx.fill();
+      ctx.lineWidth = 2; ctx.setLineDash([4, 5]); ctx.strokeStyle = 'rgba(23,48,51,0.4)'; ctx.stroke();
+      ctx.setLineDash([]); ctx.fillStyle = 'rgba(23,48,51,0.5)'; ctx.font = `900 ${s * 0.28}px Grandstander, system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('?', 0, s * 0.02);
     });
   }
   function clear() { cache.clear(); }

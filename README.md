@@ -1,6 +1,6 @@
 # Reefturn
 
-A calm, clever puzzle game on a glowing reef. (Formerly Tidebloom: the repository, the app ID `com.chrisburbank.tidebloom`, save keys and the Android key keep that name; everything players see says Reefturn.)
+A calm, clever puzzle game in a paper tide pool. (Formerly Tidebloom: the repository, the app ID `com.chrisburbank.tidebloom`, save keys and the Android key keep that name; everything players see says Reefturn.)
 
 Draw through three or more matching sea creatures, then choose which way the tide falls.
 
@@ -64,4 +64,4 @@ node game/tools/verify_cal.js 24   # bot win rates for all 70 levels at their mo
 
 The Capacitor CLI needs Node 24 or newer. The iPhone project needs a current Xcode on a Mac; the Android project builds with JDK 21 and the Android SDK (`cd android && ./gradlew bundleRelease`). `game/tools/build.py` makes `game/dist/index.html` (Google Fonts version) for the browser QA scripts (`qa_powers.py`, which needs `pip install playwright`).
 
-Font: Fredoka, SIL Open Font License (licence in `www/fonts/`). All art is drawn in code by the game; there are no third-party images.
+Font: Grandstander, SIL Open Font License (licence in `www/fonts/`). All art is drawn in code by the game; there are no third-party images.
