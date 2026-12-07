@@ -1,6 +1,7 @@
 # Store listing draft
 
-**Name (both stores, 30 chars max):** Reefturn: Choose the Tide
+**Name (both stores, 30 chars max):** Reefturn: Choose the Tide  
+(No ™ in the store name, so it stays easy to search. The description carries it.)
 **Subtitle (App Store, 30 chars max):** Calm chain puzzle. No ads.
 (The app's internal ID stays `com.chrisburbank.tidebloom`; players never see it.)
 **Short description (Play, 80 chars max):** Draw chains of glowing sea creatures, then choose which way the tide falls.
@@ -10,7 +11,7 @@ Draw a chain, pick the tide, close loops into Whirlpools and send Tide Surges ac
 cascade after cascade. No ads, nothing to buy.
 
 **Description:**
-Reefturn is a calm, clever puzzle game set in a hand-cut paper tide pool.
+Reefturn™ is a calm, clever puzzle game set in a hand-cut paper tide pool.
 
 Drag through three or more matching Bloomlings, side to side or corner to corner, to clear them. The direction of your last swipe decides which way
 the tide flows, so everything left on the board falls that way. Pick the right tide and a single move can set off
@@ -31,6 +32,8 @@ cascade after cascade.
 • Learn by watching: every new idea comes with a tiny animated demo, not a wall of text
 • Colour-blind symbols, keyboard play, screen-reader announcements and reduced motion
 • Plays offline. No ads, no lives, no energy timers, no purchases
+
+Reefturn™ is a trademark of Chris Burbank.
 
 **Keywords (App Store, 100 chars max):** puzzle,match,chain,relaxing,ocean,cascade,brain,casual,offline,calm,sea,gravity,swipe,zen
 **Category:** Games → Puzzle (secondary: Casual)
