@@ -4170,7 +4170,7 @@ const Speak = {
 
 /* ---------------- telemetry: local-first funnel events ---------------- */
 const Telemetry = {
-  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261207-dc912c8',
+  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261207-e1c09e5',
   init() {
     try { const raw = localStorage.getItem(this.key); this.events = raw ? JSON.parse(raw) : []; } catch (e) { this.events = []; }
     if (!Array.isArray(this.events)) this.events = [];
@@ -4710,6 +4710,7 @@ const UI = {
   if (!mark) return;
   let taps = 0, last = 0;
   mark.addEventListener('click', () => {
+    Sound.unlock();   // these taps may be the first touch since the game opened, and browsers only start sound on a touch
     const now = performance.now();
     taps = now - last < 600 ? taps + 1 : 1; last = now;
     if (taps < 3) return;

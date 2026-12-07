@@ -279,6 +279,7 @@ const UI = {
   if (!mark) return;
   let taps = 0, last = 0;
   mark.addEventListener('click', () => {
+    Sound.unlock();   // these taps may be the first touch since the game opened, and browsers only start sound on a touch
     const now = performance.now();
     taps = now - last < 600 ? taps + 1 : 1; last = now;
     if (taps < 3) return;
