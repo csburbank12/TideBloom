@@ -1,0 +1,106 @@
+# Codemagic builds Tidebloom on a cloud Mac. Start each build by hand from the Codemagic dashboard.
+#
+# Before the first iPhone build (see LAUNCH.md):
+#   1. App Store Connect API key: Tidebloom reuses the team integration you already made for
+#      Pastlight, named PastlightKey. Nothing new to add.
+#   2. On developer.apple.com: register the App ID com.chrisburbank.tidebloom and make an
+#      App Store provisioning profile for it.
+#   3. In Codemagic: codemagic.yaml settings > Code signing identities > iOS provisioning profiles >
+#      fetch that profile. The Apple Distribution certificate you made for Pastlight covers it.
+#
+# Android (tidebloom-android): builds the file you upload to Google Play (.aab). Download it from
+# the build's Artifacts list. Before its first build, in Codemagic: codemagic.yaml settings >
+# Code signing identities > Android keystores > upload tidebloom-upload.jks with its password,
+# key alias "upload", and the reference name tidebloom_upload.
+
+workflows:
+  tidebloom-ios:
+    name: Tidebloom iOS
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: PastlightKey
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.chrisburbank.tidebloom
+      node: latest
+      xcode: latest
+    scripts:
+      - name: Install packages
+        script: npm ci
+      - name: Copy the game into the iOS project
+        script: npx cap sync ios
+      - name: Apply code signing
+        script: xcode-project use-profiles --project "ios/App/App.xcodeproj"
+      - name: Give this upload a new build number
+        script: |
+          sed -i '' "s/CURRENT_PROJECT_VERSION = [0-9]*;/CURRENT_PROJECT_VERSION = $BUILD_NUMBER;/g" ios/App/App.xcodeproj/project.pbxproj
+          grep -m1 "CURRENT_PROJECT_VERSION" ios/App/App.xcodeproj/project.pbxproj
+      - name: Build the app
+        script: xcode-project build-ipa --project "ios/App/App.xcodeproj" --scheme "App"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+
+  tidebloom-ios-check:
+    name: Tidebloom iPhone check (no signing needed)
+    # Compiles the iPhone app without signing it, to catch problems before you set up
+    # the App Store profile. It makes nothing to upload.
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    environment:
+      node: latest
+      xcode: latest
+    scripts:
+      - name: Install packages
+        script: npm ci
+      - name: Copy the game into the iOS project
+        script: npx cap sync ios
+      - name: Compile the iPhone app without signing
+        script: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -derivedDataPath build/check \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            -quiet build
+          echo "The iPhone app compiled."
+
+  tidebloom-android:
+    name: Tidebloom Android
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    environment:
+      android_signing:
+        - tidebloom_upload
+      node: latest
+      java: 21
+    scripts:
+      - name: Install packages
+        script: npm ci
+      - name: Copy the game into the Android project
+        script: npx cap sync android
+      - name: Point Gradle at the Android SDK
+        script: echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/android/local.properties"
+      - name: Build the Google Play bundle
+        script: |
+          cd android
+          chmod +x gradlew
+          # Version 1 was built by Claude, so cloud builds start at 2 and go up by one each time.
+          export TIDEBLOOM_VERSION_CODE=$((BUILD_NUMBER + 1))
+          echo "Version code: $TIDEBLOOM_VERSION_CODE"
+          ./gradlew bundleRelease
+    artifacts:
+      - android/app/build/outputs/bundle/release/*.aab
+      - android/app/build/outputs/mapping/release/mapping.txt
+    # To get an email with the download link, uncomment these lines and put in your address:
+    # publishing:
+    #   email:
+    #     recipients:
+    #       - you@example.com
+    #     notify:
+    #       success: true
+    #       failure: true

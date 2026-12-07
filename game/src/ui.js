@@ -1,0 +1,1550 @@
+/* ============================================================
+   TIDEBLOOM APP — screens, modes, tutorial, journal, saving.
+   ============================================================ */
+const C = TideContent;
+const $ = s => document.querySelector(s);
+const fmt = n => Math.round(n).toLocaleString('en-US');
+const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2.5l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.2l-5.9 3.2 1.3-6.5L2.5 9.3l6.6-.8z" fill="#ffd84d" stroke="#b25e00" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+const ARROW = { up: '↑', down: '↓', left: '←', right: '→' };
+const WORD = { up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT' };
+const SP_NAME = { rh: 'Ripple', rv: 'Ripple', pulse: 'Pulse', prism: 'Prism', lev: 'Leviathan', star: 'Urchin' };
+const SP_KEY = { rh: 'ripple', rv: 'ripple', pulse: 'pulse', prism: 'prism', lev: 'lev', star: 'star' };
+const COMBO_COLOR = { crosscurrent: '#5ff6ff', riptide: '#7dffb0', bloomburst: '#ff9cf0', kaleidoscope: '#ffd84d', compass: '#fff3b0', starburst: '#ffb86b', constellation: '#c9b8ff', legendary: '#c8fff4', whirlpool: '#5ff6ff', surge: '#bff8ff' };
+const CASCADE_WORDS = ['', '', '', 'Swell!', 'Surge!', 'Tidal!', 'TSUNAMI!'];
+
+/* ---------------- save ---------------- */
+const SAVE_KEY = 'tidebloom.save.v1';
+const Save = {
+  data: null,
+  defaults() {
+    const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return { v: 1, stars: [], best: [], endlessBest: 0, endlessDepth: 0, daily: {}, zenMoves: 0, found: {}, ach: {}, seen: ['pip', 'lumo', 'fenn', 'nubi'], trail: 'glow', tutorial: false,
+      oneMove: { stars: [], best: [] }, omSet: C.ONE_MOVE_SET, tips: {},
+      settings: { sfx: true, music: true, haptics: true, reduced: reduce, graphics: 'auto' } };
+  },
+  load(fallback) {
+    let raw = null;
+    try { raw = localStorage.getItem(SAVE_KEY); } catch (e) { raw = null; }
+    let obj = null;
+    try { obj = raw ? JSON.parse(raw) : null; } catch (e) { obj = null; }
+    if (!obj && fallback && fallback.v === 1) obj = fallback;
+    const d = this.defaults();
+    this.data = Object.assign(d, obj || {});
+    this.data.settings = Object.assign(d.settings, (obj && obj.settings) || {});
+    this.data.oneMove = Object.assign({ stars: [], best: [] }, this.data.oneMove || {});
+    if (this.data.omSet !== C.ONE_MOVE_SET) { this.data.oneMove = { stars: [], best: [] }; this.data.omSet = C.ONE_MOVE_SET; }   // the puzzle boards changed
+    this.data.tips = this.data.tips || {};
+    // older saves listed the Bloomlings met by colour number
+    this.data.seen = [...new Set((this.data.seen || []).map(v => typeof v === 'number' ? C.CLASSIC[v] : v).filter(Boolean))];
+  },
+  saveLocal() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.data)); return true; } catch (e) { return false; /* storage unavailable: progress lasts this session */ } },
+  save() { this.saveLocal(); Cloud.schedule(); },
+  omStars() { return this.data.oneMove.stars.reduce((a, b) => a + (b || 0), 0); },
+  omSolved() { return this.data.oneMove.stars.filter(x => x > 0).length; },
+  omOpen(i) { return i < this.omSolved() + 3; },
+  totalStars() { return this.data.stars.reduce((a, b) => a + (b || 0), 0); },
+  unlocked(i) { return i === 0 || (this.data.stars[i - 1] || 0) > 0; },
+  worldStars(w) { let n = 0; for (let i = w * 10; i < w * 10 + 10; i++) n += this.data.stars[i] || 0; return n; },
+  worldDone(w) { for (let i = w * 10; i < w * 10 + 10; i++) if (!(this.data.stars[i] > 0)) return false; return true; },
+  nextLevel() { for (let i = 0; i < C.LEVEL_COUNT; i++) if (!(this.data.stars[i] > 0)) return i; return C.LEVEL_COUNT - 1; },
+};
+
+/* ---------------- achievements, discoveries, trails ---------------- */
+const ACH = [
+  { id: 'first', name: 'First Bloom', desc: 'Complete level 1' },
+  { id: 'ripple', name: 'Making Waves', desc: 'Grow a Ripple (link 4)' },
+  { id: 'pulse', name: 'Heartbeat of the Sea', desc: 'Grow a Pulse (link 5)' },
+  { id: 'prism', name: 'Prismatic', desc: 'Grow a Prism (link 6)' },
+  { id: 'lev', name: 'Leviathan Caller', desc: 'Grow a Leviathan (link 8)' },
+  { id: 'legend', name: 'Legend of the Tide', desc: 'Unleash a Legendary Tide' },
+  { id: 'casc4', name: 'Chain Reaction', desc: 'Trigger 4 cascades from one swipe' },
+  { id: 'casc6', name: 'Tsunami', desc: 'Trigger 6 cascades from one swipe' },
+  { id: 'long10', name: 'Long Swim', desc: 'Link 10 Bloomlings in one swipe' },
+  { id: 'perfect', name: 'Perfect Dive', desc: 'Earn 3 stars on a level' },
+  { id: 'stars30', name: 'Starlit', desc: 'Collect 30 stars' },
+  { id: 'stars100', name: 'Constellation', desc: 'Collect 100 stars' },
+  ...C.WORLDS.map((w, i) => ({ id: 'w' + i, name: w.name + ' restored', desc: 'Finish all 10 levels of ' + w.name })),
+  { id: 'deep5', name: 'Deep Diver', desc: 'Reach depth 5 in Endless' },
+  { id: 'e10k', name: 'Ten Thousand Leagues', desc: 'Score 10,000 in one Endless dive' },
+  { id: 'daily', name: 'Daily Diver', desc: 'Finish a Daily Tide' },
+  { id: 'scholar', name: 'Tide Scholar', desc: 'Discover every special and combo' },
+  { id: 'zen', name: 'Still Water', desc: 'Make 50 moves in Zen' },
+  { id: 'om_first', name: 'Tide Reader', desc: 'Solve a One Move puzzle' },
+  { id: 'om_par', name: 'Perfect Tide', desc: 'Match par on a One Move puzzle' },
+  { id: 'whirlpool', name: 'Into the Whirlpool', desc: 'Close a loop' },
+  { id: 'star', name: 'Prickly Customer', desc: 'Leave an Urchin behind (3 cascades in one swipe)' },
+  { id: 'surge', name: 'Storm Surge', desc: 'Send a Tide Surge' },
+];
+const TRAILS = [
+  { id: 'glow', name: 'Bioglow', need: 'Always yours', ok: () => true },
+  { id: 'aurora', name: 'Aurora', need: 'Collect 15 stars', ok: () => Save.totalStars() >= 15, colors: ['#6effe0', '#8a7dff', '#ff7eb0'] },
+  { id: 'ember', name: 'Ember Vent', need: 'Collect 40 stars', ok: () => Save.totalStars() >= 40, colors: ['#ffe08a', '#ff8c3a', '#ff4f7a'] },
+  { id: 'pearl', name: 'Pearlescent', need: 'Collect 80 stars', ok: () => Save.totalStars() >= 80, colors: ['#ffffff', '#ffd6f0', '#c8f0ff'] },
+  { id: 'abyss', name: 'Abyssal', need: 'Unleash a Legendary Tide', ok: () => !!Save.data.ach.legend, colors: ['#b07bff', '#3a8aff', '#6effe0'] },
+  { id: 'rainbow', name: 'Tidebloom', need: 'Collect 150 stars', ok: () => Save.totalStars() >= 150, rainbow: true },
+];
+
+/* toasts show one at a time; while a dialog is open they dock below it instead of covering its heading */
+const toastQ = [];
+let toastBusy = false;
+function toast(title, text, icon) {
+  if (toastQ.some(t => t.title === title && t.text === text)) return;
+  toastQ.push({ title, text, icon });
+  if (!toastBusy) nextToast();
+}
+function nextToast() {
+  const t = toastQ.shift();
+  if (!t) { toastBusy = false; return; }
+  toastBusy = true;
+  const host = $('#toasts');
+  host.classList.toggle('low', Modal.isOpen);
+  const e = document.createElement('div'); e.className = 'toast';
+  if (t.icon) e.appendChild(t.icon);
+  const box = document.createElement('div');
+  const b = document.createElement('b'); b.textContent = t.title;
+  const s = document.createElement('span'); s.textContent = t.text;
+  box.append(b, s); e.appendChild(box);
+  host.appendChild(e);
+  setTimeout(() => { e.remove(); nextToast(); }, 2700);
+}
+/* trophies earned by the same move are announced together */
+let achPending = [], achTimer = 0;
+function unlock(id) {
+  if (Save.data.ach[id]) return;
+  Save.data.ach[id] = Date.now();
+  const a = ACH.find(x => x.id === id);
+  if (a) { achPending.push(a.name); clearTimeout(achTimer); achTimer = setTimeout(flushTrophies, 80); }
+  Save.save();
+}
+function flushTrophies() {
+  const names = achPending; achPending = [];
+  if (!names.length) return;
+  toast(names.length > 1 ? `${names.length} trophies earned` : 'Trophy earned', names.join(' · '), Art.iconCanvas(36, (ctx, s) => Art.starShape(ctx, s / 2, s / 2, s * 0.42, '#ffd84d', '#b25e00')));
+  Sound.star(2);
+}
+function discover(key) {
+  if (Save.data.found[key]) return false;
+  Save.data.found[key] = 1;
+  const sp = C.SPECIALS.find(x => x.key === key);
+  if (sp && !SP_SHORT[key]) toast('New discovery: ' + sp.name, sp.what, specialIcon(key, 40));
+  if (C.SPECIALS.every(x => Save.data.found[x.key])) unlock('scholar');
+  Save.save();
+  return true;
+}
+function specialIcon(key, size) {
+  return Art.iconCanvas(size, (ctx, s, dpr) => {
+    const c = s / 2, o = { dpr, t: 0.5 };
+    const one = (sp, col, x, y, sc) => Art.creature(ctx, x, y, s * sc, sp === 'prism' ? { sp: 'prism' } : { col, sp }, o);
+    switch (key) {
+      case 'ripple': one('rh', 3, c, c, 0.8); break;
+      case 'pulse': one('pulse', 0, c, c, 0.7); break;
+      case 'prism': one('prism', -1, c, c, 0.82); break;
+      case 'lev': one('lev', 1, c, c + s * 0.06, 0.74); break;
+      case 'crosscurrent': one('rh', 3, c - s * 0.16, c, 0.6); one('rv', 3, c + s * 0.16, c, 0.6); break;
+      case 'riptide': one('rh', 2, c - s * 0.16, c, 0.6); one('pulse', 2, c + s * 0.16, c, 0.55); break;
+      case 'bloomburst': one('pulse', 4, c - s * 0.16, c, 0.55); one('pulse', 4, c + s * 0.16, c, 0.55); break;
+      case 'kaleidoscope': one('prism', -1, c - s * 0.16, c, 0.6); one('rv', 0, c + s * 0.16, c, 0.6); break;
+      case 'legendary': one('prism', -1, c - s * 0.2, c + s * 0.08, 0.5); one('lev', 5, c + s * 0.18, c + s * 0.1, 0.5); one('pulse', 1, c, c - s * 0.18, 0.45); break;
+      case 'star': one('star', 2, c - s * 0.02, c + s * 0.02, 0.62); break;
+      case 'compass': one('star', 2, c - s * 0.17, c, 0.5); one('rh', 3, c + s * 0.16, c, 0.58); break;
+      case 'starburst': one('star', 5, c - s * 0.16, c, 0.58); one('pulse', 5, c + s * 0.16, c, 0.55); break;
+      case 'constellation': one('star', 4, c - s * 0.16, c, 0.58); one('star', 2, c + s * 0.16, c, 0.58); break;
+      case 'whirlpool': case 'surge': {
+        // a swirl or a wave drawn from strokes
+        ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = '#5ff6ff'; ctx.lineWidth = s * 0.08;
+        if (key === 'whirlpool') {
+          for (let k = 0; k < 3; k++) { ctx.beginPath(); for (let i = 0; i <= 30; i++) { const f = i / 30, an = k * 2.094 + f * 4.2, rr = s * 0.42 * (1 - f); const px = c + Math.cos(an) * rr, py = c + Math.sin(an) * rr; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); } ctx.stroke(); }
+          ctx.fillStyle = '#e8fffb'; ctx.beginPath(); ctx.arc(c, c, s * 0.07, 0, 6.28); ctx.fill();
+        } else {
+          for (let k = 0; k < 3; k++) { ctx.beginPath(); const y0 = s * (0.32 + k * 0.18); for (let i = 0; i <= 24; i++) { const f = i / 24, px = s * 0.1 + f * s * 0.8, py = y0 + Math.sin(f * 6.283 + k) * s * 0.07; if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); } ctx.globalAlpha = 1 - k * 0.25; ctx.stroke(); }
+        }
+        ctx.restore(); break;
+      }
+    }
+  });
+}
+function checkStarAch() {
+  const n = Save.totalStars();
+  if (n >= 30) unlock('stars30');
+  if (n >= 100) unlock('stars100');
+  for (const tr of TRAILS) {
+    const k = 'trail_' + tr.id;
+    if (tr.id !== 'glow' && tr.ok() && !Save.data.found[k]) { Save.data.found[k] = 1; toast('New trail unlocked', tr.name + ' — pick it in the Journal'); }
+  }
+}
+
+/* ---------------- coach cards: a looping demo and a few words ---------------- */
+const Coach = {
+  queue: [], on: false, done: null,
+  // shows the cards not seen yet, one after another, once the board is idle
+  show(keys, done) {
+    keys = window.__tideNoCoach ? [] : (keys || []).filter(k => Demo.has(k) && !Save.data.tips['coach_' + k]);   // test harnesses can switch cards off
+    if (!keys.length) { if (done) done(); return; }
+    this.queue = keys; this.done = done || null;
+    const go = () => { if (view.dragging || view.locked || Modal.isOpen) return setTimeout(go, 300); this.next(); };
+    go();
+  },
+  next() {
+    const k = this.queue.shift();
+    if (!k) { this.hide(); const d = this.done; this.done = null; if (d) d(); return; }
+    const box = $('#coach'), card = box.querySelector('.coach-card');
+    card.innerHTML = '';
+    const w = view.wrap.getBoundingClientRect().width || 320;
+    card.appendChild(Demo.make(k, Math.round(Math.min(230, w * 0.58))));
+    card.appendChild(el('h3', null, Demo.caption(k)));
+    const more = this.queue.length;
+    const ok = el('button', 'btn btn-gold', more ? 'Next' : 'Got it');
+    card.appendChild(ok);
+    box.classList.remove('hidden'); box.setAttribute('aria-label', Demo.caption(k));
+    this.on = true; view.blocked = true;
+    Save.data.tips['coach_' + k] = 1; Save.save();
+    Telemetry.track('coach', { k });
+    Speak.say(Demo.caption(k) + (more ? '. Press Enter for the next tip.' : '. Press Enter to play.'));
+    if (App.lastInput === 'key') setTimeout(() => ok.focus({ preventScroll: true }), 60);
+  },
+  hide() {
+    $('#coach').classList.add('hidden'); $('#coach .coach-card').innerHTML = '';
+    if (this.on) { this.on = false; view.blocked = false; if (App.lastInput === 'key') view.wrap.focus({ preventScroll: true }); }
+  },
+  cancel() { this.queue = []; this.done = null; this.hide(); },
+};
+
+/* ---------------- modal ---------------- */
+const Modal = {
+  open(build, opts) {
+    const card = $('#mcard'); card.innerHTML = '';
+    build(card);
+    const h = card.querySelector('h2');
+    if (h) { h.id = 'mtitle'; $('#modal').setAttribute('aria-labelledby', 'mtitle'); }
+    $('#modal').classList.add('on');
+    $('#toasts').classList.add('low');
+    this.onClose = opts && opts.onClose;
+    this.dismissable = !(opts && opts.locked);
+    setTimeout(() => { const f = card.querySelector('.btn'); if (f) f.focus({ preventScroll: true }); }, 60);
+  },
+  close() {
+    $('#modal').classList.remove('on'); const f = this.onClose; this.onClose = null; if (f) f();
+    if (!this.isOpen) $('#toasts').classList.remove('low');
+    if (!this.isOpen && UI.cur === 'game' && App.lastInput === 'key') setTimeout(() => view.wrap.focus({ preventScroll: true }), 30);
+  },
+  get isOpen() { return $('#modal').classList.contains('on'); },
+};
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function btn(label, cls, fn) { const b = el('button', 'btn ' + cls, label); b.addEventListener('click', () => { Sound.ui(); fn(); }); return b; }
+function toggleRow(label, key, onChange) {
+  const b = el('button', 'toggle'); b.setAttribute('role', 'switch');
+  b.append(el('span', null, label), el('i'));
+  const sync = () => b.setAttribute('aria-checked', String(!!Save.data.settings[key]));
+  sync();
+  b.addEventListener('click', () => { Save.data.settings[key] = !Save.data.settings[key]; sync(); Save.save(); applySettings(); Sound.ui(); if (onChange) onChange(); });
+  return b;
+}
+function applySettings() {
+  const s = Save.data.settings;
+  Sound.setSfx(s.sfx); Sound.setMusic(s.music); Haptic.on = s.haptics;
+  view.reduced = s.reduced; backdrop.reduced = s.reduced;
+  document.documentElement.classList.toggle('reduced', s.reduced);
+  applyLite(s.graphics === 'saver' ? true : s.graphics === 'high' ? false : Perf.autoLite);
+}
+function applyLite(on) {
+  const changed = view.lite !== on;
+  view.lite = on; backdrop.lite = on; view.dprCap = on ? 1.5 : 2;
+  if (changed && UI.cur === 'game') view.resize();
+}
+
+/* ---------------- screens ---------------- */
+const UI = {
+  cur: 'title',
+  show(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === 'scr-' + id));
+    this.cur = id;
+    if (id !== 'game' && typeof Coach !== 'undefined') Coach.cancel();
+    if (id === 'title') refreshTitle();
+    if (id === 'map') renderMap();
+    if (id === 'puzzles') renderPuzzles();
+    if (id === 'game') requestAnimationFrame(() => { view.resize(); });
+  },
+};
+function refreshTitle() {
+  $('#t-stars').textContent = Save.totalStars();
+  const nx = Save.nextLevel();
+  $('#adv-sub').textContent = Save.data.tutorial ? 'Level ' + (nx + 1) + ' · ' + C.WORLDS[Math.floor(nx / 10)].name : 'Learn the tide in 20 seconds';
+  $('#sub-endless').textContent = 'Best ' + fmt(Save.data.endlessBest);
+  const dk = C.localDateKey();
+  $('#sub-daily').textContent = Save.data.daily[dk] ? 'Best ' + fmt(Save.data.daily[dk]) : 'New today';
+  const solved = Save.omSolved();
+  $('#sub-onemove').textContent = solved ? `${solved} of ${C.ONE_MOVE.length} solved` : `${C.ONE_MOVE.length} puzzles`;
+  backdrop.setWorld(C.WORLDS[Math.min(6, Math.floor(nx / 10))]);
+  C.setCast(Math.min(6, Math.floor(nx / 10)), nx);
+}
+
+/* ---------------- world map ---------------- */
+const BANNER_ART = [
+  // coral cove: branching corals
+  (a) => `<path d="M30 140 C30 100 20 90 34 70 M34 100 C50 90 46 70 60 62 M30 112 C14 100 18 84 8 76" stroke="${a}" stroke-width="9" stroke-linecap="round" fill="none"/><path d="M300 140 C300 104 312 92 300 72 M300 106 C284 96 288 80 276 72 M302 116 C318 104 316 90 326 82" stroke="#ffcf33" stroke-width="8" stroke-linecap="round" fill="none"/><circle cx="250" cy="128" r="16" fill="#ff8c3a"/><circle cx="268" cy="132" r="10" fill="#ff4f7a"/>`,
+  // jellyfish gardens
+  (a) => [[60, 40, 1], [280, 60, 0.8], [210, 24, 0.55]].map(([x, y, s]) => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M-24 0 A24 22 0 0 1 24 0 Q12 8 0 2 Q-12 8 -24 0Z" fill="${a}" opacity=".85"/><path d="M-12 4 q4 14 -2 30 M0 4 q-4 16 2 34 M12 4 q4 14 -2 30" stroke="${a}" stroke-width="3" fill="none" stroke-linecap="round" opacity=".7"/></g>`).join(''),
+  // forgotten reef: ruins
+  (a) => `<path d="M220 140 V90 a26 26 0 0 1 52 0 V140 h-12 V96 a14 14 0 0 0 -28 0 V140z" fill="#2f4a5a" opacity=".9"/><rect x="286" y="70" width="18" height="70" rx="3" fill="#2f4a5a"/><rect x="280" y="64" width="30" height="10" rx="3" fill="#3f6070"/><ellipse cx="60" cy="136" rx="50" ry="14" fill="${a}" opacity=".35"/>`,
+  // glacier depths
+  (a) => `<path d="M200 140 L236 60 L262 96 L282 52 L330 140Z" fill="#e8fbff" opacity=".85"/><path d="M236 60 L246 100 L262 96Z M282 52 L290 98 L306 92Z" fill="${a}" opacity=".7"/><path d="M10 140 L40 96 L66 140Z" fill="#cff4ff" opacity=".6"/>`,
+  // midnight sea
+  (a) => `<circle cx="280" cy="44" r="24" fill="#fff4cc"/><circle cx="290" cy="38" r="22" fill="#14183f"/>${[[40, 30], [90, 60], [150, 26], [200, 50], [250, 90], [120, 90]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.4" fill="${a}"/>`).join('')}`,
+  // leviathan's kingdom
+  (a) => `<path d="M210 140 V80 l12 -14 12 14 V60 l14 -18 14 18 V80 l12 -14 12 14 V140Z" fill="#3a1a2a"/><path d="M250 54 l6 -12 6 12" fill="${a}"/><rect x="244" y="96" width="24" height="44" rx="12" fill="${a}" opacity=".6"/>`,
+  // lost ocean: whirlpool
+  (a) => `<g transform="translate(270 76)" fill="none" stroke="${a}" stroke-width="4" stroke-linecap="round" opacity=".8"><path d="M0 0 a8 8 0 0 1 16 0 a16 16 0 0 1 -32 0 a24 24 0 0 1 48 0 a32 32 0 0 1 -64 0 a40 40 0 0 1 80 0"/></g>`,
+];
+function renderMap() {
+  const box = $('#map-scroll');
+  box.innerHTML = '';
+  $('#m-stars').textContent = Save.totalStars();
+  let curEl = null;
+  const next = Save.nextLevel();
+  C.WORLDS.forEach((w, wi) => {
+    const sec = el('section', 'world');
+    const unlockedW = Save.unlocked(wi * 10);
+    const ws = Save.worldStars(wi), prog = ws / 30;
+    const ban = el('div', 'w-banner');
+    ban.style.background = `linear-gradient(160deg, ${w.sky[0]}, ${w.sky[2]})`;
+    ban.innerHTML = `<svg class="art" viewBox="0 0 340 140" preserveAspectRatio="xMidYMax slice" style="filter:saturate(${(0.2 + 0.8 * (unlockedW ? Math.max(0.15, prog) : 0)).toFixed(2)}) brightness(${unlockedW ? 1 : 0.6})">${BANNER_ART[wi](w.accent)}</svg>`;
+    const txt = el('div', 'txt');
+    txt.append(el('h3', null, w.name), el('p', null, w.blurb));
+    ban.appendChild(txt);
+    if (unlockedW) {
+      const meta = el('div', 'w-meta');
+      const bar = el('div', 'restore'); const fill = el('i'); fill.style.width = Math.round(prog * 100) + '%'; bar.appendChild(fill);
+      meta.append(el('span', null, 'Restored'), bar, el('span', null, ws + ' / 30 ★'));
+      ban.appendChild(meta);
+    } else {
+      ban.appendChild(el('div', 'w-lock', 'Finish ' + C.WORLDS[wi - 1].name + ' to dive here'));
+    }
+    if (Save.worldDone(wi)) {
+      const g = C.GUARDIANS[w.guardian];
+      const pc = Art.portrait(g, 70, { crown: true });
+      pc.style.cssText += ';position:absolute;right:8px;top:6px';
+      ban.appendChild(pc);
+    }
+    sec.appendChild(ban);
+    const nodes = el('div', 'nodes');
+    const H = 10 * 82 + 30; nodes.style.setProperty('--h', H + 'px');
+    const pts = [];
+    for (let j = 0; j < 10; j++) pts.push([50 + Math.sin(j * 1.05 + wi) * 30, 40 + j * 82]);
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg'); svg.setAttribute('class', 'trail'); svg.setAttribute('viewBox', `0 0 100 ${H}`); svg.setAttribute('preserveAspectRatio', 'none');
+    const pth = document.createElementNS(svgNS, 'path');
+    pth.setAttribute('d', pts.map((p, i) => (i ? 'L' : 'M') + p[0] + ' ' + p[1]).join(' '));
+    pth.setAttribute('fill', 'none'); pth.setAttribute('stroke', 'rgba(160,240,255,0.35)'); pth.setAttribute('stroke-width', '6'); pth.setAttribute('stroke-dasharray', '2 14'); pth.setAttribute('stroke-linecap', 'round'); pth.setAttribute('vector-effect', 'non-scaling-stroke');
+    svg.appendChild(pth); nodes.appendChild(svg);
+    for (let j = 0; j < 10; j++) {
+      const i = wi * 10 + j, st = Save.data.stars[i] || 0, open = Save.unlocked(i);
+      const b = el('button', 'node' + (st ? ' done' : '') + (open ? '' : ' locked') + (i === next && open ? ' cur' : ''), String(i + 1));
+      b.style.left = pts[j][0] + '%'; b.style.top = pts[j][1] + 'px';
+      b.setAttribute('aria-label', `Level ${i + 1}${st ? `, ${st} stars` : ''}${open ? '' : ', locked'}`);
+      if (st) { const s = el('span', 'st'); s.innerHTML = STAR.repeat(st); b.appendChild(s); }
+      b.addEventListener('click', () => {
+        if (!open) { Sound.deny(); b.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 260 }); return; }
+        Sound.ui(); startLevel(i);
+      });
+      if (i === next && open) curEl = b;
+      nodes.appendChild(b);
+    }
+    sec.appendChild(nodes);
+    box.appendChild(sec);
+  });
+  if (curEl) requestAnimationFrame(() => { box.scrollTop = Math.max(0, curEl.offsetTop + curEl.parentElement.offsetTop - box.clientHeight / 2); });
+}
+
+/* ---------------- One Move puzzle select ---------------- */
+function renderPuzzles() {
+  const box = $('#pz-scroll'); box.innerHTML = '';
+  $('#pz-stars').textContent = Save.omStars();
+  C.ONE_MOVE_TIERS.forEach((tier, ti) => {
+    const sec = el('section', 'pz-tier');
+    const head = el('div', 'pz-head');
+    let got = 0, n = 0;
+    C.ONE_MOVE.forEach((p, i) => { if (p.tier === ti) { got += Save.data.oneMove.stars[i] || 0; n++; } });
+    const tx = el('div'); tx.append(el('h3', null, tier.name), el('p', null, tier.blurb));
+    head.append(tx, el('span', 'pz-count', `${got} / ${n * 3} ★`));
+    sec.appendChild(head);
+    const grid = el('div', 'pz-grid');
+    C.ONE_MOVE.forEach((p, i) => {
+      if (p.tier !== ti) return;
+      const st = Save.data.oneMove.stars[i] || 0, open = Save.omOpen(i);
+      const b = el('button', 'pz' + (st ? ' done' : '') + (open ? '' : ' locked'), String(i + 1));
+      b.setAttribute('aria-label', `Puzzle ${i + 1}${st ? `, ${st} stars` : ''}${open ? '' : ', locked'}`);
+      if (st) { const s = el('span', 'st'); s.innerHTML = STAR.repeat(st); b.appendChild(s); }
+      b.addEventListener('click', () => {
+        if (!open) { Sound.deny(); toast('Locked', 'Solve an earlier puzzle to open this one'); return; }
+        Sound.ui(); new Session('onemove', { index: i }).start();
+      });
+      grid.appendChild(b);
+    });
+    sec.appendChild(grid);
+    box.appendChild(sec);
+  });
+}
+
+/* ---------------- HUD ---------------- */
+const HUD = {
+  setup(sess) {
+    this.sess = sess;
+    const g = $('#hud-goals'); g.innerHTML = '';
+    this.goalEls = [];
+    const e = sess.engine;
+    $('#hud-title').textContent = sess.title();
+    $('#scorebar').classList.toggle('hidden', sess.mode === 'zen' || sess.mode === 'tutorial');
+    $('#hud-score').classList.toggle('hidden', sess.mode === 'tutorial');
+    $('#hud-moves').classList.toggle('hidden', sess.mode === 'tutorial');
+    $('#hud-goals').classList.toggle('hidden', sess.mode === 'tutorial');
+    document.querySelector('.plate').style.paddingBottom = sess.mode === 'tutorial' ? '0' : '';
+    this.infoEl = null;
+    $('#hud-score').textContent = fmt(e.score);
+    if (sess.mode === 'tutorial') { /* no goals */ }
+    else if (sess.mode === 'adventure') {
+      e.goals.forEach(goal => {
+        const chip = el('div', 'goal');
+        chip.appendChild(Art.goalIcon(goal, 32));
+        const cnt = el('span', 'cnt'); const ok = el('span', 'ok', '✓');
+        chip.append(cnt, ok); g.appendChild(chip);
+        this.goalEls.push({ chip, cnt, goal });
+      });
+      const sb = $('#scorebar'); sb.querySelectorAll('.tk').forEach(x => x.remove());
+      [[0.12, 'g'], [0.6, 's2'], [0.88, 's3']].forEach(([p, k]) => { const t = el('i', 'tk'); t.dataset.k = k; t.style.left = (p * 100) + '%'; t.innerHTML = STAR; sb.appendChild(t); });
+    } else if (sess.mode === 'onemove') {
+      const P = sess.P, sb = $('#scorebar'); sb.querySelectorAll('.tk').forEach(x => x.remove());
+      P.stars.forEach((v, k) => { const t = el('i', 'tk'); t.dataset.k = 'o' + k; t.dataset.v = v; t.style.left = Math.min(97, v / P.par * 100) + '%'; t.innerHTML = STAR; sb.appendChild(t); });
+      const chip = el('div', 'goal'); chip.appendChild(Art.goalIcon({ t: 'score' }, 28));
+      chip.appendChild(el('span', 'cnt', 'Par ' + fmt(P.par))); g.appendChild(chip);
+    } else {
+      $('#scorebar').querySelectorAll('.tk').forEach(x => x.remove());
+      const chip = el('div', 'goal'); chip.appendChild(Art.goalIcon({ t: 'score' }, 28));
+      const cnt = el('span', 'cnt'); chip.appendChild(cnt); g.appendChild(chip);
+      this.infoEl = cnt;
+    }
+    this.shownScore = 0; this.targetScore = e.score;
+    this.update(e.score, e.goals.map(x => x.have), true);
+    this.moves(e.movesLeft);
+    this.compass(e.gravity);
+    this.surgeReady = e.surgeReady();
+    this.surge(e.surgeCharge, true);
+  },
+  surge(charge, instant) {
+    const e = this.sess && this.sess.engine, b = $('#btn-surge');
+    if (!e || !e.surgeOn) { b.classList.add('hidden'); return; }
+    b.classList.remove('hidden');
+    const p = Math.min(1, charge / e.surgeNeed), ready = p >= 1;
+    b.style.setProperty('--p', p.toFixed(3));
+    b.classList.toggle('ready', ready);
+    b.setAttribute('aria-label', ready ? 'Tide Surge ready. Press S or tap, then pick a side.' : `Tide Surge charging, ${Math.round(p * 100)} percent`);
+    if (ready && !this.surgeReady && !instant) {
+      Sound.surgeReady(); Haptic.tap([10, 30, 10]);
+      b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+      if (!Save.data.tips.surge) { Save.data.tips.surge = 1; Save.save(); toast('Tide Surge ready', 'Tap it, then a side. Free!', specialIcon('surge', 36)); }
+      Speak.say('Tide Surge ready.');
+    }
+    this.surgeReady = ready;
+  },
+  armed(on) { $('#btn-surge').classList.toggle('armed', !!on); },
+  update(score, haves, instant) {
+    this.targetScore = score;
+    if (instant) this.shownScore = score;
+    const s = this.sess;
+    if (s.mode === 'adventure') {
+      haves.forEach((have, i) => {
+        const o = this.goalEls[i]; if (!o) return;
+        const left = Math.max(0, o.goal.n - have);
+        const txt = o.goal.t === 'score' ? fmt(left) : String(left);
+        if (o.cnt.textContent !== txt && !instant) { o.chip.classList.remove('bump'); void o.chip.offsetWidth; o.chip.classList.add('bump'); }
+        o.cnt.textContent = txt;
+        o.chip.classList.toggle('done', left === 0);
+      });
+    } else if (this.infoEl && s.infoText) {
+      this.infoEl.textContent = s.infoText();
+    }
+  },
+  tick() {
+    if (this.shownScore !== this.targetScore) {
+      const d = this.targetScore - this.shownScore;
+      this.shownScore += Math.abs(d) < 2 ? d : d * 0.18;
+      $('#hud-score').textContent = fmt(this.shownScore);
+      this.bar();
+    }
+  },
+  bar() {
+    const s = this.sess, fill = $('#scorebar .fill');
+    if (!s) return;
+    if (s.mode === 'adventure') {
+      const [s2, s3] = s.level.stars, v = this.shownScore;
+      const p = v <= s2 ? 0.6 * v / s2 : v <= s3 ? 0.6 + 0.28 * (v - s2) / (s3 - s2) : 0.88 + 0.12 * Math.min(1, (v - s3) / (s3 * 0.25));
+      fill.style.width = (p * 100) + '%';
+      $('#scorebar').querySelectorAll('.tk').forEach(t => {
+        const lit = t.dataset.k === 'g' ? s.engine.complete() : this.shownScore >= (t.dataset.k === 's2' ? s2 : s3);
+        t.classList.toggle('lit', lit);
+      });
+    } else if (s.mode === 'onemove') {
+      fill.style.width = Math.min(100, this.shownScore / s.P.par * 100) + '%';
+      $('#scorebar').querySelectorAll('.tk').forEach(t => t.classList.toggle('lit', this.shownScore >= +t.dataset.v));
+    } else if (s.mode === 'endless') {
+      fill.style.width = ((this.shownScore % C.ENDLESS.depthEvery) / C.ENDLESS.depthEvery * 100) + '%';
+    } else if (s.mode === 'daily') {
+      fill.style.width = Math.min(100, this.shownScore / Math.max(4000, s.best || 0) * 100) + '%';
+    }
+  },
+  moves(n) {
+    const m = $('#hud-moves');
+    m.classList.toggle('inf', n === Infinity);
+    m.querySelector('b').textContent = n === Infinity ? '∞' : String(Math.max(0, n));
+    m.querySelector('small').textContent = n === 1 ? 'move' : 'moves';
+    m.classList.toggle('low', n !== Infinity && n <= 5 && n > 0);
+  },
+  plus(n) {
+    const m = $('#hud-moves'), b = el('span', 'plus', '+' + n);
+    m.appendChild(b); setTimeout(() => b.remove(), 1300);
+  },
+  compass(dir) {
+    const rot = { up: 0, right: 90, down: 180, left: 270 }[dir];
+    $('#compass-arrow').style.transform = `rotate(${rot}deg)`;
+  },
+  tip(html) { $('#tip').innerHTML = html; },
+};
+let annTimer = 0;
+function announce(text, sub, color) {
+  const a = $('#announce');
+  a.innerHTML = '';
+  a.style.setProperty('--ac', color || '#ffd84d');
+  a.append(el('span', null, text));
+  if (sub) a.append(el('small', null, sub));
+  clearTimeout(annTimer);
+  annTimer = setTimeout(() => { a.innerHTML = ''; }, 1250);
+}
+
+/* ---------------- tips ---------------- */
+const TIPS = [
+  'Last swipe direction = <b>tide</b>',
+  'Drag <b>past the end</b> to aim',
+  '<b>Corners</b> link too',
+  'Link <b>4</b> Ripple · <b>5</b> Pulse · <b>6</b> Prism · <b>8</b> Leviathan',
+  'Link a power to <b>fire</b> it',
+  'Two powers, one swipe = <b>combo</b>',
+];
+const LEVEL_TIPS = {
+  0: '<b>Gold glow</b> = chain reaction',
+  1: 'Link 4 → <b>Ripple</b> · link it to fire',
+  2: 'Link 5 → <b>Pulse</b>',
+  3: 'Drag <b>past the end</b> to aim',
+  4: 'Two powers, one swipe = <b>combo</b>',
+  5: 'Link 6 → <b>Prism</b>',
+  6: 'Close a loop → <b>Whirlpool</b>',
+  8: 'Full meter → tap <b>≋</b>, pick a side',
+};
+// animated coach cards shown the first time a level needs a new idea
+const LEVEL_COACH = { 1: ['ripple', 'fire'], 2: ['pulse'], 3: ['aim'], 4: ['combo'], 5: ['prism'], 6: ['loop'], 8: ['surge'] };
+const SP_SHORT = { ripple: 'Link it to fire a whole line', pulse: 'Link it to burst everything nearby', prism: 'Joins any colour and clears it all', lev: 'Link it to clear a huge area', star: 'Link it to clear both diagonals' };
+const OBSTACLE_TIPS = {
+  bubble: '<b>Bubble</b>: match beside it to pop',
+  rock: '<b>Rock</b>: match beside it or blast it',
+  pearl: '<b>Pearl</b>: tide it to an edge',
+};
+
+/* ---------------- sessions ---------------- */
+class Session {
+  constructor(mode, opt) { this.mode = mode; this.opt = opt || {}; this.over = false; this.found = []; }
+  title() {
+    if (this.mode === 'adventure') return `Level ${this.level.number} · ${C.WORLDS[this.level.world].name}`;
+    if (this.mode === 'endless') return `Endless · Depth ${this.depth}`;
+    if (this.mode === 'daily') { const d = new Date(); return 'Daily Tide · ' + d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
+    if (this.mode === 'onemove') return `One Move · Puzzle ${this.puzzle}`;
+    return 'Zen';
+  }
+  infoText() {
+    if (this.mode === 'endless') return 'Best ' + fmt(Math.max(Save.data.endlessBest, this.engine.score));
+    if (this.mode === 'daily') return 'Best ' + fmt(Math.max(this.best || 0, this.engine.score));
+    return fmt(this.engine.movesUsed) + ' moves';
+  }
+  start() {
+    let e, world;
+    const seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0;
+    if (this.mode === 'adventure') {
+      this.level = C.buildLevel(this.opt.index);
+      e = C.engineFor(this.level);
+      world = C.WORLDS[this.level.world];
+      C.setCast(this.level.world, this.level.index);
+    } else if (this.mode === 'endless') {
+      e = new TideEngine({ seed, palette: C.ENDLESS.palette, moves: C.ENDLESS.moves, earn: true, richStart: true, surge: true });
+      this.depth = 1; world = C.WORLDS[0]; C.setCast(0);
+    } else if (this.mode === 'daily') {
+      this.dateKey = C.localDateKey();
+      const cfg = C.dailyConfig(this.dateKey);
+      e = new TideEngine({ seed: cfg.seed, palette: cfg.palette, layout: cfg.layout, moves: cfg.moves, richStart: true, surge: true });
+      this.best = Save.data.daily[this.dateKey] || 0;
+      world = C.WORLDS[4]; C.setCast(4);
+    } else if (this.mode === 'onemove') {
+      this.puzzle = this.opt.index + 1; this.P = C.ONE_MOVE[this.opt.index];
+      e = C.oneMoveEngine(this.P);
+      world = C.WORLDS[[4, 3, 5][this.P.tier]]; C.setCast([4, 3, 5][this.P.tier]);
+    } else {
+      e = new TideEngine({ seed, palette: [0, 1, 2, 3, 4], avoidP: 0.7, richStart: true, surge: true });
+      world = C.WORLDS[1]; C.setCast(1);
+    }
+    this.engine = e; this.world = world;
+    this.stats = { chain: 0, cascade: 0, specials: 0 };
+    Coach.cancel();
+    backdrop.setWorld(world);
+    document.documentElement.style.setProperty('--accent', world.accent);
+    Sound.setMood(this.mode === 'zen' ? 'zen' : 'game');
+    view.guide = null; view.blocked = false;
+    view.trail = TRAILS.find(t => t.id === Save.data.trail) || null;
+    UI.show('game');
+    view.resize();
+    view.load(e, true);
+    view.noPreview = this.mode === 'onemove';
+    if (this.mode === 'onemove' && this.opt.guided) view.guide = { path: this.P.sol.path, dir: this.P.sol.dir };
+    HUD.setup(this);
+    this.tipText = this.mode === 'endless' ? 'Big moves earn <b>extra moves</b>' : this.mode === 'zen' ? 'No limits. Just the tide.' : this.mode === 'daily' ? 'Same board for everyone · <b>20 moves</b>'
+      : this.mode === 'onemove' ? (this.opt.guided ? '<b>Follow the dots</b>' : 'One swipe. <b>Read the board.</b>') : TIPS[0];
+    HUD.tip(this.tipText);
+    $('#tut').classList.add('hidden');
+    App.cur = this;
+    App.idleSince = performance.now();
+    this.t0 = performance.now();
+    if (this.mode === 'adventure') { Telemetry.track('level_start', { n: this.level.number }); this.intro(); }
+    else if (this.mode === 'onemove') { Telemetry.track('onemove_start', { n: this.puzzle, guided: !!this.opt.guided }); this.introPuzzle(); }
+    else {
+      Telemetry.track('mode_start', { mode: this.mode });
+      const cards = (Save.data.tips.coach_diagonal ? [] : ['diagonal']).concat(e.surgeOn ? ['surge'] : []);
+      setTimeout(() => { if (App.cur === this && !this.over) Coach.show(cards); }, 500);
+    }
+    if (App.lastInput === 'key') setTimeout(() => view.wrap.focus({ preventScroll: true }), 50);
+  }
+  introPuzzle() {
+    const P = this.P, bn = $('#banner');
+    bn.className = 'banner panel'; bn.innerHTML = '';
+    bn.append(el('div', 'lv', C.ONE_MOVE_TIERS[P.tier].name), el('h3', null, 'Puzzle ' + this.puzzle));
+    const gl = el('div', 'goal-list'); const chip = el('div', 'goal');
+    chip.append(Art.goalIcon({ t: 'score' }, 30), el('span', null, 'Par ' + fmt(P.par))); gl.appendChild(chip);
+    bn.append(gl, el('div', 'note', this.opt.guided ? 'Watch the best tide, then try it yourself.' : 'You get one swipe. Make it count.'));
+    void bn.offsetWidth; bn.classList.add('show');
+    Speak.say(`Puzzle ${this.puzzle}. Par ${fmt(P.par)}. One swipe.`);
+  }
+  intro() {
+    const L = this.level, w = C.WORLDS[L.world];
+    const bn = $('#banner');
+    bn.className = 'banner panel'; bn.innerHTML = '';
+    bn.append(el('div', 'lv', w.name), el('h3', null, 'Level ' + L.number));
+    const gl = el('div', 'goal-list');
+    L.goals.forEach(g => { const chip = el('div', 'goal'); chip.append(Art.goalIcon(g, 30), el('span', null, goalText(g))); gl.appendChild(chip); });
+    bn.appendChild(gl);
+    const firstOfWorld = L.index % 10 === 0 && L.index > 0;
+    if (firstOfWorld) bn.appendChild(el('div', 'note', w.blurb));
+    void bn.offsetWidth;
+    bn.classList.add('show'); if (firstOfWorld) bn.classList.add('long');
+    for (const b of L.palette.map(c => C.BLOOMLINGS[c]).filter(b => !Save.data.seen.includes(b.key))) {
+      Save.data.seen.push(b.key);
+      setTimeout(() => toast('New friend', `${b.name} the ${b.kind} joins the reef`, Art.portrait(b, 40)), 900);
+    }
+    Save.save();
+    this.tipText = LEVEL_TIPS[L.index] || (firstOfWorld ? w.blurb : TIPS[0]);
+    HUD.tip(this.tipText);
+    const cards = (Save.data.tips.coach_diagonal ? [] : ['diagonal']).concat(LEVEL_COACH[L.index] || []);
+    if (cards.length) setTimeout(() => { if (App.cur === this && !this.over) Coach.show(cards); }, firstOfWorld ? 3500 : 1900);
+    Speak.say(`Level ${L.number}, ${w.name}. ${L.goals.map(goalText).join('. ')}. ${L.moves} moves.`);
+  }
+  onMove(path, dir) {
+    if (this.over) return;
+    const res = this.engine.play(path, dir);
+    if (!res) return;
+    App.idleSince = performance.now();
+    HUD.moves(this.engine.movesLeft);
+    HUD.compass(dir);
+    this.found = this.found || [];
+    view.play(res.steps, () => { if (App.cur === this) this.afterMove(res); });
+  }
+  onStep(s) { if (s.total != null) HUD.update(s.total, s.goals || []); if (s.surge != null) HUD.surge(s.surge); }
+  // Tide Surge: arm it, pick a side, send the wave. Costs no move.
+  toggleSurge() {
+    const e = this.engine;
+    if (this.over || !e.surgeOn || view.locked || view.blocked || view.dragging) return;
+    if (!e.surgeReady()) {
+      HUD.tip(`Surge charging · <b>${e.surgeCharge}/${e.surgeNeed}</b>`);
+      Speak.say(`Tide Surge ${Math.round(e.surgeCharge / e.surgeNeed * 100)} percent charged.`);
+      return;
+    }
+    if (view.surgeArmed) return this.cancelSurge();
+    view.surgeArmed = true; view.surgeSide = null; view.hint = null;
+    HUD.armed(true); Sound.ui();
+    HUD.tip('<b>Tap a side</b> · tap ≋ to cancel');
+    Speak.say('Pick a side with the arrow keys, then Enter. Escape cancels.');
+  }
+  cancelSurge() { view.surgeArmed = false; view.surgeSide = null; HUD.armed(false); HUD.tip(this.tipText || TIPS[0]); }
+  onSurge(side) {
+    const e = this.engine;
+    if (this.over || !e.surgeReady() || view.locked) return;
+    view.surgeArmed = false; view.surgeSide = null; HUD.armed(false);
+    const res = e.surge(side);
+    if (!res) return;
+    App.idleSince = performance.now();
+    Telemetry.track('surge', { side, mode: this.mode, n: this.level ? this.level.number : undefined });
+    HUD.compass(side); HUD.surge(e.surgeCharge, true);
+    if (discover('surge')) this.found.push('surge');
+    unlock('surge');
+    HUD.tip(this.tipText || TIPS[0]);
+    view.play(res.steps, () => { if (App.cur === this) this.afterMove(res); });
+  }
+  afterMove(res) {
+    const e = this.engine;
+    this.stats.chain = Math.max(this.stats.chain, res.n);
+    this.stats.cascade = Math.max(this.stats.cascade, res.cascades);
+    this.stats.specials += res.triggered.length;
+    HUD.update(e.score, e.goals.map(g => g.have));
+    for (const sp of res.created) { const k = SP_KEY[sp]; if (discover(k)) this.found.push(k); unlock(k); }
+    if (res.combo && discover(res.combo)) this.found.push(res.combo);
+    if (res.loop) { if (discover('whirlpool')) this.found.push('whirlpool'); unlock('whirlpool'); }
+    HUD.surge(e.surgeCharge);
+    if (res.legendary) unlock('legend');
+    if (res.cascades >= 4) unlock('casc4');
+    if (res.cascades >= 6) unlock('casc6');
+    if (res.n >= 10) unlock('long10');
+    if (res.shuffled) { toast('No moves left', 'The tide reshuffled the board'); Telemetry.track('reshuffle'); }
+    Speak.say(moveSummary(this, res));
+    if (this.mode === 'onemove') return this.oneMoveEnd(res);
+    if (this.mode === 'endless') {
+      if (res.bonusMoves) { HUD.moves(e.movesLeft); HUD.plus(res.bonusMoves); Sound.star(1); }
+      const d = C.endlessTune(e);
+      if (d > this.depth) {
+        this.depth = d;
+        const w = C.WORLDS[Math.min(6, d - 1)];
+        backdrop.setWorld(w);
+        $('#hud-title').textContent = this.title();
+        setTimeout(() => announce('Depth ' + d, w.name, w.glow), 400);
+        if (d >= 5) unlock('deep5');
+        if (d === 2) toast('Deeper water', 'Reef rocks start drifting in');
+        if (d === 4) toast('Deeper water', 'Coro the Shell Bloomling joins the dive');
+      }
+      if (e.score >= 10000) unlock('e10k');
+      HUD.update(e.score, []);
+      if (e.movesLeft <= 0) return this.endlessEnd();
+    }
+    if (this.mode === 'zen') { Save.data.zenMoves = (Save.data.zenMoves || 0) + 1; if (Save.data.zenMoves >= 50) unlock('zen'); HUD.update(e.score, []); Save.save(); }
+    if (this.mode === 'daily') { HUD.update(e.score, []); if (e.movesLeft <= 0) return this.dailyEnd(); }
+    if (this.mode === 'adventure') {
+      if (e.complete()) return this.win();
+      if (e.failed()) return this.lose();
+    }
+  }
+  win() {
+    this.over = true;
+    const e = this.engine, L = this.level;
+    // bank the clear now: leaving during the Bloom Rush finale must never cost the level
+    this.prev = { stars: Save.data.stars[L.index] || 0, best: Save.data.best[L.index] || 0, wasDone: Save.worldDone(L.world) };
+    this.won = true; this.winShown = false;
+    this.bank();
+    Telemetry.track('level_win', { n: L.number, used: e.movesUsed, left: e.movesLeft, sec: Math.round((performance.now() - this.t0) / 1000) });
+    view.blocked = true;
+    announce('Level complete!', e.movesLeft > 0 ? 'Bloom Rush · tap to speed up' : '', '#8dffb8');
+    Sound.win(); Haptic.tap([30, 50, 30]);
+    setTimeout(() => {
+      if (App.cur !== this) return;
+      if (e.movesLeft > 0) {
+        const res = e.bloomRush();
+        HUD.moves(0);
+        view.play(res.steps, () => setTimeout(() => { if (App.cur === this) this.showWin(); }, 300));
+      } else this.showWin();
+    }, 650);
+  }
+  // stars and best for the score so far; called at the win and again after the Bloom Rush adds to it
+  bank() {
+    const e = this.engine, L = this.level, i = L.index;
+    const stars = 1 + (e.score >= L.stars[0] ? 1 : 0) + (e.score >= L.stars[1] ? 1 : 0);
+    Save.data.stars[i] = Math.max(Save.data.stars[i] || 0, stars);
+    Save.data.best[i] = Math.max(Save.data.best[i] || 0, e.score);
+    Save.save();
+    return stars;
+  }
+  // trophies for a clear; quietly, if the player left before the results card
+  settleWin() {
+    if (!this.won || this.settled) return null;
+    this.settled = true;
+    const L = this.level, stars = this.bank();
+    if (L.index === 0) unlock('first');
+    if (stars === 3) unlock('perfect');
+    const worldNow = !this.prev.wasDone && Save.worldDone(L.world);
+    if (worldNow) unlock('w' + L.world);
+    checkStarAch();
+    return { stars, worldNow };
+  }
+  showWin() {
+    const e = this.engine, L = this.level, i = L.index;
+    HUD.update(e.score, e.goals.map(g => g.have));
+    this.winShown = true;
+    const { stars, worldNow } = this.settleWin();
+    Telemetry.track('level_result', { n: L.number, stars, score: e.score });
+    const prevBest = this.prev.best;
+    const show = () => Modal.open(card => {
+      card.append(el('p', null, C.WORLDS[L.world].name), el('h2', null, 'Level ' + L.number + ' complete!'));
+      const st = el('div', 'big-stars'); st.innerHTML = STAR.repeat(3); card.appendChild(st);
+      const sc = el('div', 'score-big', '0'); card.appendChild(sc);
+      card.appendChild(el('p', null, e.score > prevBest && prevBest ? 'New best!' : 'Best ' + fmt(Math.max(prevBest, e.score))));
+      if (this.found.length) card.appendChild(el('div', 'found', 'Discovered: ' + this.found.map(k => C.SPECIALS.find(s => s.key === k).name).join(', ')));
+      const acts = el('div', 'acts');
+      const hasNext = i + 1 < C.LEVEL_COUNT;
+      if (hasNext) acts.appendChild(btn('Next level', 'btn-gold', () => { Modal.close(); startLevel(i + 1); }));
+      const two = el('div', 'two');
+      two.append(btn('Replay', 'btn-glass', () => { Modal.close(); startLevel(i); }), btn('Map', 'btn-glass', () => { Modal.close(); UI.show('map'); }));
+      acts.appendChild(two); card.appendChild(acts);
+      // stars + score count-up
+      const svgs = st.querySelectorAll('svg');
+      for (let k = 0; k < stars; k++) setTimeout(() => { svgs[k].classList.add('lit'); Sound.star(k); Haptic.tap(20); }, 350 + k * 380);
+      const t0 = performance.now();
+      const run = now => { const p = Math.min(1, (now - t0) / 900); sc.textContent = fmt(e.score * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(run); };
+      requestAnimationFrame(run);
+    }, { locked: true });
+    if (worldNow) {
+      const w = C.WORLDS[L.world], g = C.GUARDIANS[w.guardian];
+      Modal.open(card => {
+        card.append(el('p', null, 'World restored'), el('h2', null, w.name));
+        const pc = Art.portrait(g, 140, { crown: true }); pc.style.display = 'block'; pc.style.margin = '4px auto';
+        card.append(pc, el('h3', null, g.name), el('p', null, g.lore));
+        if (L.world < 6) card.appendChild(el('div', 'found', 'Next: ' + C.WORLDS[L.world + 1].name + ' is open'));
+        const acts = el('div', 'acts'); acts.appendChild(btn('Wonderful!', 'btn-gold', () => Modal.close())); card.appendChild(acts);
+      }, { onClose: show });
+      Sound.legendary();
+    } else show();
+  }
+  lose() {
+    this.over = true;
+    const e = this.engine, L = this.level;
+    Sound.lose();
+    const left = e.goals.filter(g => g.have < g.n);
+    Telemetry.track('level_lose', { n: L.number, left: left.map(g => `${goalText(g)}: ${g.n - g.have} left`).join('; ') });
+    Modal.open(card => {
+      card.append(el('p', null, 'Level ' + L.number), el('h2', null, 'Out of moves'));
+      const gl = el('div', 'goal-list');
+      left.forEach(g => { const chip = el('div', 'goal'); chip.append(Art.goalIcon(g, 30), el('span', null, (g.t === 'score' ? fmt(g.n - g.have) : g.n - g.have) + ' left')); gl.appendChild(chip); });
+      card.appendChild(gl);
+      const close = left.length === 1 && (left[0].n - left[0].have) <= Math.max(2, left[0].n * 0.15);
+      card.appendChild(el('p', null, close ? 'So close! A different tide might do it.' : 'Try aiming the tide toward your goals.'));
+      const acts = el('div', 'acts');
+      acts.appendChild(btn('Try again', 'btn-gold', () => { Modal.close(); startLevel(L.index); }));
+      acts.appendChild(btn('Map', 'btn-glass', () => { Modal.close(); UI.show('map'); }));
+      card.appendChild(acts);
+    }, { locked: true });
+  }
+  endlessEnd() {
+    this.over = true;
+    const e = this.engine, prev = Save.data.endlessBest;
+    Telemetry.track('mode_end', { mode: 'endless', score: e.score, moves: e.movesUsed, depth: this.depth });
+    Save.data.endlessBest = Math.max(prev, e.score);
+    Save.data.endlessDepth = Math.max(Save.data.endlessDepth || 0, this.depth);
+    Save.save();
+    Sound.win();
+    Modal.open(card => {
+      card.append(el('p', null, 'Endless'), el('h2', null, 'The tide settles'));
+      card.appendChild(el('div', 'score-big', fmt(e.score)));
+      card.appendChild(el('p', null, e.score > prev ? 'New personal best!' : 'Best ' + fmt(prev)));
+      card.appendChild(statsGrid([['Depth reached', this.depth], ['Longest chain', this.stats.chain], ['Biggest cascade', '×' + (this.stats.cascade + 1)], ['Specials unleashed', this.stats.specials]]));
+      const acts = el('div', 'acts');
+      acts.appendChild(btn('Dive again', 'btn-gold', () => { Modal.close(); new Session('endless').start(); }));
+      acts.appendChild(btn('Menu', 'btn-glass', () => { Modal.close(); UI.show('title'); }));
+      card.appendChild(acts);
+    }, { locked: true });
+  }
+  dailyEnd() {
+    this.over = true;
+    const e = this.engine, prev = Save.data.daily[this.dateKey] || 0;
+    Telemetry.track('mode_end', { mode: 'daily', score: e.score, moves: e.movesUsed });
+    Save.data.daily[this.dateKey] = Math.max(prev, e.score);
+    Save.save();
+    unlock('daily');
+    Sound.win();
+    Modal.open(card => {
+      card.append(el('p', null, 'Daily Tide'), el('h2', null, 'Today’s tide is done'));
+      card.appendChild(el('div', 'score-big', fmt(e.score)));
+      card.appendChild(el('p', null, e.score > prev ? (prev ? 'Beat your best today!' : 'Your score for today') : 'Today’s best ' + fmt(prev)));
+      card.appendChild(statsGrid([['Longest chain', this.stats.chain], ['Biggest cascade', '×' + (this.stats.cascade + 1)]]));
+      card.appendChild(el('p', null, 'Everyone gets this same board today. A new tide arrives tomorrow.'));
+      const acts = el('div', 'acts');
+      acts.appendChild(btn('Try again', 'btn-gold', () => { Modal.close(); new Session('daily').start(); }));
+      acts.appendChild(btn('Menu', 'btn-glass', () => { Modal.close(); UI.show('title'); }));
+      card.appendChild(acts);
+    }, { locked: true });
+  }
+  oneMoveEnd(res) {
+    this.over = true;
+    const P = this.P, i = this.opt.index, score = res.gained, guided = !!this.opt.guided;
+    const stars = score >= P.stars[2] ? 3 : score >= P.stars[1] ? 2 : score >= P.stars[0] ? 1 : 0;
+    const pct = Math.round(score / P.par * 100);
+    let left = 0; for (const row of this.engine.grid) for (const x of row) if (x) left++;
+    const prevStars = Save.data.oneMove.stars[i] || 0, prevBest = Save.data.oneMove.best[i] || 0;
+    Telemetry.track('onemove_result', { n: this.puzzle, score, pct, stars, guided });
+    if (!guided) {
+      Save.data.oneMove.stars[i] = Math.max(prevStars, stars);
+      Save.data.oneMove.best[i] = Math.max(prevBest, score);
+      Save.save();
+      if (stars > 0) unlock('om_first');
+      if (score >= P.par) unlock('om_par');
+    }
+    if (stars === 3 || guided) Sound.win(); else if (stars === 0) Sound.lose(); else Sound.star(stars);
+    setTimeout(() => {
+      if (App.cur !== this) return;
+      Modal.open(card => {
+        card.append(el('p', null, `${C.ONE_MOVE_TIERS[P.tier].name} · Puzzle ${this.puzzle}`));
+        const head = guided ? 'The best tide' : score >= P.par ? 'Perfect tide!' : stars === 3 ? 'Almost perfect!' : stars === 2 ? 'Great tide!' : stars === 1 ? 'Good tide' : 'Not quite';
+        card.appendChild(el('h2', null, head));
+        if (!guided) {
+          const st = el('div', 'big-stars'); st.innerHTML = STAR.repeat(3); card.appendChild(st);
+          const svgs = st.querySelectorAll('svg');
+          for (let k = 0; k < stars; k++) setTimeout(() => { svgs[k].classList.add('lit'); Sound.star(k); }, 300 + k * 320);
+        }
+        card.appendChild(el('div', 'score-big', fmt(score)));
+        card.appendChild(el('p', null, guided ? `That’s par. Now find it yourself.` : `${pct}% of par (${fmt(P.par)})` + (score > prevBest && prevBest ? ' · new best' : '')));
+        card.appendChild(statsGrid([['Cleared', `${49 - left} of 49`], ['Chain', '×' + (res.cascades + 1)], ['Specials fired', res.triggered.length], ['Swipe', res.n + ' linked']]));
+        const acts = el('div', 'acts');
+        const next = i + 1 < C.ONE_MOVE.length && Save.omOpen(i + 1);
+        const again = () => { Modal.close(); new Session('onemove', { index: i }).start(); };
+        const best = () => { Modal.close(); new Session('onemove', { index: i, guided: true }).start(); };
+        const list = () => { Modal.close(); App.cur = null; UI.show('puzzles'); };
+        if (guided) { acts.appendChild(btn('Try it yourself', 'btn-gold', again)); acts.appendChild(btn('All puzzles', 'btn-glass', list)); }
+        else {
+          if (stars > 0 && next) acts.appendChild(btn('Next puzzle', 'btn-gold', () => { Modal.close(); new Session('onemove', { index: i + 1 }).start(); }));
+          else acts.appendChild(btn('Try again', 'btn-gold', again));
+          const two = el('div', 'two');
+          two.append(stars > 0 && next ? btn('Try again', 'btn-glass', again) : btn('All puzzles', 'btn-glass', list), btn('See the best tide', 'btn-glass', best));
+          acts.appendChild(two);
+          if (stars > 0 && next) acts.appendChild(btn('All puzzles', 'btn-glass', list));
+        }
+        card.appendChild(acts);
+      }, { locked: true });
+    }, 700);
+  }
+  restart() {
+    if (!this.over) this.trackQuit();
+    this.settleWin();
+    if (this.mode === 'adventure') startLevel(this.level.index);
+    else if (this.mode === 'onemove') new Session('onemove', { index: this.opt.index, guided: this.opt.guided }).start();
+    else new Session(this.mode).start();
+  }
+  trackQuit() {
+    if (this.mode === 'adventure') Telemetry.track('level_quit', { n: this.level.number, used: this.engine.movesUsed });
+    else if (this.mode !== 'onemove') Telemetry.track('mode_end', { mode: this.mode, score: this.engine.score, moves: this.engine.movesUsed, quit: true });
+  }
+  quit() {
+    if (!this.over) this.trackQuit();
+    this.settleWin();
+    if (this.mode === 'adventure') UI.show('map'); else if (this.mode === 'onemove') UI.show('puzzles'); else UI.show('title');
+    App.cur = null;
+  }
+}
+function moveSummary(s, res) {
+  const e = s.engine, parts = [`Plus ${fmt(res.gained)} points`];
+  if (res.surge) parts.unshift('Tide Surge from the ' + res.surge);
+  if (res.loop) parts.unshift('Whirlpool');
+  if (res.cascades) parts.push(`chain times ${res.cascades + 1}`);
+  if (res.created.length) parts.push('grew a ' + res.created.map(x => SP_NAME[x]).join(' and a '));
+  if (res.combo) parts.push((C.SPECIALS.find(q => q.key === res.combo) || {}).name + ' combo');
+  let t = parts.join(', ') + '.';
+  if (e.movesLeft !== Infinity && s.mode !== 'onemove') t += ` ${Math.max(0, e.movesLeft)} moves left.`;
+  if (s.mode === 'adventure') { const open = e.goals.filter(g => g.have < g.n); if (open.length) t += ' ' + open.map(g => `${goalShort(g)}: ${g.n - g.have} to go`).join(', ') + '.'; }
+  return t;
+}
+function goalShort(g) { return g.t === 'color' ? C.BLOOMLINGS[g.col].name : g.t === 'score' ? 'Points' : g.t === 'special' ? 'Specials' : g.t[0].toUpperCase() + g.t.slice(1) + 's'; }
+const COLOR_WORD = ['pink', 'yellow', 'green', 'blue', 'purple', 'orange'];
+const shapeWord = col => C.BLOOMLINGS[col].kind.replace(' Bloomling', '').toLowerCase();
+function describeCell(r, c) {
+  const e = App.cur && App.cur.engine; if (!e) return '';
+  const x = e.grid[r][c], pos = `Row ${r + 1}, column ${c + 1}: `;
+  if (!x) return pos + 'empty';
+  if (x.k === 'rock') return pos + `reef rock, ${x.hp} hit${x.hp > 1 ? 's' : ''} left`;
+  if (x.k === 'pearl') return pos + 'pearl';
+  const name = x.sp === 'prism' ? 'Prism, matches any colour' : `${C.BLOOMLINGS[x.col].name}, ${COLOR_WORD[x.col]} ${shapeWord(x.col)}` + (x.sp ? ', ' + SP_NAME[x.sp] : '');
+  return pos + name + (x.bub ? ', asleep in a bubble' : '') + (e.frost[r][c] ? ', on frost' : '');
+}
+function statsGrid(rows) {
+  const g = el('div', 'stats');
+  for (const [k, v] of rows) { const d = el('div'); d.append(el('b', null, String(v)), el('span', null, k)); g.appendChild(d); }
+  return g;
+}
+function goalText(g) {
+  switch (g.t) {
+    case 'score': return 'Score ' + fmt(g.n);
+    case 'color': return `Collect ${g.n} ${C.BLOOMLINGS[g.col].name}`;
+    case 'bubble': return `Pop ${g.n} bubbles`;
+    case 'rock': return `Break ${g.n} rocks`;
+    case 'frost': return `Thaw ${g.n} frost`;
+    case 'pearl': return `Rescue ${g.n} pearls`;
+    case 'special': return `Unleash ${g.n} specials`;
+  }
+  return '';
+}
+function startLevel(i) {
+  if (i === 0 && !Save.data.tutorial) { new Tutorial().start(); return; }
+  new Session('adventure', { index: i }).start();
+}
+
+/* ---------------- tutorial ---------------- */
+const LESSONS = [
+  { coach: 'Swipe the <b>3 glowing</b> ones. Corners link!', seed: 2,
+    layout: ['.......', '.......', '.......', '.......', '..13...', '..2233.', '1121...'], path: [[5, 2], [5, 3], [6, 2]], dir: 'down',
+    after: 'Swipe ended <b>down ↓</b> · tide fell <b>down</b>' },
+  { coach: 'Drag <b>left ←</b> past the end, then let go', seed: 5,
+    layout: ['.......', '.......', '.33003.', '.1101..', '.......', '.......', '.......'], path: [[2, 4], [2, 3], [3, 3]], dir: 'left',
+    after: '<b>Gold glow</b> = chain reaction' },
+  { coach: 'Link the <b>Ripple</b> to fire it', seed: 30,
+    layout: ['.......', '.......', '...2...', '..22...', '.......', '.......', '.......'], specials: [{ r: 3, c: 3, sp: 'rh' }], path: [[3, 2], [3, 3], [2, 3]], dir: null,
+    after: 'Link 4, 5, 6 for powers. <b>Go!</b>' },
+];
+class Tutorial {
+  constructor() { this.mode = 'tutorial'; this.i = 0; this.next = null; }
+  title() { return 'Learn the tide'; }
+  start() {
+    App.cur = this;
+    this.t0 = performance.now();
+    App.chainT0 = this.t0; App.firstChainPending = true;
+    Telemetry.track('tutorial_start');
+    backdrop.setWorld(C.WORLDS[0]); C.setCast(0);
+    UI.show('game');
+    view.resize();
+    this.load();
+  }
+  load() {
+    const L = LESSONS[this.i];
+    this.engine = new TideEngine({ seed: L.seed, palette: [0, 1, 2, 3], layout: L.layout, specials: L.specials, stars: false });
+    view.trail = TRAILS.find(t => t.id === Save.data.trail) || null;
+    view.load(this.engine, true);
+    view.noPreview = false;
+    view.guide = { path: L.path, dir: L.dir };
+    Telemetry.track('tutorial_step', { i: this.i });
+    Speak.say(`Lesson ${this.i + 1} of ${LESSONS.length}. ${L.coach.replace(/<[^>]+>/g, '')}.`);
+    view.blocked = false;
+    HUD.setup(this);
+    this.tipText = this.i === 1 ? 'The <b>arrow</b> = tide' : 'Last swipe direction = <b>tide</b>';
+    HUD.tip(this.tipText);
+    this.coach(L.coach, false);
+  }
+  coach(html, done) {
+    const p = $('#tut');
+    const wasHidden = p.classList.contains('hidden');
+    p.classList.remove('hidden', 'dim'); p.classList.toggle('done', !!done);
+    p.innerHTML = `<span class="step">${done ? '✓' : this.i + 1}</span><span class="msg">${html}</span>`;
+    if (!done) {
+      const sk = el('button', 'skip', 'Skip');
+      sk.addEventListener('click', e => { e.stopPropagation(); Sound.ui(); Telemetry.track('tutorial_skip', { i: this.i }); this.finish(true); });
+      p.appendChild(sk);
+    }
+    if (wasHidden) requestAnimationFrame(() => view.resize());
+  }
+  onMove(path, dir) {
+    const res = this.engine.play(path, dir);
+    if (!res) return;
+    view.guide = null;
+    HUD.compass(dir);
+    $('#tut').classList.add('dim');
+    view.play(res.steps, () => {
+      if (App.cur !== this) return;
+      view.blocked = true;
+      if (this.i === 0) { Save.data.tips.coach_diagonal = 1; Save.save(); }
+      this.coach(LESSONS[this.i].after, true);
+      Speak.say(LESSONS[this.i].after.replace(/<[^>]+>/g, ''));
+      this.next = () => {
+        this.next = null; clearTimeout(this.timer);
+        this.i++;
+        if (this.i >= LESSONS.length) this.finish(); else this.load();
+      };
+      this.timer = setTimeout(() => this.next && App.cur === this && this.next(), 1900);
+    });
+  }
+  onBlockedTap() { if (this.next) this.next(); }
+  onStep() {}
+  onGuideMiss(kind) {
+    const L = LESSONS[this.i];
+    this.coach(kind === 'dir' ? `Almost! Drag <b>${WORD[L.dir].toLowerCase()} ${ARROW[L.dir]}</b> past the end` : 'Follow the dots', false);
+  }
+  restart() { this.load(); }
+  quit() { clearTimeout(this.timer); $('#tut').classList.add('hidden'); view.guide = null; UI.show('title'); App.cur = null; requestAnimationFrame(() => view.resize()); }
+  finish(skipped) {
+    clearTimeout(this.timer); this.next = null;
+    if (!skipped) Telemetry.track('tutorial_done', { sec: Math.round((performance.now() - this.t0) / 1000) });
+    Save.data.tutorial = true; Save.save();
+    $('#tut').classList.add('hidden'); view.guide = null; App.cur = null;
+    new Session('adventure', { index: 0 }).start();
+  }
+}
+
+/* ---------------- journal ---------------- */
+function renderJournal(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.tab === tab));
+  const body = $('#j-body'); body.innerHTML = '';
+  const wrap = el('div', 'j-wrap'); body.appendChild(wrap);
+  if (tab === 'bloom') {
+    wrap.appendChild(el('h3', 'j-sec', 'Bloomlings'));
+    const grid = el('div', 'cards');
+    C.CAST.forEach(b => {
+      const seen = Save.data.seen.includes(b.key);
+      // where you'll meet them: the first world whose reef has them
+      const home = C.WORLDS.findIndex((w, wi) => C.castKeys(wi, 1).includes(b.key) || C.castKeys(wi, 0).includes(b.key));
+      const card = el('button', 'card' + (seen ? '' : ' locked'));
+      card.append(seen ? Art.portrait(b, 76) : Art.silhouette(76), el('b', null, seen ? b.name : '???'), el('small', null, seen ? b.kind : 'Meet in ' + C.WORLDS[Math.max(0, home)].name));
+      if (seen) card.addEventListener('click', () => loreModal(b, b.kind));
+      grid.appendChild(card);
+    });
+    wrap.appendChild(grid);
+    wrap.appendChild(el('h3', 'j-sec', 'Guardians of the deep'));
+    const g2 = el('div', 'cards');
+    C.WORLDS.forEach((w, wi) => {
+      const g = C.GUARDIANS[w.guardian], got = Save.worldDone(wi);
+      const card = el('button', 'card' + (got ? '' : ' locked'));
+      card.append(got ? Art.portrait(g, 76, { crown: true }) : Art.silhouette(76), el('b', null, got ? g.name : '???'), el('small', null, got ? w.name : 'Restore ' + w.name));
+      if (got) card.addEventListener('click', () => loreModal(g, 'Guardian of ' + w.name, true));
+      g2.appendChild(card);
+    });
+    wrap.appendChild(g2);
+  } else if (tab === 'special') {
+    const list = el('div', 'list');
+    C.SPECIALS.forEach(s => {
+      const got = !!Save.data.found[s.key];
+      const row = el('div', 'row' + (got ? ' got' : ' locked'));
+      const ic = el('div', 'ic'); ic.appendChild(got ? specialIcon(s.key, 56) : Art.silhouette(50));
+      const tx = el('div'); tx.append(el('b', null, got ? s.name : 'Undiscovered'));
+      if (got) tx.append(el('span', 'how', s.how));
+      tx.append(el('p', null, got ? s.what : 'Hint: ' + s.how));
+      row.append(ic, tx);
+      list.appendChild(row);
+    });
+    wrap.appendChild(list);
+  } else if (tab === 'ach') {
+    const n = ACH.filter(a => Save.data.ach[a.id]).length;
+    wrap.appendChild(el('h3', 'j-sec', `${n} of ${ACH.length} earned`));
+    const list = el('div', 'list');
+    ACH.forEach(a => {
+      const got = !!Save.data.ach[a.id];
+      const row = el('div', 'row' + (got ? ' got' : ''));
+      const ic = el('div', 'ic'); ic.appendChild(Art.iconCanvas(44, (ctx, s) => Art.starShape(ctx, s / 2, s / 2, s * 0.44, got ? '#ffd84d' : 'rgba(255,255,255,0.15)', got ? '#b25e00' : 'rgba(255,255,255,0.3)')));
+      const tx = el('div'); tx.append(el('b', null, a.name), el('p', null, a.desc));
+      row.append(ic, tx);
+      if (got) row.appendChild(el('span', 'tag', 'Earned'));
+      list.appendChild(row);
+    });
+    wrap.appendChild(list);
+  } else {
+    wrap.appendChild(el('h3', 'j-sec', 'Trail for your swipes'));
+    const list = el('div', 'list');
+    TRAILS.forEach(t => {
+      const ok = t.ok(), on = Save.data.trail === t.id;
+      const row = el('button', 'row' + (on ? ' got' : '') + (ok ? '' : ' locked'));
+      row.style.textAlign = 'left'; row.style.width = '100%';
+      const ic = el('div', 'ic'); const sw = el('div', 'swatch');
+      sw.style.background = t.rainbow ? 'linear-gradient(90deg,#ff4f7a,#ffcf33,#43dd7a,#3aa8ff,#b07bff)' : t.colors ? `linear-gradient(90deg,${t.colors.join(',')})` : 'linear-gradient(90deg,#ff4f7a,#3aa8ff)';
+      ic.appendChild(sw);
+      const tx = el('div'); tx.append(el('b', null, t.name), el('p', null, t.id === 'glow' ? 'Takes the colour of what you link' : t.need));
+      row.append(ic, tx, el('span', 'tag', on ? 'Equipped' : ok ? 'Use' : 'Locked'));
+      row.addEventListener('click', () => { if (!ok) { Sound.deny(); return; } Save.data.trail = t.id; Save.save(); Sound.ui(); renderJournal('style'); });
+      list.appendChild(row);
+    });
+    wrap.appendChild(list);
+  }
+}
+function loreModal(spec, sub, crown) {
+  Modal.open(card => {
+    const pc = Art.portrait(spec, 140, { crown, mood: 'sel' }); pc.style.display = 'block'; pc.style.margin = '0 auto';
+    card.append(pc, el('h2', null, spec.name), el('p', null, sub), el('p', null, spec.lore));
+    const acts = el('div', 'acts'); acts.appendChild(btn('Close', 'btn-glass', () => Modal.close())); card.appendChild(acts);
+  });
+}
+
+/* ---------------- settings, pause, how-to ---------------- */
+function settingsModal(fromPause) {
+  Modal.open(card => {
+    card.appendChild(el('h2', null, 'Settings'));
+    const s = el('div', 'settings');
+    s.append(toggleRow('Sound effects', 'sfx'), toggleRow('Music', 'music'), toggleRow('Vibration', 'haptics'), toggleRow('Reduced motion', 'reduced'));
+    const gRow = el('div', 'seg-row'); gRow.appendChild(el('span', null, 'Graphics'));
+    const seg = el('div', 'seg'); seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', 'Graphics');
+    const opts = [['auto', 'Auto'], ['high', 'Best'], ['saver', 'Saver']];
+    const paint = () => seg.querySelectorAll('button').forEach(b => { const on = b.dataset.k === (Save.data.settings.graphics || 'auto'); b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+    for (const [k, lbl] of opts) {
+      const b = el('button', 'seg-b', lbl); b.dataset.k = k; b.setAttribute('role', 'radio');
+      b.addEventListener('click', () => { Save.data.settings.graphics = k; Save.save(); applySettings(); paint(); Sound.ui(); });
+      seg.appendChild(b);
+    }
+    paint(); gRow.appendChild(seg); s.appendChild(gRow);
+    card.appendChild(s);
+    const cl = el('p', 'cloud', Cloud.label()); card.appendChild(cl);
+    Cloud.onChange = () => { cl.textContent = Cloud.label(); };
+    const acts = el('div', 'acts');
+    acts.appendChild(btn('Done', 'btn-gold', () => { Modal.close(); if (fromPause) pauseModal(); }));
+    if (!fromPause) {
+      const two = el('div', 'two');
+      two.append(btn('Move progress', 'btn-glass', () => { Modal.close(); backupModal(); }), btn('Device check', 'btn-glass', () => { Modal.close(); deviceCheckModal(); }));
+      const two2 = el('div', 'two');
+      two2.append(btn('Playtest report', 'btn-glass', () => { Modal.close(); reportModal(); }), btn('Replay tutorial', 'btn-glass', () => { Modal.close(); new Tutorial().start(); }));
+      acts.append(two, two2);
+      const reset = btn('Reset progress', 'btn-glass', () => {
+        if (reset.dataset.armed) {
+          const settings = Save.data.settings; Save.data = Save.defaults(); Save.data.settings = settings; Save.save();
+          Modal.close(); refreshTitle(); toast('Progress reset', 'A fresh ocean awaits');
+        } else { reset.dataset.armed = '1'; reset.textContent = 'Tap again to erase all progress'; reset.style.color = '#ff9cb0'; }
+      });
+      acts.appendChild(reset);
+    }
+    card.appendChild(acts);
+  }, { onClose: () => { Cloud.onChange = null; } });
+}
+async function copyText(text, button, area) {
+  try { await navigator.clipboard.writeText(text); button.textContent = 'Copied!'; }
+  catch (e) { if (area) { area.focus(); area.select(); } button.textContent = 'Selected · copy it now'; }
+}
+function backupModal() {
+  Modal.open(card => {
+    card.append(el('h2', null, 'Move your progress'));
+    card.appendChild(el('p', null, Cloud.state === 'on' ? 'You’re signed in, so your progress already follows your Claude account. This code is a spare copy.' : 'Copy this code, then paste it into Tidebloom on your other device.'));
+    const out = el('textarea', 'code'); out.readOnly = true; out.rows = 3; out.id = 'backup-code'; out.setAttribute('aria-label', 'Your backup code'); out.value = 'Making your code…';
+    card.appendChild(out);
+    Codes.encode(progressOf(Save.data)).then(c => { out.value = c; }).catch(() => { out.value = 'This browser can’t make a code.'; });
+    const copy = btn('Copy code', 'btn-gold', () => copyText(out.value, copy, out));
+    const a1 = el('div', 'acts'); a1.appendChild(copy); card.appendChild(a1);
+    card.appendChild(el('h3', 'sub', 'Restore from a code'));
+    const inp = el('textarea', 'code'); inp.rows = 3; inp.id = 'restore-code'; inp.placeholder = 'Paste a code that starts with TIDE1'; inp.setAttribute('aria-label', 'Paste a backup code');
+    const msg = el('p', 'msg'); msg.setAttribute('role', 'status');
+    card.append(inp, msg);
+    const a2 = el('div', 'acts');
+    a2.appendChild(btn('Restore', 'btn-aqua', async () => {
+      try {
+        const obj = await Codes.decode(inp.value);
+        const before = Save.totalStars();
+        const merged = mergeProgress(Save.data, obj); merged.settings = Save.data.settings;
+        Save.data = merged; Save.save(); refreshTitle();
+        msg.textContent = `Restored: ${Save.totalStars()} level stars (before: ${before}) and ${Save.omStars()} puzzle stars. Nothing you already had was lost.`;
+        Telemetry.track('restore_code');
+      } catch (e) { msg.textContent = e && e.message ? e.message : 'That code didn’t work.'; }
+    }));
+    a2.appendChild(btn('Close', 'btn-glass', () => Modal.close()));
+    card.appendChild(a2);
+  });
+}
+function reportModal() {
+  Modal.open(card => {
+    card.append(el('h2', null, 'Playtest report'), el('p', null, 'Everything here stays on this device until you copy it. Share it with the developer after a playtest.'));
+    const out = el('textarea', 'code report'); out.readOnly = true; out.rows = 12; out.id = 'report-text'; out.value = Telemetry.report(); out.setAttribute('aria-label', 'Playtest report');
+    card.appendChild(out);
+    const acts = el('div', 'acts');
+    const copy = btn('Copy report', 'btn-gold', () => copyText(out.value, copy, out));
+    acts.appendChild(copy);
+    const two = el('div', 'two');
+    const clr = btn('Clear data', 'btn-glass', () => { if (clr.dataset.armed) { Telemetry.clear(); out.value = Telemetry.report(); clr.textContent = 'Cleared'; } else { clr.dataset.armed = '1'; clr.textContent = 'Tap to confirm'; } });
+    two.append(clr, btn('Close', 'btn-glass', () => Modal.close()));
+    acts.appendChild(two);
+    card.appendChild(acts);
+  });
+}
+function deviceCheckModal() {
+  const rows = {}, res = {};
+  Modal.open(card => {
+    card.append(el('h2', null, 'Device check'), el('p', null, 'Run this on the phone you want to test. It takes about five seconds.'));
+    const list = el('div', 'dc');
+    const add = (k, label) => { const r = el('div', 'dc-row'); const v = el('span', 'dc-v', 'Checking…'); r.append(el('b', null, label), v); list.appendChild(r); rows[k] = v; };
+    add('screen', 'Screen'); add('storage', 'Saving'); add('cloud', 'Account sync'); add('gfx', 'Graphics'); add('sound', 'Sound'); add('haptic', 'Vibration');
+    card.appendChild(list);
+    const stage = el('div', 'stage dc-stage'); const wrap = el('div', 'board-wrap'); const cv = el('canvas'); cv.setAttribute('aria-hidden', 'true');
+    wrap.appendChild(cv); stage.appendChild(wrap); card.appendChild(stage);
+    const ask = (k, q) => {
+      const v = rows[k]; v.textContent = q + ' ';
+      for (const [lbl, val] of [['Yes', 'yes'], ['No', 'no']]) {
+        const b = el('button', 'mini', lbl);
+        b.addEventListener('click', () => { res[k + '_heard'] = val; v.textContent = val === 'yes' ? (k === 'sound' ? 'Working' : 'Working') : (k === 'sound' ? 'Not heard: check the silent switch and volume' : 'Not felt on this device'); });
+        v.appendChild(b);
+      }
+    };
+    const acts = el('div', 'acts');
+    const two = el('div', 'two');
+    two.append(btn('Play test sound', 'btn-glass', () => { Sound.unlock(); setTimeout(() => Sound.win(), 120); res.audio = Sound.state; ask('sound', 'Did you hear a tune?'); }),
+      btn('Test vibration', 'btn-glass', () => { const was = Haptic.on; Haptic.on = true; Haptic.tap([40, 60, 40]); Haptic.on = was; ask('haptic', 'Did you feel it?'); }));
+    acts.appendChild(two);
+    const copy = btn('Copy results', 'btn-gold', () => copyText(deviceReport(res), copy));
+    acts.appendChild(copy);
+    acts.appendChild(btn('Close', 'btn-glass', () => Modal.close()));
+    card.appendChild(acts);
+    const dpr = +(window.devicePixelRatio || 1).toFixed(2), touch = navigator.maxTouchPoints > 0;
+    res.screen = `${innerWidth}×${innerHeight} at ${dpr}x, ${touch ? 'touch' : 'mouse'}`;
+    rows.screen.textContent = res.screen;
+    let ok = false; try { localStorage.setItem('tidebloom.probe', '1'); ok = localStorage.getItem('tidebloom.probe') === '1'; localStorage.removeItem('tidebloom.probe'); } catch (e) { ok = false; }
+    res.storage = ok ? 'works' : 'blocked'; rows.storage.textContent = ok ? 'Works on this device' : 'Blocked here (private browsing?). Use a backup code.';
+    res.cloud = Cloud.state; rows.cloud.textContent = ({ on: 'Syncing to your account', connecting: 'Connecting…', local: 'This device only', readonly: 'This device only', error: 'Account unreachable right now', off: 'This device only' })[Cloud.state];
+    res.haptic = Haptic.method; rows.haptic.textContent = Haptic.method === 'none' ? 'Not supported in this browser' : Haptic.method;
+    rows.sound.textContent = 'Tap “Play test sound”';
+    requestAnimationFrame(() => runBench(wrap, cv, rows.gfx, res));
+  }, { onClose: () => { App.bench = null; } });
+}
+function runBench(wrap, cv, out, res) {
+  const bv = new BoardView(cv, wrap); wrap.tabIndex = -1;
+  bv.lite = view.lite; bv.dprCap = view.dprCap; bv.reduced = false;
+  bv.resize();
+  const e = new TideEngine({ seed: 77, palette: [0, 1, 2, 3, 4], moves: 99 });
+  bv.load(e, false);
+  const times = []; let last = 0; const t0 = performance.now();
+  out.textContent = 'Measuring…';
+  App.bench = {
+    view: bv,
+    tick(now) {
+      if (last) times.push(now - last);
+      last = now;
+      if (!bv.locked) { e.movesLeft = 10; const r = e.bloomRush(); bv.play(r.steps, () => {}); }
+      if (now - t0 > 4500) {
+        App.bench = null;
+        const s = times.slice(10).sort((a, b) => a - b);
+        const fps = s.length ? 1000 / median(s) : 0, p95 = s.length ? s[Math.floor(s.length * 0.95)] : 0;
+        res.fps = Math.round(fps); res.p95 = Math.round(p95); res.lite = view.lite;
+        let verdict = fps >= 50 ? `Smooth, ${res.fps} fps` : fps >= 35 ? `Playable, ${res.fps} fps` : `Struggling, ${res.fps} fps`;
+        if (fps < 40 && (Save.data.settings.graphics || 'auto') === 'auto' && !view.lite) { Perf.autoLite = true; applyLite(true); verdict += '. Battery saver is now on.'; res.autoLite = true; }
+        out.textContent = verdict + ` (slowest frames ${res.p95} ms)`;
+        Telemetry.track('device_check', { fps: res.fps, p95: res.p95 });
+      }
+    },
+  };
+}
+function deviceReport(res) {
+  const L = ['TIDEBLOOM DEVICE CHECK', new Date().toLocaleString()];
+  L.push(`Build: ${Telemetry.build}`, `Screen: ${res.screen}`, `Saving: ${res.storage}`, `Account sync: ${res.cloud}`);
+  L.push(`Graphics: ${res.fps != null ? res.fps + ' fps, slowest frames ' + res.p95 + ' ms' : 'not finished'}${view.lite ? ', battery saver on' : ''}`);
+  L.push(`Sound: context ${res.audio || Sound.state}, heard: ${res.sound_heard || 'not tested'}`);
+  L.push(`Vibration: ${res.haptic}, felt: ${res.haptic_heard || 'not tested'}`);
+  L.push(`In-game frame rate: ${Perf.frames.length ? Math.round(Perf.fps()) + ' fps' : 'no game played yet this visit'}`);
+  L.push(`Settings: ${JSON.stringify(Save.data.settings)}`);
+  L.push(navigator.userAgent || '');
+  return L.join('\n');
+}
+// one 'back' for Escape and the Android back button. Returns false only on the title screen.
+function goBack() {
+  if (Coach.on) { Coach.next(); return true; }
+  if (Modal.isOpen) { if (Modal.dismissable) Modal.close(); return true; }
+  if (UI.cur === 'game') { pauseModal(); return true; }
+  if (UI.cur !== 'title') { Sound.ui(); UI.show('title'); return true; }
+  return false;
+}
+function pauseModal() {
+  const s = App.cur;
+  if (!s) return;
+  view.blocked = true;
+  Modal.open(card => {
+    card.append(el('p', null, s.title()), el('h2', null, 'Paused'));
+    const st = el('div', 'settings'); st.append(toggleRow('Sound effects', 'sfx'), toggleRow('Music', 'music'));
+    card.appendChild(st);
+    const acts = el('div', 'acts');
+    acts.appendChild(btn('Resume', 'btn-gold', () => Modal.close()));
+    const two = el('div', 'two');
+    two.append(btn('Restart', 'btn-glass', () => { Modal.close(); s.restart(); }), btn(s.mode === 'adventure' ? 'Map' : s.mode === 'onemove' ? 'Puzzles' : 'Menu', 'btn-glass', () => { Modal.close(); s.quit(); }));
+    acts.appendChild(two);
+    if (s.mode === 'zen' || s.mode === 'endless') acts.appendChild(btn(s.mode === 'zen' ? 'Finish session' : 'End dive', 'btn-glass', () => { Modal.close(); if (s.mode === 'endless') { s.engine.movesLeft = 0; s.endlessEnd(); } else s.quit(); }));
+    acts.appendChild(btn('More settings', 'btn-glass', () => { Modal.close(); settingsModal(true); }));
+    card.appendChild(acts);
+  }, { onClose: () => { if (App.cur === s && !s.over) view.blocked = false; App.idleSince = performance.now(); } });
+}
+function howtoModal() {
+  Modal.open(card => {
+    card.appendChild(el('h2', null, 'How to play'));
+    const grid = el('div', 'demo-grid');
+    ['chain', 'diagonal', 'tide', 'aim', 'ripple', 'pulse', 'prism', 'fire', 'combo', 'loop', 'urchin', 'surge'].forEach(k => {
+      const c = el('div', 'demo-card');
+      c.append(Demo.make(k, 132), el('b', null, Demo.caption(k)));
+      grid.appendChild(c);
+    });
+    card.appendChild(grid);
+    const keys = el('p', 'howto-keys');
+    keys.innerHTML = 'Keyboard: <b>arrows</b> move · <b>Space</b> starts · arrows link · <b>Q E Z C</b> link corners · <b>Enter</b> lets go · <b>Shift+arrow</b> aims · <b>S</b> Surge';
+    card.appendChild(keys);
+    const acts = el('div', 'acts');
+    acts.appendChild(btn('Play the tutorial', 'btn-gold', () => { Modal.close(); new Tutorial().start(); }));
+    acts.appendChild(btn('Close', 'btn-glass', () => Modal.close()));
+    card.appendChild(acts);
+  });
+}
+
+/* ---------------- title cast ---------------- */
+const Cast = {
+  cv: null, ctx: null, hop: [0, 0, 0, 0, 0, 0], look: [0, 0],
+  init() {
+    this.cv = $('#title-cast'); this.ctx = this.cv.getContext('2d');
+    this.cv.addEventListener('pointerdown', e => {
+      Sound.unlock();
+      const r = this.cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
+      const i = Math.max(0, Math.min(5, Math.floor(x * 6)));
+      this.hop[i] = performance.now(); Sound.link(i * 2); Haptic.tap(8);
+    });
+    window.addEventListener('pointermove', e => { this.look = [e.clientX / window.innerWidth - 0.5, e.clientY / window.innerHeight - 0.5]; });
+  },
+  draw(now) {
+    const cv = this.cv, r = cv.getBoundingClientRect();
+    if (!r.width) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+    const ctx = this.ctx; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r.width, r.height);
+    const t = now / 1000, W = r.width, H = r.height;
+    const size = Math.min(W / 6.4, H * 0.62);
+    const order = [3, 0, 1, 4, 2, 5];
+    order.forEach((col, i) => {
+      const x = W * (i + 0.5) / 6;
+      let y = H * 0.58 + Math.sin(t * 1.6 + i * 1.1) * H * 0.05 + (i % 2 ? -H * 0.08 : H * 0.06);
+      const hk = (now - this.hop[i]) / 600;
+      if (hk >= 0 && hk < 1) y -= Math.sin(hk * Math.PI) * H * 0.35;
+      const blink = ((t + i * 0.77) % 4.3) < 0.14 ? 1 : 0;
+      Art.creature(ctx, x, y, size, { col }, { t: t + i, dpr, gx: this.look[0] * 2, gy: this.look[1] * 2, blink, mood: hk >= 0 && hk < 1 ? 'sel' : 'idle', rot: Math.sin(t * 1.3 + i) * 0.06 });
+    });
+  },
+};
+
+/* ---------------- app ---------------- */
+const backdrop = new Backdrop($('#bg'));
+const view = new BoardView($('#board'), $('#board-wrap'));
+const App = {
+  cur: null, idleSince: 0, lastInput: 'pointer', bench: null, firstChainPending: false, chainT0: 0,
+  tick(now) {
+    HUD.tick();
+    const s = this.cur;
+    const wait = s && s.mode === 'adventure' && s.level.index < 3 ? 3500 : 6000;
+    if (s && s.mode !== 'tutorial' && !s.over && !view.locked && !view.dragging && !view.blocked && !view.hint && !Modal.isOpen && now - this.idleSince > wait) {
+      const h = s.engine.findHint(4);
+      if (h) view.showHint(h);
+    }
+  },
+};
+view.cb = {
+  onSurgeSide: side => App.cur && App.cur.onSurge && App.cur.onSurge(side),
+  onSurgeKey: () => App.cur && App.cur.toggleSurge && App.cur.toggleSurge(),
+  onSurgeCancel: () => App.cur && App.cur.cancelSurge && App.cur.cancelSurge(),
+  onSurgeAim: side => { HUD.tip(`Wave from the <b>${WORD[side].toLowerCase()}</b> · lift to send`); Speak.say(`Wave from the ${side}. Enter to send.`); },
+  onBig: kind => { const s = C.SPECIALS.find(q => q.key === kind); announce(s ? s.name + '!' : kind, null, COMBO_COLOR[kind]); },
+  onMove: (p, d) => App.cur && App.cur.onMove(p, d),
+  onStep: s => App.cur && App.cur.onStep(s),
+  onTouch: () => { App.idleSince = performance.now(); },
+  onPath: info => {
+    if (info.n === 0) { HUD.compass(App.cur ? App.cur.engine.gravity : 'down'); if (App.cur) HUD.tip(App.cur.tipText || TIPS[0]); return; }
+    if (info.aim) HUD.compass(info.aim);
+    if (info.n < 3) { HUD.tip(`Link <b>${3 - info.n}</b> more to make a match`); if (view.kbFocus) Speak.say(`${info.n} linked. Link ${3 - info.n} more.`); return; }
+    const sp = info.loop ? null : TideEngine.specialFor(info.n, info.aim || 'down');
+    const grow = info.loop ? ` · <b class="hot">Whirlpool</b> swallows <b>${info.blast}</b>` : sp ? ` · grows a <b>${SP_NAME[sp]}</b>` : '';
+    HUD.tip(info.chain
+      ? `<b class="hot">×${info.chain + 1} chain ready</b> · tide <b>${ARROW[info.aim]}</b>${grow}`
+      : `<b>${info.n}</b> linked · tide <b>${ARROW[info.aim] || ''} ${WORD[info.aim] || ''}</b>${grow}`);
+    if (view.kbFocus) Speak.say(`${info.n} linked${info.loop ? ', loop closed, Whirlpool' : ''}, tide ${WORD[info.aim] ? WORD[info.aim].toLowerCase() : ''}${sp ? ', grows a ' + SP_NAME[sp] : ''}${info.chain ? `, chain times ${info.chain + 1} ready` : ''}. Enter to let go.`);
+  },
+  onShort: (n, path) => {
+    if (n === 1 && path && App.cur) {
+      const [r, c] = path[0], x = App.cur.engine.grid[r][c];
+      if (x && x.sp) { const s = C.SPECIALS.find(q => q.key === SP_KEY[x.sp]); if (s) { HUD.tip(`<b>${s.name}</b>: ${s.what}`); return; } }
+    }
+    HUD.tip('Link at least <b>3</b> to make a match');
+  },
+  onCursor: ([r, c]) => Speak.say(describeCell(r, c)),
+  onAimBackHint: () => {
+    if (Save.data.tips.aimBack) return;
+    Save.data.tips.aimBack = 1; Save.save();
+    toast('Tip', 'To send the tide back the way you came, start your swipe from the other end.');
+  },
+  onTapCell: (x, kb) => {
+    if (kb && x) Speak.say(x.k === 'rock' ? 'A rock can’t be linked.' : x.k === 'pearl' ? 'A pearl can’t be linked.' : x.bub ? 'Asleep in a bubble. Clear a match next to it.' : 'Can’t start here.');
+    if (!x) return;
+    if (x.k === 'c' && x.bub) HUD.tip(OBSTACLE_TIPS.bubble);
+    else if (x.k === 'rock') HUD.tip(OBSTACLE_TIPS.rock + (x.hp > 1 ? ` This one needs <b>${x.hp}</b> hits.` : ''));
+    else if (x.k === 'pearl') HUD.tip(OBSTACLE_TIPS.pearl);
+  },
+  onGuideMiss: (kind, aim) => App.cur && App.cur.onGuideMiss && App.cur.onGuideMiss(kind, aim),
+  onCombo: name => { const s = C.SPECIALS.find(q => q.key === name); announce(s ? s.name + '!' : name, null, COMBO_COLOR[name]); if (name === 'legendary') Haptic.tap([60, 40, 90]); },
+  onCascade: m => {
+    if (App.firstChainPending) { App.firstChainPending = false; Telemetry.track('first_chain', { sec: +((performance.now() - App.chainT0) / 1000).toFixed(1) }); }
+    if (m < 3) return; const w = CASCADE_WORDS[Math.min(m, 6)]; announce(w, 'Chain ×' + m, m >= 5 ? '#ff9cf0' : m >= 4 ? '#7dffb0' : '#5ff6ff'); },
+  onMade: m => { const k = SP_KEY[m.sp]; if (!Save.data.found[k]) announce(SP_NAME[m.sp] + '!', SP_SHORT[k], C.BLOOMLINGS[m.col] ? C.BLOOMLINGS[m.col].color : '#fff'); },
+  onBlockedTap: () => App.cur && App.cur.onBlockedTap && App.cur.onBlockedTap(),
+  onError: (err, where) => {
+    Telemetry.track('error', { msg: `${where}: ` + String((err && err.message) || err).slice(0, 180) });
+    if (where === 'step') { Telemetry.track('stuck_recovered'); toast('Board restored', 'Something went wrong mid-move, so the tide was settled for you'); }
+  },
+  onShuffle: () => announce('Reshuffle!', 'No moves were left', '#5ff6ff'),
+};
+
+function wire() {
+  $('#btn-adventure').addEventListener('click', () => { Sound.unlock(); Sound.ui(); if (!Save.data.tutorial) new Tutorial().start(); else startLevel(Save.nextLevel()); });
+  $('#btn-map').addEventListener('click', () => { Sound.unlock(); Sound.ui(); UI.show('map'); });
+  $('#btn-endless').addEventListener('click', () => { Sound.unlock(); Sound.ui(); new Session('endless').start(); });
+  $('#btn-daily').addEventListener('click', () => { Sound.unlock(); Sound.ui(); new Session('daily').start(); });
+  $('#btn-zen').addEventListener('click', () => { Sound.unlock(); Sound.ui(); new Session('zen').start(); });
+  $('#btn-onemove').addEventListener('click', () => { Sound.unlock(); Sound.ui(); UI.show('puzzles'); });
+  document.addEventListener('keydown', () => { App.lastInput = 'key'; }, true);
+  document.addEventListener('pointerdown', () => { App.lastInput = 'pointer'; }, true);
+  $('#btn-journal').addEventListener('click', () => { Sound.unlock(); Sound.ui(); UI.show('journal'); renderJournal('bloom'); });
+  $('#btn-howto').addEventListener('click', () => { Sound.unlock(); Sound.ui(); howtoModal(); });
+  $('#btn-settings').addEventListener('click', () => { Sound.unlock(); Sound.ui(); settingsModal(false); });
+  $('#btn-pause').addEventListener('click', () => { Sound.ui(); pauseModal(); });
+  $('#btn-surge').addEventListener('click', () => { if (App.cur && App.cur.toggleSurge) App.cur.toggleSurge(); });
+  // coach cards: any tap or key moves on, and never reaches the board underneath
+  const coachEl = $('#coach');
+  coachEl.addEventListener('pointerdown', e => e.stopPropagation());
+  coachEl.addEventListener('click', e => { e.stopPropagation(); if (Coach.on) { Sound.ui(); Coach.next(); } });
+  coachEl.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (Coach.on) { Sound.ui(); Coach.next(); } } });
+  document.querySelectorAll('[data-back]').forEach(b => b.addEventListener('click', () => { Sound.ui(); UI.show('title'); }));
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { Sound.ui(); renderJournal(t.dataset.tab); }));
+  $('#modal').addEventListener('click', e => { if (e.target.id === 'modal' && Modal.dismissable) Modal.close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented) goBack(); });
+  // Android hardware/gesture back inside a Capacitor build: close, pause or step back instead of quitting mid-level
+  const capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+  if (capApp && capApp.addListener) capApp.addListener('backButton', () => { if (!goBack() && capApp.exitApp) capApp.exitApp(); });
+  // no page scrolling or zooming while playing
+  document.addEventListener('touchmove', e => { if (UI.cur === 'game' || UI.cur === 'title') { if (!e.target.closest('.mcard')) e.preventDefault(); } }, { passive: false });
+  document.addEventListener('gesturestart', e => e.preventDefault());
+  document.addEventListener('dblclick', e => e.preventDefault());
+  window.addEventListener('resize', () => { backdrop.resize(); if (UI.cur === 'game') view.resize(); });
+  // emblem petals
+  const petals = $('#petals');
+  C.BLOOMLINGS.forEach((b, i) => {
+    const a = i * 60;
+    petals.insertAdjacentHTML('beforeend', `<ellipse cx="0" cy="-27" rx="15" ry="24" transform="rotate(${a})" fill="${b.color}" stroke="${b.dark}" stroke-width="2.5"/><ellipse cx="-4" cy="-34" rx="5" ry="8" transform="rotate(${a})" fill="#fff" opacity=".55"/>`);
+  });
+}
+
+window.__tide = { view, App, Save, UI, Session, Tutorial, C, Telemetry, Cloud, Codes, Perf, mergeProgress, Art, goBack, Demo };
+function frame(now) {
+  requestAnimationFrame(frame);           // schedule first: one bad frame can never stop the game
+  const raw = now - (frame.last || now);
+  const t = now / 1000, dt = Math.min(0.05, raw / 1000);
+  frame.last = now;
+  try {
+    Perf.sample(raw, UI.cur === 'game' && !document.hidden && !App.bench);
+    backdrop.draw(t, dt);
+    if (UI.cur === 'game') {
+      view.update(now); view.draw(); App.tick(now);
+      if (view.stalled) {
+        view.abort();
+        Telemetry.track('stuck_recovered');
+        toast('Board restored', 'Something stalled, so the tide was settled for you');
+      }
+    } else if (UI.cur === 'title') Cast.draw(now);
+    if (App.bench) { App.bench.view.update(now); App.bench.view.draw(); if (App.bench) App.bench.tick(now); }
+    Perf.check(now, Save.data.settings.graphics || 'auto', () => {
+      applyLite(true);
+      Telemetry.track('auto_lite', { fps: Math.round(Perf.fps()) });
+      toast('Battery saver on', 'Effects were lightened to keep play smooth on this device');
+    });
+  } catch (err) {
+    if (!frame.errAt || now - frame.errAt > 5000) {
+      frame.errAt = now;
+      Telemetry.track('error', { msg: 'frame: ' + String((err && err.message) || err).slice(0, 180) });
+      console.error(err);
+    }
+  }
+}
+
+function boot(hot) {
+  Save.load(hot && hot.save);
+  Telemetry.init();
+  applySettings();
+  wire();
+  Cast.init();
+  UI.show('title');
+  if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ save: Save.data }));
+  window.__tide.onCloudMerge = () => {
+    if (UI.cur === 'title') refreshTitle(); else if (UI.cur === 'map') renderMap(); else if (UI.cur === 'puzzles') renderPuzzles();
+    toast('Progress synced', 'Stars from your other devices are here');
+  };
+  Cloud.init();
+  requestAnimationFrame(frame);
+}
+if (window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(boot);
+else boot((window.claude && window.claude.hot && window.claude.hot.data) || {});

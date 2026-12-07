@@ -1,0 +1,22 @@
+{
+  "appId": "com.chrisburbank.tidebloom",
+  "appName": "Tidebloom",
+  "webDir": "www",
+  "backgroundColor": "#041a33",
+  "ios": {
+    "contentInset": "never",
+    "scrollEnabled": false,
+    "backgroundColor": "#041a33",
+    "preferredContentMode": "mobile"
+  },
+  "android": {
+    "backgroundColor": "#041a33"
+  },
+  "plugins": {
+    "SystemBars": {
+      "hidden": true,
+      "style": "DARK",
+      "initialViewportFitValueHint": "cover"
+    }
+  }
+}

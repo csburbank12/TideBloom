@@ -1,0 +1,54 @@
+# Store listing draft
+
+**Name:** Tidebloom
+**Subtitle (App Store, 30 chars max):** Chain it. Choose the tide.
+**Short description (Play, 80 chars max):** Draw chains of glowing sea creatures, then choose which way the tide falls.
+
+**Promotional text (App Store, 170 chars max):**
+Draw a chain, pick the tide, close loops into Whirlpools and send Tide Surges across the reef. One swipe sets off
+cascade after cascade. No ads, no paywalls.
+
+**Description:**
+Tidebloom is a calm, clever puzzle game set on a glowing reef.
+
+Drag through three or more matching Bloomlings, side to side or corner to corner, to clear them. The direction of your last swipe decides which way
+the tide flows, so everything left on the board falls that way. Pick the right tide and a single move can set off
+cascade after cascade.
+
+• Seventy hand-tuned levels across seven worlds, from Coral Cove to the Lost Ocean
+• Nine sea-creature Bloomlings to meet as you dive deeper, from Inka the octopus and Moss the sea turtle to Saffi the seahorse and Snip the crab
+• Long chains create specials: Ripples sweep a line, Pulses burst, Prisms join any colour and clear it, and Leviathans clear huge swathes of the reef
+• Close a loop to unleash a Whirlpool that swallows everything around it
+• Set off three cascades to leave an Urchin behind, which fires along both diagonals
+• Fill the Surge meter, then send a Tide Surge crashing in from any side
+• Fourteen specials and combos to discover, from the Compass Rose to the Legendary Tide
+• One Move: thirty puzzles with one swipe each. Can you find the best tide?
+• Endless dives, a fresh Daily Tide every day, and Zen mode for no goals and no limits
+• A journal of Bloomlings and specials to discover
+• Learn by watching: every new idea comes with a tiny animated demo, not a wall of text
+• Playable with a keyboard, with screen-reader announcements and reduced motion
+• Plays offline. No ads, no lives, no energy timers, no purchases
+
+**Keywords (App Store, 100 chars max):** puzzle,match,chain,relaxing,ocean,cascade,brain,casual,offline,calm,sea,gravity,swipe,zen
+**Category:** Games → Puzzle (secondary: Casual)
+
+**Age rating answers:** no violence, no frightening content, no gambling or simulated gambling, no user-generated
+content, no chat, no web browsing, no purchases. Expected result: 4+ (Apple), Everyone or PEGI 3 (IARC).
+
+**App Store privacy ("nutrition label"):**
+- Analytics off (the default): **Data Not Collected**.
+- Analytics on: Usage Data → Product Interaction; Diagnostics → Crash Data and Performance Data; Identifiers →
+  Device ID (the random install id). For all of these: not linked to the user's identity, not used for tracking,
+  purpose = Analytics and App Functionality.
+
+**Google Play Data safety:**
+- Analytics off: no data collected or shared.
+- Analytics on: App activity (in-app interactions) and App info and performance (crash logs, diagnostics);
+  collected, not shared, processed ephemerally where your receiver allows; users cannot request deletion of
+  anonymous data unless you build that.
+
+**Screenshots:** seven per device, in `store/screenshots/iphone-6.9in` (App Store, 1290 × 2796) and `store/screenshots/android-phone` (Google Play).
+**Icon:** the App Store takes it from the build. Google Play: `store/play-icon-512.png`. **Play feature graphic:** `store/play-feature-graphic-1024x500.png`.
+
+**Privacy policy and support URL (both stores):** `https://csburbank12.github.io/TideBloom/privacy/` once the website is on.
+**Marketing URL:** `https://csburbank12.github.io/TideBloom/`

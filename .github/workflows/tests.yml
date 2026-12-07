@@ -1,0 +1,35 @@
+# Checks the game's rules on every push that touches the game: the engine tests (no deadlocks,
+# previews keep their promises, specials and combos), the tutorial lessons, and all 30 One Move
+# puzzles. Also checks that www/index.html was rebuilt from game/src.
+name: Tests
+
+on:
+  push:
+    paths: ['game/**', 'www/**', '.github/workflows/tests.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Engine rules
+        run: node game/tools/test_engine.js
+      - name: Tutorial lessons
+        run: node game/tools/test_lessons.js
+      - name: One Move puzzles
+        run: node game/tools/test_onemove.js
+      - name: www/index.html matches game/src
+        run: |
+          cp www/index.html /tmp/shipped.html
+          python3 game/tools/make_www.py
+          sed -E "s/'[0-9]{8}-[0-9a-f]{7}'/'BUILD'/" /tmp/shipped.html > /tmp/a.html
+          sed -E "s/'[0-9]{8}-[0-9a-f]{7}'/'BUILD'/" www/index.html > /tmp/b.html
+          if ! cmp -s /tmp/a.html /tmp/b.html; then
+            echo "::error title=Rebuild the game::game/src changed but www/index.html was not rebuilt. Run: python3 game/tools/make_www.py"
+            exit 1
+          fi

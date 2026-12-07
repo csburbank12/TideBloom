@@ -1,0 +1,347 @@
+/* ============================================================
+   TIDEBLOOM CONTENT — worlds, creatures, levels, modes.
+   Levels are generated deterministically from their index; move limits and
+   star thresholds come from bot calibration (tools/calibrate.js → CAL).
+   ============================================================ */
+(function (root) {
+  'use strict';
+  const { RNG, hashString } = root.Tide;
+
+  /* The whole cast. Each Bloomling wears one of six colour slots, and colour is what you match,
+     so a seahorse and a starfish of the same yellow never share a reef. */
+  const SLOT = [
+    { color: '#ff4f7a', light: '#ffc4d3', dark: '#a8143f' },   // 0 pink
+    { color: '#ffcf33', light: '#fff4b5', dark: '#b8740a' },   // 1 yellow
+    { color: '#43dd7a', light: '#c6ffd8', dark: '#127a3a' },   // 2 green
+    { color: '#3aa8ff', light: '#c2e7ff', dark: '#0b4f9c' },   // 3 blue
+    { color: '#b07bff', light: '#eadbff', dark: '#5426a8' },   // 4 purple
+    { color: '#ff8c3a', light: '#ffd9bb', dark: '#ad4706' },   // 5 orange
+  ];
+  const CAST = [
+    { key: 'pip', slot: 0, name: 'Pip', kind: 'Puffer Bloomling', shape: 'puffer',
+      lore: 'Puffs up with joy whenever a friend swims by. Pip has never once managed to look intimidating.' },
+    { key: 'lumo', slot: 1, name: 'Lumo', kind: 'Starfish Bloomling', shape: 'star',
+      lore: 'Glows brightest at midnight. Sailors once followed Lumo home and found a reef instead.' },
+    { key: 'fenn', slot: 2, name: 'Fenn', kind: 'Anemone Bloomling', shape: 'anemone',
+      lore: 'Waves at every fish that passes. Nobody has ever waved back, and Fenn is not discouraged.' },
+    { key: 'nubi', slot: 3, name: 'Nubi', kind: 'Jelly Bloomling', shape: 'jelly',
+      lore: 'Drifts wherever the tide feels friendliest. Nubi’s tentacles tickle, never sting.' },
+    { key: 'inka', slot: 4, name: 'Inka', kind: 'Octopus Bloomling', shape: 'octopus',
+      lore: 'Has eight arms and uses every one of them for hugs. Writes poems in ink, then forgets where.' },
+    { key: 'coro', slot: 5, name: 'Coro', kind: 'Shell Bloomling', shape: 'shell',
+      lore: 'Carries a tiny hexagonal house and invites everyone in. It is very crowded in there.' },
+    { key: 'moss', slot: 2, name: 'Moss', kind: 'Sea Turtle Bloomling', shape: 'turtle',
+      lore: 'Has swum the whole ocean twice and is in no hurry at all to do it a third time.' },
+    { key: 'saffi', slot: 1, name: 'Saffi', kind: 'Seahorse Bloomling', shape: 'seahorse',
+      lore: 'Holds on to the nearest friend in every current. Saffi has never once been lost.' },
+    { key: 'snip', slot: 5, name: 'Snip', kind: 'Crab Bloomling', shape: 'crab',
+      lore: 'Walks sideways into every conversation and snips at nothing in particular. All bluster, all heart.' },
+  ].map(b => Object.assign({}, SLOT[b.slot], b));
+  const byKey = k => CAST.find(b => b.key === k);
+  // who fills each colour slot in each world. The Lost Ocean alternates the classic and new casts level by level.
+  const CLASSIC = ['pip', 'lumo', 'fenn', 'nubi', 'inka', 'coro'];
+  const WORLD_CAST = [
+    CLASSIC,                                              // Coral Cove
+    CLASSIC,                                              // Jellyfish Gardens: Inka joins
+    ['pip', 'lumo', 'moss', 'nubi', 'inka', 'coro'],      // The Forgotten Reef: Moss the sea turtle
+    ['pip', 'lumo', 'moss', 'nubi', 'inka', 'coro'],      // Glacier Depths: Coro joins
+    ['pip', 'saffi', 'moss', 'nubi', 'inka', 'coro'],     // The Midnight Sea: Saffi the seahorse
+    ['pip', 'saffi', 'moss', 'nubi', 'inka', 'snip'],     // Leviathan's Kingdom: Snip the crab
+  ];
+  function castKeys(world, levelIndex) {
+    if (world >= 6) return levelIndex != null && levelIndex % 2 ? WORLD_CAST[5] : CLASSIC;
+    return WORLD_CAST[Math.max(0, world)];
+  }
+  // the six Bloomlings on the board right now; everything that draws or names a colour reads this
+  const BLOOMLINGS = CLASSIC.map(byKey);
+  function setCast(world, levelIndex) { castKeys(world, levelIndex).forEach((k, i) => { BLOOMLINGS[i] = byKey(k); }); return BLOOMLINGS; }
+
+  const WORLDS = [
+    { key: 'coral', name: 'Coral Cove', mech: 'Learn the tide', guardian: 0,
+      blurb: 'Sunlit shallows where the first Bloomlings are waiting for someone to bend the tide.',
+      sky: ['#0e5a8a', '#073459', '#041a33'], accent: '#ff7eb0', glow: '#5ff6ff' },
+    { key: 'jelly', name: 'Jellyfish Gardens', mech: 'Bubbles', guardian: 1, newBloom: 4,
+      blurb: 'Bloomlings are sleeping in bubbles. Clear a match beside one to pop it free.',
+      sky: ['#3a2a7a', '#1d1650', '#0b0a2a'], accent: '#d68cff', glow: '#ff9cf0' },
+    { key: 'reef', name: 'The Forgotten Reef', mech: 'Reef rocks', guardian: 2,
+      blurb: 'Old rocks drift with the tide. Crack them with matches beside them or with blasts.',
+      sky: ['#1a5a52', '#0c332f', '#051a19'], accent: '#7de3b0', glow: '#a6ffcf' },
+    { key: 'glacier', name: 'Glacier Depths', mech: 'Frost', guardian: 3, newBloom: 5,
+      blurb: 'Frost clings to the seabed. Clear what sits on it to thaw it, layer by layer.',
+      sky: ['#2a6e9e', '#123f66', '#081d38'], accent: '#a8f0ff', glow: '#e2fbff' },
+    { key: 'midnight', name: 'The Midnight Sea', mech: 'Pearls', guardian: 4,
+      blurb: 'Lost pearls drift in the dark. Tide them against the edge they are falling toward.',
+      sky: ['#14183f', '#0a0c26', '#030414'], accent: '#ffe08a', glow: '#fff1b8' },
+    { key: 'kingdom', name: 'Leviathan’s Kingdom', mech: 'Everything, deeper', guardian: 5,
+      blurb: 'Ancient stone, deep frost and sleeping bubbles guard the Leviathan’s halls.',
+      sky: ['#5a2a3a', '#2e1222', '#150811'], accent: '#ffb35c', glow: '#ffd28a' },
+    { key: 'lost', name: 'The Lost Ocean', mech: 'The final tide', guardian: 6,
+      blurb: 'Every Bloomling, every obstacle, one last ocean to bring back to life.',
+      sky: ['#0d5a5e', '#062f3e', '#02121e'], accent: '#6effe0', glow: '#c8fff4' },
+  ];
+
+  const GUARDIANS = [
+    { name: 'Mother Coraline', shape: 'puffer', color: '#ff7eb0', light: '#ffd6e6', dark: '#b02d68', lore: 'The oldest puffer in Coral Cove. She remembers when the whole sea glowed.' },
+    { name: 'Lady Lumen', shape: 'jelly', color: '#d68cff', light: '#f3dcff', dark: '#7a2fb5', lore: 'Her light ripples through the Gardens like a lullaby.' },
+    { name: 'Old Barnacle', shape: 'shell', color: '#6fd6a0', light: '#d2ffe7', dark: '#1f7a50', lore: 'Has been napping on the same rock for three hundred years. Very good at naps.' },
+    { name: 'Frostfin', shape: 'seahorse', color: '#9fe9ff', light: '#effdff', dark: '#2a7fa8', lore: 'Carves the glaciers into slides for younger Bloomlings.' },
+    { name: 'Nyx the Lanternstar', shape: 'star', color: '#ffe08a', light: '#fff7d6', dark: '#a8781a', lore: 'Lights the way through the Midnight Sea, one pearl at a time.' },
+    { name: 'The Leviathan', shape: 'puffer', color: '#ff9a4a', light: '#ffe0c2', dark: '#9a3c08', lore: 'Not a monster after all. It was lonely, and now it has friends.' },
+    { name: 'Tidebloom', shape: 'prism', color: '#6effe0', light: '#e6fff9', dark: '#1a8f80', lore: 'The heart of the ocean, blooming again because of you.' },
+  ];
+
+  const SPECIALS = [
+    { key: 'ripple', name: 'Ripple', how: 'Link 4', what: 'Fires a whole line along your tide: aim sideways to clear its row, up or down to clear its column.' },
+    { key: 'pulse', name: 'Pulse', how: 'Link 5', what: 'Bursts in a diamond, clearing everything nearby.' },
+    { key: 'prism', name: 'Prism', how: 'Link 6 or 7', what: 'A rainbow wildcard that joins any colour. Connect it to clear every Bloomling of that colour.' },
+    { key: 'lev', name: 'Leviathan', how: 'Link 8 or more', what: 'Clears a huge square plus its whole row and column.' },
+    { key: 'crosscurrent', name: 'Crosscurrent', how: 'Ripple + Ripple in one swipe', what: 'Each Ripple fires both ways at once.' },
+    { key: 'riptide', name: 'Riptide', how: 'Ripple + Pulse in one swipe', what: 'Clears three rows and three columns.' },
+    { key: 'bloomburst', name: 'Bloomburst', how: 'Pulse + Pulse in one swipe', what: 'An enormous octagon blast where your swipe ends.' },
+    { key: 'kaleidoscope', name: 'Kaleidoscope', how: 'Prism + Ripple, Pulse or Urchin', what: 'Every Bloomling of that colour becomes that special and fires.' },
+    { key: 'legendary', name: 'Legendary Tide', how: 'Three specials, two Prisms, or a Leviathan + any special', what: 'A wave that washes the entire board clean.' },
+    { key: 'whirlpool', name: 'Whirlpool', how: 'Drag back into your first Bloomling to close a loop', what: 'Swallows the loop and a ring around it. A 2×2 loop clears a 4×4 block. Loops grow no special.' },
+    { key: 'star', name: 'Urchin', how: 'Set off 3 cascades in one swipe', what: 'Fires its spines along both diagonals and clears its neighbours.' },
+    { key: 'compass', name: 'Compass Rose', how: 'Urchin + Ripple in one swipe', what: 'Fires lines in all eight directions.' },
+    { key: 'starburst', name: 'Starburst', how: 'Urchin + Pulse in one swipe', what: 'A thick X that splits the board in four.' },
+    { key: 'constellation', name: 'Spine Storm', how: 'Urchin + Urchin in one swipe', what: 'Each Urchin fires in all eight directions.' },
+    { key: 'surge', name: 'Tide Surge', how: 'Fill the Surge meter (a chain of 10+ fills it at once)', what: 'Tap it, then a side: a wave wipes the three lines nearest that edge. Costs no move.' },
+  ];
+
+  /* ---------- layout helpers ---------- */
+  function blank() { return Array.from({ length: 7 }, () => Array(7).fill('.')); }
+  function patternOrder(pattern, rng) {
+    const cells = [];
+    for (let r = 0; r < 7; r++) for (let c = 0; c <= 3; c++) {
+      const d = Math.abs(r - 3) + Math.abs(c - 3);
+      let k;
+      switch (pattern) {
+        case 'diamond': k = d; break;
+        case 'ring': k = Math.abs(d - 3) * 10 + Math.abs(r - 3); break;
+        case 'x': k = Math.min(Math.abs(r - c), Math.abs(r - (6 - c))) * 10 + Math.abs(r - 3); break;
+        case 'corners': k = Math.min(Math.max(r, c), Math.max(6 - r, c)) * 10 + d; break;
+        case 'band': k = Math.abs(r - 3) * 10 + Math.abs(c - 2); break;
+        case 'cols': k = Math.abs(c - 1) * 10 + Math.abs(r - 3); break;
+        case 'rows': k = Math.min(Math.abs(r - 1), Math.abs(r - 5)) * 10 + Math.abs(c - 2); break;
+        case 'checker': k = ((r + c) % 2) * 100 + d; break;
+        case 'top': k = r * 10 + Math.abs(c - 2); break;
+        case 'bottom': k = (6 - r) * 10 + Math.abs(c - 2); break;
+        default: k = 0;
+      }
+      cells.push({ r, c, k: k + rng.next() * 0.9 });
+    }
+    cells.sort((a, b) => a.k - b.k);
+    return cells;
+  }
+  function place(lay, n, ch, pattern, rng, noEdge) {
+    if (!n) return 0;
+    const order = patternOrder(pattern, rng);
+    let placed = 0;
+    const free = (r, c) => lay[r][c] === '.' && !(noEdge && (r === 0 || r === 6 || c === 0 || c === 6));
+    for (const { r, c } of order) {
+      if (n - placed < 2) break;
+      const m = 6 - c;
+      if (m === c || !free(r, c) || !free(r, m)) continue;
+      lay[r][c] = ch; lay[r][m] = ch; placed += 2;
+    }
+    for (const { r, c } of order) {
+      if (placed >= n) break;
+      if (c !== 3 || !free(r, c)) continue;
+      lay[r][c] = ch; placed++;
+    }
+    return placed;
+  }
+  function count(lay, chs) { let n = 0; for (const row of lay) for (const ch of row) if (chs.indexOf(ch) >= 0) n++; return n; }
+  function str(lay) { return lay.map(r => r.join('')); }
+
+  const P5 = [0, 1, 2, 3, 4];
+  /* Per-level recipe: [palette, items, extraGoals, patterns]
+     items: b=bubbles r=rock R=rock(2) K=rock(3) p=pearls(goal) f1=frost f2=frost(2 layers) */
+  const RECIPES = [
+    // Coral Cove — concrete goals that each teach one idea
+    [[0, 1, 2, 3], {}, [{ t: 'color', col: 1, n: 20 }]],
+    [[0, 1, 2, 3], {}, [{ t: 'special', n: 2 }]],
+    [[0, 1, 2, 3], {}, [{ t: 'color', col: 0, n: 30 }, { t: 'color', col: 2, n: 30 }]],
+    [[0, 1, 2, 3], {}, [{ t: 'score', n: 5000 }]],
+    [[0, 1, 2, 3], {}, [{ t: 'special', n: 5 }]],
+    [[0, 1, 2, 3], {}, [{ t: 'color', col: 3, n: 40 }, { t: 'color', col: 1, n: 40 }]],
+    [[0, 1, 2, 3], {}, [{ t: 'score', n: 8000 }]],
+    [[0, 1, 2, 3], {}, [{ t: 'color', col: 0, n: 35 }, { t: 'color', col: 1, n: 35 }, { t: 'color', col: 2, n: 35 }]],
+    [[0, 1, 2, 3], {}, [{ t: 'color', col: 3, n: 45 }, { t: 'special', n: 4 }]],
+    [[0, 1, 2, 3], {}, [{ t: 'score', n: 10000 }, { t: 'special', n: 6 }]],
+    // Jellyfish Gardens — bubbles, Inka the octopus joins
+    [[0, 1, 3, 4], { b: 6 }, [], ['diamond']],
+    [[0, 1, 3, 4], { b: 8 }, [{ t: 'color', col: 3, n: 20 }], ['x']],
+    [[0, 1, 3, 4], { b: 8 }, [{ t: 'color', col: 4, n: 25 }], ['ring']],
+    [[0, 1, 3, 4], { b: 10 }, [{ t: 'special', n: 2 }], ['corners']],
+    [[0, 1, 3, 4], { b: 12 }, [], ['checker']],
+    [P5, { b: 10 }, [{ t: 'color', col: 2, n: 25 }], ['band']],
+    [P5, { b: 12 }, [{ t: 'special', n: 3 }], ['cols']],
+    [P5, { b: 14 }, [], ['ring']],
+    [P5, { b: 14 }, [{ t: 'score', n: 5000 }], ['rows']],
+    [P5, { b: 16 }, [{ t: 'color', col: 4, n: 25 }], ['checker']],
+    // The Forgotten Reef — rocks
+    [[0, 2, 3, 4], { r: 6 }, [], ['top']],
+    [[0, 2, 3, 4], { r: 8 }, [], ['diamond']],
+    [[0, 2, 3, 4], { r: 6, b: 4 }, [], ['corners', 'diamond']],
+    [[0, 2, 3, 4], { R: 4, r: 4 }, [], ['diamond', 'ring']],
+    [P5, { r: 10 }, [], ['x']],
+    [P5, { R: 6 }, [], ['band']],
+    [P5, { r: 8, R: 2, b: 4 }, [], ['ring', 'diamond', 'corners']],
+    [P5, { R: 8 }, [{ t: 'color', col: 2, n: 25 }], ['checker']],
+    [P5, { r: 8, R: 4 }, [], ['cols', 'diamond']],
+    [P5, { R: 6, r: 6 }, [{ t: 'score', n: 6000 }], ['ring', 'band']],
+    // Glacier Depths — frost, Coro joins
+    [[1, 3, 4, 5], { f1: 9 }, [], [null, 'diamond']],
+    [[1, 3, 4, 5], { f1: 13 }, [], [null, 'x']],
+    [[1, 3, 4, 5], { f1: 12, f2: 4 }, [], [null, 'ring', 'diamond']],
+    [[1, 3, 4, 5], { f1: 16, b: 4 }, [], ['corners', 'band']],
+    [[0, 1, 3, 4, 5], { f1: 20 }, [], [null, 'checker']],
+    [[0, 1, 3, 4, 5], { f2: 9 }, [], [null, 'diamond']],
+    [[0, 1, 3, 4, 5], { f1: 10, f2: 6, r: 4 }, [], ['top', 'ring', 'diamond']],
+    [[0, 1, 3, 4, 5], { f1: 25 }, [{ t: 'special', n: 3 }], [null, 'diamond']],
+    [[0, 1, 3, 4, 5], { f2: 14 }, [], [null, 'band']],
+    [[0, 1, 3, 4, 5], { f2: 20, r: 4 }, [], ['corners', 'x']],
+    // The Midnight Sea — pearls
+    [[0, 1, 2, 4, 5], { p: 2 }, []],
+    [[0, 1, 2, 4, 5], { p: 3 }, []],
+    [[0, 1, 2, 4, 5], { p: 3, b: 6 }, [], ['ring']],
+    [[0, 1, 2, 4, 5], { p: 4 }, [{ t: 'color', col: 5, n: 20 }]],
+    [[0, 1, 2, 4, 5], { p: 4, f1: 8 }, [], [null, 'band']],
+    [[0, 1, 2, 4, 5], { p: 5, r: 4 }, [], ['corners']],
+    [[0, 1, 2, 4, 5], { p: 4, R: 4 }, [{ t: 'special', n: 3 }], ['top']],
+    [[0, 1, 2, 4, 5], { p: 5, b: 8 }, [], ['checker']],
+    [[0, 1, 2, 4, 5], { p: 6 }, [{ t: 'score', n: 6000 }]],
+    [[0, 1, 2, 4, 5], { p: 6, f1: 12 }, [], [null, 'ring']],
+    // Leviathan's Kingdom — mixed and deeper
+    [[0, 1, 2, 3, 5], { R: 6, f1: 8 }, [], ['ring', 'diamond']],
+    [[0, 1, 2, 3, 5], { K: 2, r: 6 }, [], ['diamond', 'corners']],
+    [[0, 1, 2, 3, 5], { f2: 10, b: 6 }, [], ['corners', 'diamond']],
+    [[0, 1, 2, 3, 5], { p: 4, r: 6 }, [], ['top']],
+    [[0, 1, 2, 3, 5], {}, [{ t: 'score', n: 9000 }, { t: 'special', n: 6 }]],
+    [[0, 1, 2, 3, 5], { K: 4, f1: 12 }, [], ['x', 'band']],
+    [[0, 1, 2, 3, 5], { b: 14, p: 3 }, [], ['checker']],
+    [[0, 1, 2, 3, 5], { R: 8, f1: 10 }, [], ['ring', 'diamond']],
+    [[0, 1, 2, 3, 5], { K: 3, R: 4, b: 6 }, [], ['diamond', 'ring', 'corners']],
+    [[0, 1, 2, 3, 5], { f2: 16, p: 4, r: 4 }, [], ['corners', 'diamond']],
+    // The Lost Ocean — the final tide
+    [[0, 1, 2, 3, 4, 5], { b: 12, f1: 12 }, [], ['ring', 'diamond']],
+    [P5, { R: 8, p: 4 }, [], ['band']],
+    [[0, 1, 2, 3, 4, 5], {}, [{ t: 'score', n: 5500 }]],
+    [P5, { K: 4, b: 8, f1: 8 }, [], ['diamond', 'corners', 'band']],
+    [[0, 1, 2, 3, 4, 5], { p: 6, f2: 12 }, [], [null, 'ring']],
+    [[0, 1, 2, 4, 5], { r: 6 }, [{ t: 'color', col: 4, n: 35 }, { t: 'color', col: 5, n: 35 }], ['x']],
+    [P5, { f2: 20, r: 6 }, [], ['corners', 'diamond']],
+    [[0, 1, 2, 3, 4, 5], { b: 16, p: 4 }, [], ['checker']],
+    [P5, { K: 5, R: 4, f1: 10 }, [], ['diamond', 'ring', 'x']],
+    [P5, { f2: 24, R: 6, p: 4, b: 6 }, [], ['corners', 'x', 'band']],
+  ];
+
+  /* Calibrated [moves, twoStar, threeStar] per level — written by tools/calibrate.js */
+  const CAL = /*CAL*/[[15,5000,6500],[15,4700,5900],[12,7700,10000],[12,7100,7800],[12,6200,7700],[12,8400,11100],[12,9900,12500],[12,8500,12300],[12,7800,11000],[12,11600,12600],[14,3300,3800],[14,6100,8000],[14,7000,9000],[14,5200,7100],[14,4500,5900],[20,6000,7600],[14,4900,5400],[14,3000,3400],[16,6400,7300],[14,5000,5800],[15,5700,5800],[15,3900,4200],[15,5700,6600],[15,4800,5300],[15,5600,6200],[15,5000,6400],[15,4100,4600],[17,6500,8000],[15,5300,7800],[17,7800,8300],[15,4100,5200],[15,7000,8300],[15,8100,10600],[15,7700,9200],[17,6400,7000],[15,6000,7000],[15,7500,8900],[15,6300,9200],[15,7400,8300],[28,10600,12600],[19,3500,5000],[24,4900,5200],[16,4900,5200],[18,6300,6800],[19,6200,7300],[22,6300,6700],[26,7100,7800],[24,6800,6900],[16,7600,8200],[26,7300,9500],[16,4900,6100],[16,4100,5000],[34,9000,9700],[22,6000,6100],[18,10500,11400],[16,5500,7300],[20,5400,5600],[16,5200,6100],[16,4400,5600],[18,9800,11200],[30,4800,5600],[34,5800,7500],[29,7100,7400],[28,6300,7000],[39,8300,9000],[18,7400,8100],[18,8400,9900],[30,5400,5500],[18,6100,7600],[33,12300,13800]]/*END*/;
+
+  const LEVEL_COUNT = RECIPES.length;
+  const SURGE_FROM = 8;     // level 9 introduces the Tide Surge meter
+  const LOOP_LESSON = 6;    // level 7 teaches Whirlpools and opens with a square to close
+
+  function buildLevel(i) {
+    const [palette, items, extra, pats] = RECIPES[i];
+    const rng = new RNG(hashString('tidebloom-layout-' + i));
+    const lay = blank(), fro = blank();
+    const p = (pats || []).filter(x => x !== null);
+    let pi = 0;
+    const nextPat = () => p[pi++] || 'diamond';
+    const goals = [];
+    // pattern order: rocks, then frost, then bubbles
+    if (items.r || items.R || items.K) {
+      const pat = nextPat();
+      if (items.K) place(lay, items.K, 'K', pat, rng);
+      if (items.R) place(lay, items.R, 'R', pat, rng);
+      if (items.r) place(lay, items.r, 'r', pat, rng);
+    }
+    let hasFrost = false;
+    if (items.f1 || items.f2) {
+      const pat = nextPat();
+      if (items.f2) place(fro, items.f2, '2', pat, rng);
+      if (items.f1) place(fro, items.f1, '1', pat, rng);
+      hasFrost = true;
+    }
+    if (items.b) place(lay, items.b, 'b', nextPat(), rng);
+    let pearlsOnBoard = 0;
+    if (items.p) pearlsOnBoard = place(lay, Math.min(2, items.p), 'p', 'diamond', rng, true);
+    const rocks = count(lay, 'rRK');
+    if (rocks) goals.push({ t: 'rock', n: rocks });
+    const bubbles = count(lay, 'b');
+    if (bubbles) goals.push({ t: 'bubble', n: bubbles });
+    if (hasFrost) { let n = 0; for (const row of fro) for (const ch of row) n += ch === '2' ? 2 : ch === '1' ? 1 : 0; goals.push({ t: 'frost', n }); }
+    if (items.p) goals.push({ t: 'pearl', n: items.p });
+    for (const g of extra) goals.push(Object.assign({}, g));
+    const cal = CAL && CAL[i];
+    return {
+      index: i, number: i + 1, world: Math.floor(i / 10), seed: hashString('tidebloom-level-' + i),
+      palette: palette.slice(), goals, layout: str(lay), frostLayout: hasFrost ? str(fro) : null,
+      moves: cal ? cal[0] : 40, stars: cal ? [cal[1], cal[2]] : [3000, 6000], pearlsOnBoard,
+    };
+  }
+
+  function engineFor(level, override) {
+    return new root.Tide.TideEngine(Object.assign({
+      seed: level.seed, palette: level.palette, goals: level.goals, layout: level.layout,
+      frostLayout: level.frostLayout, moves: level.moves, pearlsMax: 2, richStart: true,
+      surge: level.index >= SURGE_FROM, square: level.index === LOOP_LESSON,
+    }, override || {}));
+  }
+
+  /* ---------- other modes ---------- */
+  function localDateKey(d) {
+    d = d || new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function dailyConfig(dateKey) {
+    const seed = hashString('tidebloom-daily-' + dateKey);
+    const rng = new RNG(seed);
+    const pals = [[0, 1, 2, 3, 4], [0, 1, 2, 3, 5], [0, 1, 3, 4, 5], [0, 2, 3, 4, 5], [1, 2, 3, 4, 5]];
+    const palette = pals[rng.int(pals.length)];
+    const pats = ['diamond', 'ring', 'x', 'corners', 'checker', 'band', 'cols'];
+    const lay = blank();
+    const twist = rng.int(3);
+    if (twist === 0) place(lay, 8, 'b', pats[rng.int(pats.length)], rng);
+    else if (twist === 1) place(lay, 6, 'r', pats[rng.int(pats.length)], rng);
+    else { place(lay, 4, 'r', pats[rng.int(pats.length)], rng); place(lay, 4, 'b', pats[rng.int(pats.length)], rng); }
+    return { seed, palette, layout: str(lay), moves: 20, dateKey, twist };
+  }
+
+  /* One Move: 30 puzzles. Every legal swipe was scored exactly offline (tools/onemove_gen.js), so par is the true best. */
+  const ONE_MOVE_TIERS = [
+    { name: 'Shallows', blurb: 'Two or three specials hide one great swipe.' },
+    { name: 'Currents', blurb: 'Bubbles, Prisms and longer chains.' },
+    { name: 'Abyss', blurb: 'Six colours, rocks and the Leviathan.' },
+  ];
+  const ONE_MOVE = /*ONEMOVE*/[{"tier":0,"seed":2011608077,"palette":[0,1,2,3,4],"layout":["0022032","1124434","2341224","2240341","1421330","3212004","4230423"],"specials":[{"r":6,"c":2,"sp":"pulse"},{"r":0,"c":1,"sp":"pulse"}],"par":470,"stars":[140,310,450],"sol":{"path":[[0,2],[0,3],[1,2]],"dir":"left"}},{"tier":0,"seed":1895003387,"palette":[0,1,2,3,4],"layout":["0232230","0442201","2341330","1433214","0221124","4211430","3322331"],"specials":[{"r":5,"c":6,"sp":"rh"},{"r":4,"c":0,"sp":"pulse"},{"r":2,"c":6,"sp":"rv"}],"par":1075,"stars":[320,700,1020],"sol":{"path":[[2,1],[3,2],[3,3],[2,4]],"dir":"up"}},{"tier":0,"seed":3739997024,"palette":[0,1,2,3,4],"layout":["4113220","0344021","1230342","2232022","4124144","1032340","0241104"],"specials":[{"r":4,"c":2,"sp":"pulse"},{"r":6,"c":6,"sp":"rh"},{"r":5,"c":5,"sp":"rh"}],"par":1410,"stars":[420,920,1340],"sol":{"path":[[0,4],[0,5],[1,5],[2,6],[3,5],[3,6]],"dir":"up"}},{"tier":0,"seed":1944497601,"palette":[0,1,2,3,4],"layout":["0140244","2031004","0230331","1001331","4330210","2031101","0323142"],"specials":[{"r":3,"c":5,"sp":"pulse"},{"r":1,"c":5,"sp":"pulse"}],"par":1950,"stars":[590,1270,1850],"sol":{"path":[[5,3],[5,4],[4,5],[5,6]],"dir":"down"}},{"tier":0,"seed":1332642141,"palette":[0,1,2,3,4],"layout":["2102340","4023140","1144204","2401213","0244101","0041032","2002232"],"specials":[{"r":6,"c":0,"sp":"pulse"},{"r":1,"c":3,"sp":"rv"},{"r":5,"c":0,"sp":"pulse"}],"par":2345,"stars":[700,1520,2230],"sol":{"path":[[5,2],[4,3],[4,2],[3,1],[2,2]],"dir":"right"}},{"tier":0,"seed":1927719982,"palette":[0,1,2,3,4],"layout":["1244034","3344123","1233042","2344042","2300131","0410134","4211414"],"specials":[{"r":0,"c":6,"sp":"rv"},{"r":6,"c":1,"sp":"rh"}],"par":820,"stars":[280,530,780],"sol":{"path":[[4,0],[3,0],[2,1]],"dir":"up"}},{"tier":0,"seed":3907920309,"palette":[0,1,2,3,4],"layout":["1432104","2131102","3343224","2213024","3104032","1034330","2011042"],"specials":[{"r":4,"c":3,"sp":"rv"},{"r":2,"c":4,"sp":"pulse"}],"par":1130,"stars":[340,730,1070],"sol":{"path":[[3,3],[2,3],[1,2],[2,1]],"dir":"down"}},{"tier":0,"seed":1928558625,"palette":[0,1,2,3,4],"layout":["0343003","3003010","4420334","3031440","3122132","0312401","1134223"],"specials":[{"r":6,"c":1,"sp":"rh"},{"r":6,"c":4,"sp":"rh"}],"par":1040,"stars":[310,680,990],"sol":{"path":[[1,6],[0,5],[1,4],[2,3],[1,2],[1,1],[0,0]],"dir":"up"}},{"tier":0,"seed":1794337673,"palette":[0,1,2,3,4],"layout":["4303422","0100424","1422013","2032311","4213231","3121204","1032123"],"specials":[{"r":2,"c":0,"sp":"rv"},{"r":4,"c":1,"sp":"pulse"},{"r":1,"c":2,"sp":"rv"}],"par":1825,"stars":[550,1190,1730],"sol":{"path":[[3,0],[4,1],[5,2],[6,3],[5,4],[4,4],[3,3],[2,2]],"dir":"down"}},{"tier":0,"seed":1910942363,"palette":[0,1,2,3,4],"layout":["1210021","1104042","0332123","3422114","2134243","3242430","2201342"],"specials":[{"r":1,"c":2,"sp":"rh"},{"r":0,"c":2,"sp":"rv"},{"r":4,"c":0,"sp":"rh"}],"par":1945,"stars":[580,1260,1850],"sol":{"path":[[5,3],[4,4],[3,3],[2,3],[3,2]],"dir":"down"}},{"tier":1,"seed":260060075,"palette":[0,1,2,3,4],"layout":["0224212","133A021","1120201","0021203","044BA32","344C113","4321141"],"specials":[{"r":0,"c":1,"sp":"rh"},{"r":3,"c":4,"sp":"pulse"},{"r":4,"c":0,"sp":"rv"}],"par":1560,"stars":[520,1010,1480],"sol":{"path":[[5,4],[6,3],[6,4],[5,5]],"dir":"down"}},{"tier":1,"seed":58434457,"palette":[0,1,2,3,4],"layout":["2400303","4303402","1243044","00411DE","3100131","3014D41","02B0w12"],"specials":[{"r":6,"c":6,"sp":"pulse"},{"r":1,"c":5,"sp":"rh"}],"par":900,"stars":[270,590,860],"sol":{"path":[[4,6],[5,6],[6,5],[6,4]],"dir":"left"}},{"tier":1,"seed":2508555211,"palette":[0,1,2,3,4],"layout":["4231443","4024024","0304240","00D3244","3422011","2310234","2314332"],"specials":[{"r":2,"c":5,"sp":"rh"},{"r":6,"c":2,"sp":"rh"},{"r":4,"c":5,"sp":"rv"},{"r":6,"c":6,"sp":"pulse"}],"par":1395,"stars":[420,910,1330],"sol":{"path":[[3,6],[3,5],[2,5],[1,6],[0,5],[0,4],[1,3],[2,3]],"dir":"left"}},{"tier":1,"seed":293468218,"palette":[0,1,2,3,4],"layout":["w342233","0200204","4A03342","3420304","4302100","0234321","0221334"],"specials":[{"r":2,"c":5,"sp":"pulse"},{"r":4,"c":2,"sp":"pulse"}],"par":1595,"stars":[480,1040,1520],"sol":{"path":[[1,2],[1,3],[2,2],[3,3],[4,2]],"dir":"left"}},{"tier":1,"seed":3347408141,"palette":[0,1,2,3,4],"layout":["4102043","0402020","2233432","0021B22","0340021","3220314","10114w0"],"specials":[{"r":0,"c":6,"sp":"rh"},{"r":1,"c":2,"sp":"rh"},{"r":1,"c":3,"sp":"pulse"}],"par":1530,"stars":[460,990,1450],"sol":{"path":[[5,6],[6,5],[6,4]],"dir":"left"}},{"tier":1,"seed":3011561571,"palette":[0,1,2,3,4],"layout":["4422104","112C331","4230120","4430040","2A12203","2012430","0240C23"],"specials":[{"r":6,"c":1,"sp":"pulse"},{"r":1,"c":2,"sp":"rv"},{"r":5,"c":6,"sp":"rh"}],"par":1450,"stars":[440,940,1380],"sol":{"path":[[4,6],[5,5],[6,6]],"dir":"right"}},{"tier":1,"seed":3330630522,"palette":[0,1,2,3,4],"layout":["42BA1B4","4421014","2132402","4420200","2301243","4030343","14411C4"],"specials":[{"r":4,"c":3,"sp":"pulse"},{"r":1,"c":3,"sp":"pulse"},{"r":2,"c":2,"sp":"rh"},{"r":0,"c":4,"sp":"pulse"}],"par":1725,"stars":[520,1120,1640],"sol":{"path":[[3,3],[4,2],[5,3]],"dir":"down"}},{"tier":1,"seed":176024885,"palette":[0,1,2,3,4],"layout":["1122421","2331422","4204130","421B432","3320121","10E0112","3431224"],"specials":[{"r":5,"c":4,"sp":"rv"},{"r":6,"c":2,"sp":"rv"},{"r":6,"c":6,"sp":"pulse"}],"par":910,"stars":[270,590,860],"sol":{"path":[[3,4],[2,3],[1,4],[0,4]],"dir":"right"}},{"tier":1,"seed":1418507852,"palette":[0,1,2,3,4],"layout":["4424234","2034024","2132212","w420013","1E0242A","41413B2","D002403"],"specials":[{"r":1,"c":0,"sp":"pulse"},{"r":5,"c":6,"sp":"pulse"}],"par":1920,"stars":[580,1250,1820],"sol":{"path":[[2,1],[3,0],[4,0],[5,1]],"dir":"left"}},{"tier":1,"seed":2374187164,"palette":[0,1,2,3,4],"layout":["142w344","0020301","2204021","C330200","0340334","4C24031","1144B1A"],"specials":[{"r":5,"c":6,"sp":"rh"},{"r":6,"c":3,"sp":"pulse"}],"par":3110,"stars":[930,2020,2950],"sol":{"path":[[1,0],[1,1],[2,2],[3,3],[4,3],[5,4]],"dir":"down"}},{"tier":2,"seed":2787373655,"palette":[0,1,2,3,4,5],"layout":["211R3B5","032020r","413403r","52140r3","1313545","5120422","2305250"],"specials":[{"r":4,"c":6,"sp":"rv"},{"r":4,"c":5,"sp":"rh"},{"r":1,"c":2,"sp":"rv"},{"r":0,"c":1,"sp":"rv"}],"par":730,"stars":[220,470,690],"sol":{"path":[[4,0],[5,1],[4,2],[3,2]],"dir":"left"}},{"tier":2,"seed":2411065541,"palette":[0,1,2,3,4,5],"layout":["1D1302C","5132210","32R1332","4215143","1342012","0023401","0432211"],"specials":[{"r":4,"c":0,"sp":"rh"},{"r":2,"c":6,"sp":"rv"},{"r":2,"c":0,"sp":"lev"},{"r":1,"c":2,"sp":"pulse"},{"r":3,"c":2,"sp":"pulse"}],"par":2350,"stars":[710,1530,2230],"sol":{"path":[[4,3],[5,2],[6,3],[6,4]],"dir":"down"}},{"tier":2,"seed":2821223083,"palette":[0,1,2,3,4,5],"layout":["R243415","4032143","4323430","3003002","0044334","D112014","4033032"],"specials":[{"r":0,"c":2,"sp":"rh"},{"r":0,"c":1,"sp":"rv"},{"r":5,"c":6,"sp":"lev"},{"r":0,"c":4,"sp":"rv"},{"r":3,"c":6,"sp":"rv"}],"par":2770,"stars":[830,1800,2630],"sol":{"path":[[4,5],[4,4],[3,3],[2,3],[1,2],[2,1]],"dir":"left"}},{"tier":2,"seed":791381447,"palette":[0,1,2,3,4,5],"layout":["1030413","0253345","4D45430","4535r12","5441551","535054r","3100135"],"specials":[{"r":6,"c":4,"sp":"pulse"},{"r":0,"c":6,"sp":"pulse"},{"r":4,"c":0,"sp":"rv"}],"par":1075,"stars":[320,700,1020],"sol":{"path":[[5,4],[4,5],[4,4],[3,3],[2,3]],"dir":"up"}},{"tier":2,"seed":3559167997,"palette":[0,1,2,3,4,5],"layout":["1020225","1435255","4551144","0241211","4323055","2302022","35B132r"],"specials":[{"r":4,"c":3,"sp":"pulse"},{"r":2,"c":2,"sp":"rv"},{"r":2,"c":6,"sp":"rv"},{"r":3,"c":0,"sp":"rh"}],"par":580,"stars":[170,380,550],"sol":{"path":[[3,6],[3,5],[2,4],[2,3],[3,3]],"dir":"down"}},{"tier":2,"seed":381371000,"palette":[0,1,2,3,4,5],"layout":["04400R0","0220A44","1201134","51152BC","55C1435","3213504","1131133"],"specials":[{"r":2,"c":5,"sp":"lev"},{"r":3,"c":0,"sp":"rv"},{"r":0,"c":0,"sp":"rv"},{"r":1,"c":3,"sp":"rv"},{"r":0,"c":2,"sp":"pulse"}],"par":870,"stars":[260,570,830],"sol":{"path":[[2,3],[3,2],[4,3],[5,2],[6,3]],"dir":"right"}},{"tier":2,"seed":813388086,"palette":[0,1,2,3,4,5],"layout":["314R532","1414335","3532541","405154F","2500104","11C440D","551A454"],"specials":[{"r":4,"c":6,"sp":"lev"},{"r":3,"c":0,"sp":"pulse"},{"r":2,"c":2,"sp":"rh"},{"r":2,"c":3,"sp":"pulse"},{"r":5,"c":3,"sp":"pulse"}],"par":2230,"stars":[670,1450,2120],"sol":{"path":[[4,3],[4,2],[3,1]],"dir":"left"}},{"tier":2,"seed":2854631226,"palette":[0,1,2,3,4,5],"layout":["0C21541","21w2554","0402352","33F3043","w445355","5252112","4433250"],"specials":[{"r":4,"c":5,"sp":"pulse"},{"r":5,"c":4,"sp":"lev"},{"r":5,"c":3,"sp":"rv"}],"par":3495,"stars":[1050,2270,3320],"sol":{"path":[[4,0],[4,1],[4,2]],"dir":"right"}},{"tier":2,"seed":611057693,"palette":[0,1,2,3,4,5],"layout":["00w1332","2353C23","252113r","0230011","5R12011","1034F52","02FF43w"],"specials":[{"r":2,"c":0,"sp":"rv"}],"par":2490,"stars":[750,1620,2370],"sol":{"path":[[2,5],[1,6],[0,5],[0,4],[1,3],[0,2]],"dir":"up"}},{"tier":2,"seed":162129120,"palette":[0,1,2,3,4,5],"layout":["2523205","43553C2","22D50D2","r053451","0442025","4042405","4323R32"],"specials":[{"r":4,"c":3,"sp":"pulse"},{"r":5,"c":3,"sp":"rv"},{"r":3,"c":4,"sp":"pulse"}],"par":2125,"stars":[640,1380,2020],"sol":{"path":[[3,2],[2,3],[1,3],[1,2],[0,1]],"dir":"left"}}]/*ENDONEMOVE*/;
+  function oneMoveEngine(p, extra) {
+    return new root.Tide.TideEngine(Object.assign({ seed: p.seed, palette: p.palette, layout: p.layout, specials: p.specials, moves: 1, noRefill: true }, extra || {}));
+  }
+
+  /* Endless: the deeper you dive, the more the sea pushes back */
+  const ENDLESS = { palette: [0, 1, 2, 3, 4], moves: 30, depthEvery: 5000 };
+  function endlessDepth(score) { return 1 + Math.floor(score / ENDLESS.depthEvery); }
+  function endlessTune(engine) {
+    const d = endlessDepth(engine.score);
+    engine.rockChance = d >= 2 ? Math.min(0.07, 0.012 * (d - 1)) : 0;
+    engine.rockHp = d >= 6 ? 2 : 1;
+    engine.palette = d >= 4 ? [0, 1, 2, 3, 4, 5] : ENDLESS.palette.slice();
+    return d;
+  }
+
+  // identifies this set of One Move boards, so progress saved against an older set is not shown on new boards
+  const ONE_MOVE_SET = 'om' + hashString(ONE_MOVE.map(p => p.seed).join(',')).toString(36);
+  root.TideContent = { ONE_MOVE_SET, BLOOMLINGS, CAST, CLASSIC, castKeys, setCast, WORLDS, GUARDIANS, SPECIALS, RECIPES, LEVEL_COUNT, SURGE_FROM, LOOP_LESSON, buildLevel, engineFor, dailyConfig, localDateKey, ENDLESS, endlessDepth, endlessTune, ONE_MOVE, ONE_MOVE_TIERS, oneMoveEngine, setCal: c => { for (let i = 0; i < c.length; i++) (CAL_OVERRIDE[i] = c[i]); } };
+  const CAL_OVERRIDE = [];
+  // allow tools to inject calibration without editing the file
+  const _build = buildLevel;
+  root.TideContent.buildLevel = function (i) {
+    const lv = _build(i);
+    if (CAL_OVERRIDE[i]) { lv.moves = CAL_OVERRIDE[i][0]; lv.stars = [CAL_OVERRIDE[i][1], CAL_OVERRIDE[i][2]]; }
+    return lv;
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : this);
