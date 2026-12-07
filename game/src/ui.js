@@ -272,6 +272,30 @@ const UI = {
     if (id === 'game') requestAnimationFrame(() => { view.resize(); });
   },
 };
+// A note for Sophia and Owen: tap the name on the title screen three times quickly
+// and the letters hop and say who this game was made for.
+(() => {
+  const mark = document.querySelector('.wordmark');
+  if (!mark) return;
+  let taps = 0, last = 0;
+  mark.addEventListener('click', () => {
+    const now = performance.now();
+    taps = now - last < 600 ? taps + 1 : 1; last = now;
+    if (taps < 3) return;
+    taps = 0;
+    mark.querySelectorAll('span').forEach((s, i) => { s.style.animationDelay = i * 60 + 'ms'; });
+    mark.classList.remove('hop'); void mark.offsetWidth; mark.classList.add('hop');
+    setTimeout(() => mark.classList.remove('hop'), 1200);
+    [0, 1, 2].forEach(k => setTimeout(() => Sound.star(k), k * 160));
+    Haptic.tap([10, 40, 10]);
+    const heart = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    heart.setAttribute('viewBox', '0 0 24 24'); heart.setAttribute('width', '30'); heart.setAttribute('height', '30'); heart.setAttribute('aria-hidden', 'true');
+    heart.innerHTML = '<path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.6 4.5c2.2 0 3.6 1.3 5.4 3.3 1.8-2 3.2-3.3 5.4-3.3 3.6 0 5.7 3.9 4.2 7.3C19.5 16.4 12 21 12 21z" fill="#d63a46" stroke="#173033" stroke-width="2" stroke-linejoin="round"/>';
+    toast('Made with love', 'for Sophia and Owen', heart);
+  });
+  console.log('%cReefturn was made with love for Sophia and Owen ♥', 'color:#d63a46;font-weight:700');
+})();
+
 function refreshTitle() {
   const first = !Save.data.tutorial;
   $('#scr-title').classList.toggle('first', first);

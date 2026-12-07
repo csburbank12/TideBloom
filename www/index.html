@@ -90,6 +90,8 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 .wordmark span:nth-child(6){transform:rotate(5deg) translateY(-2px);color:var(--sand)}
 .wordmark span:nth-child(7){transform:rotate(-4deg) translateY(2px)}
 .wordmark span:nth-child(8){transform:rotate(3deg) translateY(-1px)}
+.wordmark.hop span{animation:hop .6s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes hop{0%,100%{translate:0 0}40%{translate:0 -18px}}
 .tagline{margin:14px 0 0;padding:4px 16px 6px;font-size:clamp(16px,4.6vw,20px);font-weight:800;color:#fff;background:var(--coral) var(--grain);border:3px solid var(--ink);border-radius:var(--cut2);box-shadow:0 3px 0 var(--ink);rotate:-2deg}
 #title-cast{width:min(92vw,460px);height:clamp(110px,20vh,170px);display:block}
 .t-actions{width:min(92vw,440px);display:flex;flex-direction:column;gap:16px}
@@ -4168,7 +4170,7 @@ const Speak = {
 
 /* ---------------- telemetry: local-first funnel events ---------------- */
 const Telemetry = {
-  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261207-5624afa',
+  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261207-dc912c8',
   init() {
     try { const raw = localStorage.getItem(this.key); this.events = raw ? JSON.parse(raw) : []; } catch (e) { this.events = []; }
     if (!Array.isArray(this.events)) this.events = [];
@@ -4701,6 +4703,30 @@ const UI = {
     if (id === 'game') requestAnimationFrame(() => { view.resize(); });
   },
 };
+// A note for Sophia and Owen: tap the name on the title screen three times quickly
+// and the letters hop and say who this game was made for.
+(() => {
+  const mark = document.querySelector('.wordmark');
+  if (!mark) return;
+  let taps = 0, last = 0;
+  mark.addEventListener('click', () => {
+    const now = performance.now();
+    taps = now - last < 600 ? taps + 1 : 1; last = now;
+    if (taps < 3) return;
+    taps = 0;
+    mark.querySelectorAll('span').forEach((s, i) => { s.style.animationDelay = i * 60 + 'ms'; });
+    mark.classList.remove('hop'); void mark.offsetWidth; mark.classList.add('hop');
+    setTimeout(() => mark.classList.remove('hop'), 1200);
+    [0, 1, 2].forEach(k => setTimeout(() => Sound.star(k), k * 160));
+    Haptic.tap([10, 40, 10]);
+    const heart = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    heart.setAttribute('viewBox', '0 0 24 24'); heart.setAttribute('width', '30'); heart.setAttribute('height', '30'); heart.setAttribute('aria-hidden', 'true');
+    heart.innerHTML = '<path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.6 4.5c2.2 0 3.6 1.3 5.4 3.3 1.8-2 3.2-3.3 5.4-3.3 3.6 0 5.7 3.9 4.2 7.3C19.5 16.4 12 21 12 21z" fill="#d63a46" stroke="#173033" stroke-width="2" stroke-linejoin="round"/>';
+    toast('Made with love', 'for Sophia and Owen', heart);
+  });
+  console.log('%cReefturn was made with love for Sophia and Owen ♥', 'color:#d63a46;font-weight:700');
+})();
+
 function refreshTitle() {
   const first = !Save.data.tutorial;
   $('#scr-title').classList.toggle('first', first);

@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Reefturn was made with love for Sophia and Owen. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -57,6 +58,11 @@ a{color:inherit}
 .btn.primary:hover{background:var(--grain),#e04652}
 .btn:focus-visible,.brand:focus-visible,a:focus-visible{outline:3px solid var(--sand);outline-offset:4px}
 .soon{color:var(--ink2);font-size:15px;margin:14px 0 0}
+.word.hop span{animation:hop .6s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes hop{0%,100%{transform:none}40%{transform:translateY(-.16em)}}
+.love{margin:4px 0 0;padding:6px 14px 7px;font:800 17px/1.25 Grandstander,ui-rounded,system-ui,sans-serif;color:var(--ink);background:var(--grain),var(--paper);border:2.5px solid var(--ink);border-radius:var(--cut2);box-shadow:0 3px 0 var(--ink);rotate:1.5deg;animation:love .5s cubic-bezier(.3,1.6,.5,1) both}
+.love b{color:var(--coral)}
+@keyframes love{from{opacity:0;transform:translateY(-8px) scale(.9)}}
 @media (min-width:900px){
   .hero{padding:110px max(5vw,20px) 170px}
   .hero .in{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);align-items:center;justify-items:start;text-align:left;gap:20px 40px}
@@ -191,6 +197,23 @@ footer a{color:var(--seaglass);text-underline-offset:3px}
   if('IntersectionObserver' in window)new IntersectionObserver(e=>{seen=e[0].isIntersecting}).observe(c);
   for(let i=0;i<200;i++)step();
   draw();if(!still)requestAnimationFrame(loop);
+})();
+</script>
+<script>
+// tap the name three times quickly
+(() => {
+  const w = document.querySelector('.word'); let taps = 0, last = 0;
+  w.addEventListener('click', () => {
+    const now = performance.now(); taps = now - last < 600 ? taps + 1 : 1; last = now;
+    if (taps < 3) return; taps = 0;
+    w.querySelectorAll('span').forEach((s, i) => { s.style.animationDelay = i * 60 + 'ms'; });
+    w.classList.remove('hop'); void w.offsetWidth; w.classList.add('hop');
+    if (!document.querySelector('.love')) {
+      const p = document.createElement('p'); p.className = 'love';
+      p.innerHTML = 'Made with love for Sophia and Owen&nbsp;<b>♥</b>';
+      document.querySelector('.tagline').after(p);
+    }
+  });
 })();
 </script>
 <script>

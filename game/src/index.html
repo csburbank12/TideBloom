@@ -80,6 +80,8 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 .wordmark span:nth-child(6){transform:rotate(5deg) translateY(-2px);color:var(--sand)}
 .wordmark span:nth-child(7){transform:rotate(-4deg) translateY(2px)}
 .wordmark span:nth-child(8){transform:rotate(3deg) translateY(-1px)}
+.wordmark.hop span{animation:hop .6s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes hop{0%,100%{translate:0 0}40%{translate:0 -18px}}
 .tagline{margin:14px 0 0;padding:4px 16px 6px;font-size:clamp(16px,4.6vw,20px);font-weight:800;color:#fff;background:var(--coral) var(--grain);border:3px solid var(--ink);border-radius:var(--cut2);box-shadow:0 3px 0 var(--ink);rotate:-2deg}
 #title-cast{width:min(92vw,460px);height:clamp(110px,20vh,170px);display:block}
 .t-actions{width:min(92vw,440px);display:flex;flex-direction:column;gap:16px}
