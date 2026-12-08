@@ -284,10 +284,10 @@ const Art = (() => {
     const ctx = cv.getContext('2d');
     const R = px * 0.4;
     ctx.translate(S / 2, S / 2);
-    // soft bioluminescent glow
+    // soft bioluminescent glow (a Glowfin glows in its own colour, much brighter)
     ctx.save();
-    ctx.shadowColor = spec.color; ctx.shadowBlur = R * 0.55;
-    bodyPath(ctx, spec.shape, R); ctx.fillStyle = spec.color; ctx.globalAlpha = 0.6; ctx.fill();
+    ctx.shadowColor = spec.glowfin || spec.color; ctx.shadowBlur = R * (spec.glowfin ? 0.95 : 0.55);
+    bodyPath(ctx, spec.shape, R); ctx.fillStyle = spec.glowfin || spec.color; ctx.globalAlpha = spec.glowfin ? 0.85 : 0.6; ctx.fill();
     ctx.restore();
     extrasBehind(ctx, spec, R);
     bodyPath(ctx, spec.shape, R);
@@ -478,6 +478,68 @@ const Art = (() => {
     ctx.restore();
   }
 
+  /* Rare looks. Shimmer: a gold rim and twinkles. Glowfin: a deep-sea body lit from the inside in its own colour.
+     Aurora: northern lights rippling across it. Each keeps the Bloomling's colour, so matching never changes. */
+  const glowSpecs = new Map();
+  function mixHex(a, b, t) {
+    const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16), ch = (p, s) => (p >> s) & 255;
+    return '#' + [16, 8, 0].map(s => Math.round(ch(pa, s) + (ch(pb, s) - ch(pa, s)) * t).toString(16).padStart(2, '0')).join('');
+  }
+  function glowSpec(spec) {
+    let g = glowSpecs.get(spec);
+    if (!g) { g = Object.assign({}, spec, { color: mixHex(spec.dark, '#06162a', 0.35), light: spec.color, dark: '#03101c', glowfin: spec.color }); glowSpecs.set(spec, g); }
+    return g;
+  }
+  function lookOver(ctx, spec, R, t, look) {
+    if (look === 'shimmer') {
+      ctx.save(); bodyPath(ctx, spec.shape, R); ctx.clip();
+      ctx.globalCompositeOperation = 'lighter';
+      const k = ((t * 0.35) % 1.6) - 0.3, g = ctx.createLinearGradient(-R, -R, R, R);
+      const cl = v => Math.max(0, Math.min(1, v));
+      g.addColorStop(cl(k - 0.15), 'rgba(255,236,160,0)'); g.addColorStop(cl(k), 'rgba(255,236,160,0.55)'); g.addColorStop(cl(k + 0.15), 'rgba(255,236,160,0)');
+      ctx.fillStyle = g; ctx.fillRect(-R * 1.5, -R * 1.5, R * 3, R * 3);
+      ctx.restore();
+      ctx.save(); bodyPath(ctx, spec.shape, R); ctx.lineWidth = R * 0.11; ctx.strokeStyle = '#ffd84d'; ctx.globalAlpha = 0.95; ctx.stroke(); ctx.restore();
+      ctx.save(); ctx.fillStyle = '#fff6c8';
+      for (let i = 0; i < 3; i++) { const a = i * 2.1 + 0.6, k2 = (Math.sin(t * 3 + i * 2) + 1) / 2; sparkle(ctx, Math.cos(a) * R * 0.98, Math.sin(a) * R * 0.98, R * (0.08 + 0.12 * k2)); }
+      ctx.restore();
+    } else if (look === 'glow') {
+      ctx.save(); bodyPath(ctx, spec.shape, R); ctx.clip();
+      ctx.globalCompositeOperation = 'lighter';
+      for (const [x, y, r, ph] of [[-0.45, -0.3, 0.1, 0], [0.4, -0.45, 0.08, 1.3], [0.55, 0.2, 0.09, 2.2], [-0.3, 0.5, 0.08, 3.1], [0.1, 0.62, 0.07, 4], [-0.62, 0.15, 0.06, 5]]) {
+        const a = 0.55 + 0.45 * Math.sin(t * 2.2 + ph);
+        const g = ctx.createRadialGradient(x * R, y * R, 0, x * R, y * R, r * R * 2.4);
+        g.addColorStop(0, spec.glowfin); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = a; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x * R, y * R, r * R * 2.4, 0, TAU); ctx.fill();
+        ctx.globalAlpha = a; ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x * R, y * R, r * R * 0.45, 0, TAU); ctx.fill();
+      }
+      ctx.restore();
+      ctx.save(); bodyPath(ctx, spec.shape, R); ctx.lineWidth = R * 0.07; ctx.strokeStyle = spec.glowfin; ctx.globalAlpha = 0.9; ctx.stroke(); ctx.restore();
+    } else if (look === 'aurora') {
+      ctx.save(); bodyPath(ctx, spec.shape, R); ctx.clip();
+      ctx.globalCompositeOperation = 'lighter';
+      [['rgba(110,255,220,0.42)', 0], ['rgba(255,140,220,0.36)', 2.1], ['rgba(170,150,255,0.4)', 4.2]].forEach(([col, ph], i) => {
+        ctx.beginPath();
+        for (let q = 0; q <= 16; q++) { const x = -R * 1.2 + q * R * 0.15, y = -R * 0.55 + i * R * 0.42 + Math.sin(q * 0.7 + t * 1.6 + ph) * R * 0.14; if (q) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+        ctx.lineWidth = R * 0.26; ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.stroke();
+      });
+      ctx.restore();
+      ctx.save(); bodyPath(ctx, spec.shape, R); ctx.lineWidth = R * 0.09; ctx.strokeStyle = '#d9ccff'; ctx.globalAlpha = 0.9; ctx.stroke(); ctx.restore();
+    }
+  }
+  // a rare one on the board wears a turning gold ring, so it stands out from the rest
+  function rareHalo(ctx, R, t) {
+    ctx.save();
+    const k = (Math.sin(t * 4) + 1) / 2;
+    const g = ctx.createRadialGradient(0, 0, R * 0.6, 0, 0, R * 1.3);
+    g.addColorStop(0, 'rgba(255,216,77,0)'); g.addColorStop(0.7, `rgba(255,216,77,${0.28 + 0.2 * k})`); g.addColorStop(1, 'rgba(255,216,77,0)');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R * 1.3, 0, TAU); ctx.fill();
+    ctx.rotate(t * 0.8);
+    ctx.setLineDash([R * 0.2, R * 0.16]); ctx.lineWidth = R * 0.08; ctx.strokeStyle = '#ffe58a';
+    ctx.beginPath(); ctx.arc(0, 0, R * 1.14, 0, TAU); ctx.stroke();
+    ctx.restore();
+  }
+
   /* Full creature draw (live) */
   /* Colour-blind symbols (Settings): a white mark per colour, so a match never depends on hue alone.
      circle, triangle, square, diamond, plus, ring: all different outlines, readable at 40px */
@@ -502,19 +564,24 @@ const Art = (() => {
     const t = o.t || 0;
     const R = px * 0.4;
     const isPrism = d.sp === 'prism' || d.shape === 'prism';
-    const spec = d.spec || (isPrism ? null : B()[d.col]);
+    const look = !isPrism && o.look && o.look !== 'classic' ? o.look : null;
+    let spec = d.spec || (isPrism ? null : B()[d.col]);
+    if (look === 'glow' && spec) spec = glowSpec(spec);
     ctx.save();
     ctx.translate(x, y);
     if (o.alpha != null) ctx.globalAlpha = o.alpha;
     const sc = (o.scale || 1) * (d.sp === 'lev' ? 1.08 : 1) * (spec && spec.shape === 'seahorse' ? 1.12 : 1);
     ctx.scale(sc * (o.sx || 1), sc * (o.sy || 1));
     if (o.rot) ctx.rotate(o.rot);
+    if (o.rare) rareHalo(ctx, R, t);
     if (d.sp && d.sp !== 'prism' && (d.sp === 'pulse' || d.sp === 'lev' || d.sp === 'star')) overlay(ctx, d.sp, R, t, spec);
     if (isPrism) prism(ctx, R, t);
     else {
       const spr = body(spec, Math.round(px * (o.dpr || 1)));
       const S = spr.width / (o.dpr || 1);
       ctx.drawImage(spr, -S / 2, -S / 2, S, S);
+      // on the board, a look a friend wears is drawn softly, so a real rare one (ringed in gold) still stands out
+      if (look) { if (o.soft) { ctx.save(); ctx.globalAlpha *= 0.55; } lookOver(ctx, spec, R, t, look); if (o.soft) ctx.restore(); }
     }
     if (d.sp === 'rh' || d.sp === 'rv') overlay(ctx, d.sp, R, t, spec);
     if (!o.noFace) face(ctx, isPrism ? 'prism' : spec.shape, R, o);
@@ -684,7 +751,7 @@ const Art = (() => {
       ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
       const d = spec.shape === 'prism' ? { sp: 'prism' } : { spec };
       if (extra && extra.sp) d.sp = extra.sp;
-      creature(ctx, s / 2, s / 2 + s * 0.04, s * 0.72, d, { dpr, t: 0.4, mood: extra && extra.mood });
+      creature(ctx, s / 2, s / 2 + s * 0.04, s * 0.72, d, { dpr, t: 0.4, mood: extra && extra.mood, look: extra && extra.look });
       if (extra && extra.crown) { ctx.save(); ctx.translate(s / 2, s / 2 + s * 0.04); crown(ctx, s * 0.72 * 0.4); ctx.restore(); }
     });
   }
@@ -699,6 +766,6 @@ const Art = (() => {
   }
   function clear() { cache.clear(); }
 
-  const api = { symbols: false, bodyPath, body, face, creature, symbol, bubble, rock, pearl, frost, prism, overlay, crown, sparkle, starShape, goalIcon, portrait, silhouette, iconCanvas, clear };
+  const api = { symbols: false, glowSpec, lookOver, bodyPath, body, face, creature, symbol, bubble, rock, pearl, frost, prism, overlay, crown, sparkle, starShape, goalIcon, portrait, silhouette, iconCanvas, clear };
   return api;
 })();

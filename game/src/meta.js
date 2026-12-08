@@ -106,6 +106,14 @@ const Telemetry = {
     }
     const om = by('onemove_result');
     if (om.length) L.push(`  One Move: ${om.length} attempts, ${new Set(om.filter(x => x.stars > 0).map(x => x.n)).size} puzzles solved, ${om.filter(x => x.pct >= 100).length} at par`);
+    const omd = by('omd_result'), off = omd.filter(x => x.official);
+    if (omd.length) L.push(`  Daily One Move: ${off.length} days played, ${omd.length - off.length} practice tries` + (off.length ? `, median ${median(off.map(x => x.pct)).toFixed(0)}% of par` : '') + `, ${by('share').filter(x => x.kind === 'omdaily').length} shared`);
+    L.push('');
+    L.push('REEF LIFE');
+    const rf = by('rare_found'), bu = by('bond_up'), rs = by('reef_stage'), sp = by('spectacle');
+    L.push(`  Rare finds: ${rf.length}${rf.length ? ' (' + rf.map(x => x.v + ' ' + x.k).slice(-5).join(', ') + ')' : ''}; new hearts: ${bu.length}; reef grew ${rs.length}×${rs.length ? ', to stage ' + Math.max(...rs.map(x => x.s)) : ''}`);
+    const tiers = {}; sp.forEach(x => { tiers[x.tier] = (tiers[x.tier] || 0) + 1; });
+    L.push(`  Big moments: ${Object.keys(tiers).length ? Object.entries(tiers).map(([k, v]) => `${k} ${v}`).join(', ') : 'none yet'}; gifts opened: ${by('pool_gift').length}; seasons collected: ${by('season_collected').length}`);
     L.push('');
     const errs = by('error'), stuck = by('stuck_recovered');
     L.push(`ERRORS: ${errs.length}` + (stuck.length ? `, stalled boards recovered: ${stuck.length}` : ''));
@@ -153,6 +161,31 @@ function mergeProgress(a, b) {
   o.duels = Math.max(+a.duels || 0, +b.duels || 0);
   o.name = a.name || b.name || '';
   o.pool = a.pool && Object.keys(a.pool.d || {}).length ? a.pool : (b.pool || a.pool || {});
+  // Daily One Move: per day, the better score for the day, the best practice and the most tries
+  const ao2 = a.omd || {}, bo2 = b.omd || {};
+  o.omd = {};
+  for (const k of new Set(Object.keys(ao2).concat(Object.keys(bo2)))) {
+    const x = ao2[k] || {}, y = bo2[k] || {}, pick = (x.s != null && (y.s == null || x.s >= y.s)) ? x : y;
+    o.omd[k] = Object.assign({}, pick, { b: Math.max(+x.b || 0, +y.b || 0), n: Math.max(+x.n || 0, +y.n || 0) });
+  }
+  // friendships and finds only ever grow
+  const maxMap = (x, y) => { const r = {}; for (const k of new Set(Object.keys(x || {}).concat(Object.keys(y || {})))) r[k] = Math.max(+(x || {})[k] || 0, +(y || {})[k] || 0); return r; };
+  o.bond = maxMap(a.bond, b.bond);
+  o.rares = maxMap(a.rares, b.rares);
+  o.looks = Object.assign({}, b.looks || {}, a.looks || {});
+  o.sea = a.sea || b.sea || 'world';
+  o.seasons = {};
+  for (const k of new Set(Object.keys(a.seasons || {}).concat(Object.keys(b.seasons || {})))) {
+    const x = (a.seasons || {})[k], y = (b.seasons || {})[k];
+    o.seasons[k] = Array.isArray(x) || Array.isArray(y) ? [...new Set((x || []).concat(y || []))].sort() : (x && y ? Math.min(x, y) : (x || y));
+  }
+  const as = a.spect || {}, bs = b.spect || {};
+  o.spect = Object.assign({}, bs, as, maxMap(Object.fromEntries(Object.entries(as).filter(e => typeof e[1] === 'number')), Object.fromEntries(Object.entries(bs).filter(e => typeof e[1] === 'number'))));
+  o.spect.combos = maxMap(as.combos, bs.combos);
+  if (as.last || bs.last) o.spect.last = (as.last && bs.last ? (as.last.t >= bs.last.t ? as.last : bs.last) : (as.last || bs.last));
+  o.life = Object.assign({}, b.life || {}, a.life || {});
+  o.life.waved = (a.life || {}).waved || (b.life || {}).waved || 0;
+  o.life.stageSeen = Math.max(+(a.life || {}).stageSeen || 0, +(b.life || {}).stageSeen || 0);
   return o;
 }
 const Codes = {

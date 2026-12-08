@@ -16,7 +16,7 @@ www = game.parent / 'www'
 
 html = (src / 'index.html').read_text(encoding='utf-8')
 core = (src / 'engine.js').read_text(encoding='utf-8') + '\n' + (src / 'levels.js').read_text(encoding='utf-8')
-ui = '\n'.join((src / f).read_text(encoding='utf-8') for f in ['art.js', 'audio.js', 'view.js', 'demo.js', 'meta.js', 'ui.js'])
+ui = '\n'.join((src / f).read_text(encoding='utf-8') for f in ['art.js', 'audio.js', 'view.js', 'demo.js', 'meta.js', 'style.js', 'life.js', 'spectacle.js', 'ui.js'])
 # build id = date + content hash, visible in the device report
 stamp = datetime.date.today().strftime('%Y%m%d') + '-' + hashlib.sha1((core + ui + html).encode()).hexdigest()[:7]
 ui = ui.replace("'TIDEBLOOM_BUILD'", repr(stamp))

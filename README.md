@@ -23,6 +23,10 @@ You don't need a Mac or Android Studio. Codemagic builds both apps in the cloud 
 | What | Where |
 |---|---|
 | The game's code | `game/src/` (engine, levels, art, sound, screens), then run `python3 game/tools/make_www.py` |
+| Bloomling personalities, lines, friendship, rare looks, the tide pool and the reef | `game/src/life.js` |
+| Big-move spectacle (and its reduced-motion version) | `game/src/spectacle.js` |
+| Seas, seasonal reefs, trails and extra decorations | `game/src/style.js` |
+| Daily One Move boards | `dailyOneMove` in `game/src/levels.js`; refresh the hint table with `node game/tools/omd_hints.js 1200 --apply` (it covers until March 2030; past that the game searches on the device, so nothing breaks) |
 | The game as shipped | `www/index.html` (rebuilt by `make_www.py`; don't edit by hand) |
 | App Store and Google Play buttons on the website | `APP_STORE_ID` and `PLAY_LIVE` at the top of `scripts/build-site.mjs` |
 | Support contact on the website | Repository variable `SUPPORT_EMAIL` (Settings > Secrets and variables > Actions > Variables). Without it the page links to GitHub Issues. |
@@ -58,7 +62,9 @@ node scripts/build-site.mjs        # website into _site/
 node game/tools/test_engine.js     # rules, previews, no deadlocks
 node game/tools/test_onemove.js    # all 30 One Move puzzles solvable at par
 node game/tools/test_daily.js      # Daily Tide boards and weekly pearls in 10 time zones, midnight, DST
+node game/tools/test_omd.js        # Daily One Move boards: par is the true best, same boards in every time zone
 python3 game/tools/build.py && python3 game/tools/test_save.py   # saves, backup codes, old-save upgrades (needs playwright)
+python3 game/tools/test_features.py && python3 game/tools/test_reef.py   # modes, tide pool, rares, spectacle, seasons
 node game/tools/verify_cal.js 24   # bot win rates for all 70 levels at their move limits
 ```
 

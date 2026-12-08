@@ -1,7 +1,8 @@
 # Checks the game on every push that touches it: the engine tests (no deadlocks, previews keep their
 # promises, specials and combos), the tutorial lessons, all 30 One Move puzzles, the Daily Tide calendar
-# in ten time zones, and that www/index.html was rebuilt from game/src. A second job loads the game in a
-# real browser to check saves, backup codes, older saves, midnight and weekly pearls.
+# in ten time zones, the Daily One Move boards, and that www/index.html was rebuilt from game/src.
+# A second job loads the game in a real browser to check saves, backup codes, older saves, midnight,
+# weekly pearls, the Daily One Move, the tide pool, rare Bloomlings, big-move spectacle and seasons.
 name: Tests
 
 on:
@@ -26,6 +27,8 @@ jobs:
         run: node game/tools/test_onemove.js
       - name: Daily Tide calendar
         run: node game/tools/test_daily.js
+      - name: Daily One Move boards
+        run: node game/tools/test_omd.js
       - name: www/index.html matches game/src
         run: |
           cp www/index.html /tmp/shipped.html
@@ -47,8 +50,9 @@ jobs:
           python3 -m venv /tmp/pw
           /tmp/pw/bin/pip install --quiet playwright
           /tmp/pw/bin/python -m playwright install --with-deps chromium
-      - name: Saves, backup codes, Daily calendar, first visit, challenges, Weekly Twist, tide pool, replays, mastery
+      - name: Saves, backup codes, Daily calendar, first visit, challenges, Weekly Twist, tide pool, replays, mastery, Daily One Move, friendships, rares, spectacle, seasons
         run: |
           python3 game/tools/build.py
           /tmp/pw/bin/python game/tools/test_save.py chromium
           /tmp/pw/bin/python game/tools/test_features.py chromium
+          /tmp/pw/bin/python game/tools/test_reef.py chromium

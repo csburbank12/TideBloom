@@ -10,7 +10,7 @@ const WORD = { up: 'UP', down: 'DOWN', left: 'LEFT', right: 'RIGHT' };
 const SP_NAME = { rh: 'Ripple', rv: 'Ripple', pulse: 'Pulse', prism: 'Prism', lev: 'Leviathan', star: 'Urchin' };
 const SP_KEY = { rh: 'ripple', rv: 'ripple', pulse: 'pulse', prism: 'prism', lev: 'lev', star: 'star' };
 const COMBO_COLOR = { crosscurrent: '#5ff6ff', riptide: '#7dffb0', bloomburst: '#ff9cf0', kaleidoscope: '#ffd84d', compass: '#fff3b0', starburst: '#ffb86b', constellation: '#c9b8ff', legendary: '#c8fff4', whirlpool: '#5ff6ff', surge: '#bff8ff' };
-const CASCADE_WORDS = ['', '', '', 'Swell!', 'Surge!', 'Tidal Wave!', 'TSUNAMI!'];
+const CASCADE_WORDS = ['', '', '', 'Swell!', 'Surge!', 'Tidal Wave!', 'TSUNAMI!', 'MAELSTROM!'];
 
 /* ---------------- save ---------------- */
 const SAVE_KEY = 'tidebloom.save.v1';
@@ -21,6 +21,7 @@ const Save = {
     return { v: 1, stars: [], best: [], endlessBest: 0, endlessDepth: 0, daily: {}, zenMoves: 0, found: {}, ach: {}, seen: ['pip', 'lumo', 'fenn', 'nubi'], trail: 'glow', tutorial: false,
       oneMove: { stars: [], best: [] }, omSet: C.ONE_MOVE_SET, tips: {},
       weekly: {}, mastery: [], pool: {}, name: '', duels: 0,
+      omd: {}, bond: {}, rares: {}, looks: {}, sea: 'world', seasons: {}, spect: {}, life: {},
       settings: { sfx: true, music: true, haptics: true, reduced: reduce, graphics: 'auto', symbols: false } };
   },
   load(fallback) {
@@ -37,6 +38,8 @@ const Save = {
     if (this.data.omSet !== C.ONE_MOVE_SET) { this.data.oneMove = { stars: [], best: [] }; this.data.omSet = C.ONE_MOVE_SET; }   // the puzzle boards changed
     this.data.tips = this.data.tips || {};
     this.data.weekly = this.data.weekly || {}; this.data.mastery = this.data.mastery || []; this.data.pool = this.data.pool || {};
+    for (const k of ['omd', 'bond', 'rares', 'looks', 'seasons', 'spect', 'life']) if (!this.data[k] || typeof this.data[k] !== 'object' || Array.isArray(this.data[k])) this.data[k] = {};
+    if (typeof this.data.sea !== 'string') this.data.sea = 'world';
     if (typeof this.data.name !== 'string') this.data.name = '';
     // older saves listed the Bloomlings met by colour number
     this.data.seen = [...new Set((this.data.seen || []).map(v => typeof v === 'number' ? C.CLASSIC[v] : v).filter(Boolean))];
@@ -54,7 +57,17 @@ const Save = {
   weekDone(dateKey) { return C.weekDays(dateKey).filter(k => this.data.daily[k] != null).length; },
   masteryCount() { return (this.data.mastery || []).filter(Boolean).length; },
   nextLevel() { for (let i = 0; i < C.LEVEL_COUNT; i++) if (!(this.data.stars[i] > 0)) return i; return C.LEVEL_COUNT - 1; },
+  // Daily One Move: days played on the day itself, counted back from today (or from yesterday, while today is still open)
+  omdStreak() {
+    const d = parseDay(C.localDateKey());
+    if (!this.omdToday(C.localDateKey())) d.setDate(d.getDate() - 1);
+    let n = 0;
+    while (this.omdToday(C.localDateKey(d))) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  },
+  omdToday(k) { const o = this.data.omd[k]; return !!(o && o.s != null); },
 };
+function parseDay(k) { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12); }
 
 /* ---------------- achievements, discoveries, trails ---------------- */
 const ACH = [
@@ -66,6 +79,7 @@ const ACH = [
   { id: 'legend', name: 'Legend of the Tide', desc: 'Unleash a Legendary Tide' },
   { id: 'casc4', name: 'Chain Reaction', desc: 'Trigger 4 cascades from one swipe' },
   { id: 'casc6', name: 'Tsunami', desc: 'Trigger 6 cascades from one swipe' },
+  { id: 'casc7', name: 'Maelstrom', desc: 'Trigger 7 cascades from one swipe' },
   { id: 'long10', name: 'Long Swim', desc: 'Link 10 Bloomlings in one swipe' },
   { id: 'perfect', name: 'Perfect Dive', desc: 'Earn 3 stars on a level' },
   { id: 'stars30', name: 'Starlit', desc: 'Collect 30 stars' },
@@ -86,6 +100,9 @@ const ACH = [
   { id: 'duel', name: 'Friendly Rivalry', desc: 'Beat a friend’s challenge' },
   { id: 'master10', name: 'Reef Master', desc: 'Earn 10 level masteries' },
   { id: 'master70', name: 'Master of the Tides', desc: 'Earn the mastery on all 70 levels' },
+  { id: 'omd', name: 'Tide of the Day', desc: 'Play the Daily One Move' },
+  { id: 'omd_par', name: 'The Whole World’s Best', desc: 'Match par on the Daily One Move' },
+  { id: 'omd7', name: 'Seven Mornings', desc: 'Play the Daily One Move 7 days in a row' },
 ];
 const TRAILS = [
   { id: 'glow', name: 'Bioglow', need: 'Always yours', ok: () => true },
@@ -96,7 +113,7 @@ const TRAILS = [
   { id: 'seaglass', name: 'Sea Glass', need: 'Earn a weekly pearl', ok: () => Save.pearls() >= 1, colors: ['#e6fffa', '#7fe6c8', '#9fd9f0'] },
   { id: 'moonlit', name: 'Moonlit', need: 'Earn 4 weekly pearls', ok: () => Save.pearls() >= 4, colors: ['#fff4cc', '#a9b8ff', '#6a5cff'] },
   { id: 'rainbow', name: 'Rainbow Reef', need: 'Collect 150 stars', ok: () => Save.totalStars() >= 150, rainbow: true },
-];
+].concat(EXTRA_TRAILS);
 
 /* toasts show one at a time; while a dialog is open they dock below it instead of covering its heading */
 const toastQ = [];
@@ -261,6 +278,8 @@ function applySettings() {
   document.documentElement.classList.toggle('reduced', s.reduced);
   applyLite(s.graphics === 'saver' ? true : s.graphics === 'high' ? false : Perf.autoLite);
 }
+// the sea chosen in the Journal (Style) sits behind every mode except Adventure levels
+function applySea() { backdrop.sea = seaOf(); backdrop.reapply(); }
 function applyLite(on) {
   const changed = view.lite !== on;
   view.lite = on; backdrop.lite = on; backdrop.paper = null; view.dprCap = on ? 1.5 : 2;
@@ -274,6 +293,7 @@ const UI = {
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === 'scr-' + id));
     this.cur = id;
     if (id !== 'game' && typeof Coach !== 'undefined') Coach.cancel();
+    if (id !== 'game' && backdrop.seaSkip) { backdrop.seaSkip = false; backdrop.reapply(); }
     if (id === 'title') refreshTitle();
     if (id === 'map') renderMap();
     if (id === 'puzzles') renderPuzzles();
@@ -321,8 +341,10 @@ function refreshTitle() {
   const dk = C.localDateKey();
   const wk = Save.weekDone(dk);
   $('#sub-daily').textContent = Save.data.daily[dk] ? 'Best ' + fmt(Save.data.daily[dk]) : wk && wk < C.PEARL_DAYS ? `${wk}/${C.PEARL_DAYS} this week` : 'New today';
-  const solved = Save.omSolved();
-  $('#sub-onemove').textContent = solved ? `${solved} of ${C.ONE_MOVE.length} solved` : `${C.ONE_MOVE.length} puzzles`;
+  // the One Move tile is about today's board now; the thirty puzzles are one tap further in
+  const od = Save.data.omd[dk], streak = Save.omdStreak();
+  $('#sub-onemove').textContent = od && od.s != null ? (streak >= 2 ? `${streak}-day streak` : 'Played today') : 'New board today';
+  $('#btn-onemove').classList.toggle('fresh', !(od && od.s != null));
   const week = C.weekKey(dk), twist = C.weeklyConfig(week).twist;
   $('#sub-weekly').textContent = Save.data.weekly[week] ? 'Best ' + fmt(Save.data.weekly[week]) : twist.name;
   const friends = Pool.friends().length;
@@ -411,9 +433,69 @@ function renderMap() {
 }
 
 /* ---------------- One Move puzzle select ---------------- */
+// a little picture of a One Move board: today's puzzle at a glance
+function miniBoard(P, size) {
+  const world = [4, 3, 5][P.tier];
+  C.setCast(world);
+  const e = C.oneMoveEngine(P);
+  return Art.iconCanvas(size, (ctx, s, dpr) => {
+    const T = s / 7, rr = T * 0.22;
+    ctx.fillStyle = '#0b3a46'; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(0, 0, s, s, T * 0.4); else ctx.rect(0, 0, s, s); ctx.fill();
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
+      const x = e.grid[r][c], cx = (c + 0.5) * T, cy = (r + 0.5) * T;
+      ctx.fillStyle = (r + c) % 2 ? 'rgba(130,225,220,0.07)' : 'rgba(130,225,220,0.13)';
+      ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(c * T + 1, r * T + 1, T - 2, T - 2, rr); else ctx.rect(c * T + 1, r * T + 1, T - 2, T - 2); ctx.fill();
+      if (!x) continue;
+      if (x.k === 'rock') { const spr = Art.rock(Math.max(1, x.hp), Math.round(T * dpr)), w = spr.width / dpr; ctx.drawImage(spr, cx - w / 2, cy - w / 2, w, w); continue; }
+      if (x.k === 'pearl') continue;
+      Art.creature(ctx, cx, cy, T * 0.98, { col: x.col, sp: x.sp }, { dpr, t: 0.4, noSymbol: false });
+      if (x.bub) Art.bubble(ctx, cx, cy, T, 0);
+    }
+  });
+}
+function renderDailyOne(box) {
+  const k = C.localDateKey(), P = C.dailyOneMove(k), rec = Save.data.omd[k] || {}, played = rec.s != null;
+  const sec = el('section', 'pz-tier pz-daily');
+  const head = el('div', 'pzd-head'), tx = el('div');
+  tx.append(el('span', 'pzd-kicker', 'Daily One Move #' + P.number), el('h3', null, `${dayName(k, true)}, ${dayName(k)}`), el('p', null, `${C.ONE_MOVE_TIERS[P.tier].name}. The same board for everyone today, and one swipe to read it.`));
+  const mb = miniBoard(P, 116); mb.classList.add('pzd-board'); mb.setAttribute('role', 'img'); mb.setAttribute('aria-label', 'Today’s board');
+  head.append(tx, mb); sec.appendChild(head);
+  const acts = el('div', 'pzd-acts');
+  if (!played) {
+    acts.appendChild(btn('Play today’s board', 'btn-gold', () => new Session('onemove', { daily: true, date: k }).start()));
+  } else {
+    const pct = Math.min(100, Math.round(rec.s / P.par * 100));
+    const res = el('div', 'pzd-res'); res.innerHTML = STAR.repeat(rec.st || 0);
+    res.append(el('b', null, fmt(rec.s)), el('span', null, `${pct}% of the best tide`));
+    sec.appendChild(res);
+    const me = { mode: 'onemove', opt: { daily: true }, dateKey: k, reshow: () => renderPuzzles() };
+    const r = { kind: 'omdaily', number: P.number, date: k, stars: rec.st || 0, score: rec.s, pct, par: P.par };
+    if (!PORTAL) acts.appendChild(btn('Share and challenge', 'btn-gold', () => Challenge.can() ? Challenge.send(me, rec.s, r) : Share.result(r)));
+    const two = el('div', 'two');
+    two.append(btn('See the best tide', 'btn-glass', () => new Session('onemove', { daily: true, date: k, guided: true }).start()), btn('Practice', 'btn-glass', () => new Session('onemove', { daily: true, date: k }).start()));
+    acts.appendChild(two);
+  }
+  sec.appendChild(acts);
+  sec.appendChild(omdWeek(k, false));
+  // the last six days stay open for practice
+  const past = el('div', 'pzd-past'); past.appendChild(el('span', null, 'Earlier boards:'));
+  const d = parseDay(k);
+  for (let i = 0; i < 6; i++) {
+    d.setDate(d.getDate() - 1);
+    const pk = C.localDateKey(d), n = C.omdNumber(pk);
+    if (n < 1) break;
+    const o = Save.data.omd[pk], b = el('button', 'pz pzd-day' + (o && o.b != null ? ' done' : ''), '#' + n);
+    b.setAttribute('aria-label', `Daily One Move ${n}, ${dayName(pk, true)}${o && o.b != null ? ', played' : ''}`);
+    b.addEventListener('click', () => { Sound.ui(); new Session('onemove', { daily: true, date: pk }).start(); });
+    past.appendChild(b);
+  }
+  if (past.children.length > 1) sec.appendChild(past);
+  box.appendChild(sec);
+}
 function renderPuzzles() {
   const box = $('#pz-scroll'); box.innerHTML = '';
   $('#pz-stars').textContent = Save.omStars();
+  renderDailyOne(box);
   C.ONE_MOVE_TIERS.forEach((tier, ti) => {
     const sec = el('section', 'pz-tier');
     const head = el('div', 'pz-head');
@@ -612,7 +694,7 @@ class Session {
     if (this.mode === 'endless') return `Endless, depth ${this.depth}`;
     if (this.mode === 'daily') return 'Daily Tide for ' + dayName(this.dateKey);
     if (this.mode === 'weekly') return 'Weekly Twist: ' + this.twist.name;
-    if (this.mode === 'onemove') return `One Move, puzzle ${this.puzzle}`;
+    if (this.mode === 'onemove') return this.opt.daily ? `Daily One Move #${this.puzzle}` : `One Move, puzzle ${this.puzzle}`;
     return 'Zen';
   }
   infoText() {
@@ -648,7 +730,11 @@ class Session {
       this.best = Save.data.daily[this.dateKey] || 0;
       world = C.WORLDS[4]; C.setCast(4);
     } else if (this.mode === 'onemove') {
-      this.puzzle = this.opt.index + 1; this.P = C.ONE_MOVE[this.opt.index];
+      if (this.opt.daily) {
+        this.P = C.dailyOneMove(this.opt.date || C.localDateKey()); this.dateKey = this.P.date; this.puzzle = this.P.number;
+        // the first try on the day itself is the one that counts; later tries, and other days, are practice
+        this.official = this.dateKey === C.localDateKey() && !Save.omdToday(this.dateKey) && !this.opt.guided;
+      } else { this.puzzle = this.opt.index + 1; this.P = C.ONE_MOVE[this.opt.index]; }
       e = C.oneMoveEngine(this.P);
       world = C.WORLDS[[4, 3, 5][this.P.tier]]; C.setCast([4, 3, 5][this.P.tier]);
     } else {
@@ -656,13 +742,16 @@ class Session {
       world = C.WORLDS[1]; C.setCast(1);
     }
     this.engine = e; this.world = world;
+    this.reefBefore = Life.points();
     this.stats = { chain: 0, cascade: 0, specials: 0, loops: 0 };
     this.bestMove = null;
     // a friend's challenge on a level this player hasn't reached yet is played for fun: it never banks stars or opens levels
     this.banks = !(this.opt.challenge && this.mode === 'adventure' && !Save.unlocked(this.opt.index));
     this.moveLog = '';   // Daily Tide: one character per move, for the shareable grid
     Coach.cancel();
+    backdrop.seaSkip = this.mode === 'adventure';
     backdrop.setWorld(world);
+    view.raresOn = !this.opt.guided;
     document.documentElement.style.setProperty('--accent', world.accent);
     Sound.setMood(this.mode === 'zen' ? 'zen' : 'game');
     view.guide = null; view.blocked = false;
@@ -676,14 +765,14 @@ class Session {
     this.tipText = this.opt.challenge ? `Beat ${esc(Challenge.who(this.opt.challenge))}: <b>${fmt(this.opt.challenge.p)}</b>`
       : this.mode === 'weekly' ? this.twist.rule
       : this.mode === 'endless' ? 'Big moves earn <b>extra moves</b>' : this.mode === 'zen' ? 'No limits. Just the tide.' : this.mode === 'daily' ? 'Same board for everyone today, <b>20 moves</b>'
-      : this.mode === 'onemove' ? (this.opt.guided ? '<b>Follow the dots</b>' : 'One swipe. <b>Read the board.</b>') : TIPS[0];
+      : this.mode === 'onemove' ? (this.opt.guided ? '<b>Follow the dots</b>' : this.opt.daily ? (this.official ? 'One swipe. <b>This one counts.</b>' : 'Practice: one swipe, <b>read the board</b>') : 'One swipe. <b>Read the board.</b>') : TIPS[0];
     HUD.tip(this.tipText);
     $('#tut').classList.add('hidden');
     App.cur = this;
     App.idleSince = performance.now();
     this.t0 = performance.now();
     if (this.mode === 'adventure') { Telemetry.track('level_start', { n: this.level.number }); this.intro(); }
-    else if (this.mode === 'onemove') { Telemetry.track('onemove_start', { n: this.puzzle, guided: !!this.opt.guided }); this.introPuzzle(); }
+    else if (this.mode === 'onemove') { Telemetry.track('onemove_start', { n: this.puzzle, guided: !!this.opt.guided, daily: !!this.opt.daily, official: !!this.official }); this.introPuzzle(); }
     else if (this.mode === 'weekly') { Telemetry.track('mode_start', { mode: 'weekly', twist: this.twist.key }); this.introWeekly(); }
     else {
       Telemetry.track('mode_start', { mode: this.mode });
@@ -706,6 +795,14 @@ class Session {
   introPuzzle() {
     const P = this.P, bn = $('#banner');
     bn.className = 'banner panel'; bn.innerHTML = '';
+    if (P.daily) {
+      bn.append(el('div', 'lv', `${dayName(P.date, true)}, ${C.ONE_MOVE_TIERS[P.tier].name}`), el('h3', null, 'Daily One Move #' + P.number));
+      if (this.opt.challenge) bn.appendChild(el('div', 'note', `Beat ${Challenge.who(this.opt.challenge)}: ${fmt(this.opt.challenge.p)}`));
+      bn.appendChild(el('div', 'note', this.opt.guided ? 'Watch the best tide of the day.' : this.official ? 'Everyone has this board today. Your first swipe is your score.' : 'Practice round. Your score for the day stays as it is.'));
+      void bn.offsetWidth; bn.classList.add('show', 'long');
+      Speak.say(`Daily One Move number ${P.number}. ${this.official ? 'Your first swipe counts.' : 'Practice.'} Par ${fmt(P.par)}.`);
+      return;
+    }
     bn.append(el('div', 'lv', C.ONE_MOVE_TIERS[P.tier].name), el('h3', null, 'Puzzle ' + this.puzzle));
     const gl = el('div', 'goal-list'); const chip = el('div', 'goal');
     chip.append(Art.goalIcon({ t: 'score' }, 30), el('span', null, 'Par ' + fmt(P.par))); gl.appendChild(chip);
@@ -795,6 +892,8 @@ class Session {
   reshow() { if (this.show) this.show(); }
   afterMove(res) {
     const e = this.engine;
+    Life.fromMove(res);
+    Spectacle.end(res);
     if (res.loop) this.stats.loops++;
     this.stats.chain = Math.max(this.stats.chain, res.n);
     this.stats.cascade = Math.max(this.stats.cascade, res.cascades);
@@ -905,6 +1004,7 @@ class Session {
       if (this.banks) card.appendChild(el('p', null, e.score > prevBest && prevBest ? 'New best!' : 'Best ' + fmt(Math.max(prevBest, e.score))));
       if (this.banks) card.appendChild(masteryChip(M, mastered, fresh));
       if (this.found.length) card.appendChild(el('div', 'found', 'Discovered: ' + this.found.map(k => C.SPECIALS.find(s => s.key === k).name).join(', ')));
+      if (this.banks) reefRow(card, this.reefBefore);
       bestMoveRow(card, this);
       const acts = el('div', 'acts');
       const two = el('div', 'two');
@@ -998,6 +1098,7 @@ class Session {
       if (e.score >= prev && this.moveLog) Save.data.dailyGrid = { date: this.dateKey, cells: this.moveLog };
       Save.save();
       unlock('daily');
+      Seasons.daily(this.dateKey);
     }
     const pearls = Save.pearls(), newPearl = pearls > pearlsBefore;
     if (newPearl) { unlock('pearl'); Telemetry.track('pearl', { n: pearls }); }
@@ -1014,6 +1115,7 @@ class Session {
       const grid = today ? bestGrid(this.dateKey) : '';
       if (grid) card.appendChild(tideGrid(grid, e.score < prev));
       if (today) card.appendChild(weekStrip(this.dateKey, newPearl, pearls));
+      reefRow(card, this.reefBefore);
       bestMoveRow(card, this);
       const acts = el('div', 'acts');
       if (this.opt.challenge && Challenge.can()) acts.appendChild(btn('Challenge back', 'btn-gold', () => Challenge.send(this, e.score)));
@@ -1059,6 +1161,7 @@ class Session {
     new Session(this.mode).start();
   }
   oneMoveEnd(res) {
+    if (this.opt.daily) return this.dailyOneEnd(res);
     this.over = true;
     const P = this.P, i = this.opt.index, score = res.gained, guided = !!this.opt.guided;
     const stars = score >= P.stars[2] ? 3 : score >= P.stars[1] ? 2 : score >= P.stars[0] ? 1 : 0;
@@ -1107,10 +1210,69 @@ class Session {
       }, { locked: true });
     }, 700);
   }
+  // Daily One Move: the first swipe of the day is the score that counts, shares and keeps the streak; the rest is practice
+  dailyOneEnd(res) {
+    this.over = true;
+    const P = this.P, k = this.dateKey, score = res.gained, guided = !!this.opt.guided;
+    const stars = score >= P.stars[2] ? 3 : score >= P.stars[1] ? 2 : score >= P.stars[0] ? 1 : 0;
+    const pct = Math.min(100, Math.round(score / P.par * 100));
+    const streakBefore = Save.omdStreak();
+    const rec = Save.data.omd[k] = Save.data.omd[k] || {};
+    if (!guided) {
+      if (this.official) { rec.s = score; rec.st = stars; rec.t = Date.now(); }
+      rec.b = Math.max(rec.b || 0, score); rec.n = (rec.n || 0) + 1;
+      Save.save();
+      if (this.official) {
+        unlock('omd');
+        if (score >= P.par) unlock('omd_par');
+        if (Save.omdStreak() >= 7) unlock('omd7');
+        if (typeof Seasons !== 'undefined') Seasons.daily(k);
+      }
+    }
+    Telemetry.track('omd_result', { n: P.number, score, pct, stars, official: !!this.official, guided, challenge: !!this.opt.challenge });
+    if (stars === 3 || guided) Sound.win(); else if (stars === 0) Sound.lose(); else Sound.star(stars);
+    const official = rec.s != null ? rec.s : null, today = k === C.localDateKey();
+    setTimeout(() => {
+      if (App.cur !== this) return;
+      const show = this.show = () => Modal.open(card => {
+        card.append(el('p', null, `${dayName(k, true)}, ${dayName(k)}`), el('h2', null, guided ? 'The best tide of the day' : score >= P.par ? 'Perfect tide!' : stars === 3 ? 'Almost perfect!' : stars === 2 ? 'Great tide!' : stars === 1 ? 'Good tide' : 'Not quite'));
+        if (this.opt.challenge && !guided) challengeResult(card, this, score, true);
+        if (!guided) {
+          const st = el('div', 'big-stars'); st.innerHTML = STAR.repeat(3); card.appendChild(st);
+          const svgs = st.querySelectorAll('svg');
+          for (let q = 0; q < stars; q++) setTimeout(() => { svgs[q].classList.add('lit'); Sound.star(q); }, 300 + q * 320);
+        }
+        card.appendChild(el('div', 'score-big', fmt(score)));
+        const line = el('p'); line.append(el('b', null, `${pct}% of the best tide`), ` (par ${fmt(P.par)})`); card.appendChild(line);
+        if (!guided) card.appendChild(el('span', 'omd-tag' + (this.official ? ' on' : ''), this.official ? 'Today’s score' : official != null && today ? `Practice. Today’s score stays ${fmt(official)}` : 'Practice'));
+        card.appendChild(statsGrid([['Cleared', `${49 - leftOn(this.engine)} of 49`], ['Chain', '×' + (res.cascades + 1)], ['Specials fired', res.triggered.length], ['Swipe', res.n + ' linked']]));
+        if (today) card.appendChild(omdWeek(k, this.official && Save.omdStreak() > streakBefore));
+        if (!guided) reefRow(card, this.reefBefore);
+        const acts = el('div', 'acts');
+        const mine = official != null ? official : score;
+        const shareIt = () => {
+          const r = { kind: 'omdaily', number: P.number, date: k, stars: official != null ? rec.st : stars, score: mine, pct: Math.min(100, Math.round(mine / P.par * 100)), par: P.par };
+          if (Challenge.can()) Challenge.send(this, mine, r); else Share.result(r);
+        };
+        if (!guided && !PORTAL) acts.appendChild(btn(this.opt.challenge ? 'Challenge back' : 'Share and challenge', 'btn-gold', shareIt));
+        const two = el('div', 'two');
+        const again = () => { Modal.close(); new Session('onemove', { daily: true, date: k, challenge: this.opt.challenge }).start(); };
+        const best = () => { Modal.close(); new Session('onemove', { daily: true, date: k, guided: true }).start(); };
+        const list = () => { Modal.close(); App.cur = null; UI.show('puzzles'); };
+        if (guided) two.append(btn('Try it yourself', 'btn-glass', again), btn('All puzzles', 'btn-glass', list));
+        else two.append(btn('Practice', 'btn-glass', again), btn('See the best tide', 'btn-glass', best));
+        acts.appendChild(two);
+        if (!guided) acts.appendChild(btn('All puzzles', 'btn-glass', list));
+        card.appendChild(acts);
+      }, { locked: true });
+      show();
+    }, 700);
+  }
   restart() {
     if (!this.over) this.trackQuit();
     this.settleWin();
-    if (this.opt.challenge) new Session(this.mode, this.opt).start();
+    if (this.opt.daily) new Session('onemove', { daily: true, date: this.dateKey, challenge: this.opt.challenge, guided: this.opt.guided }).start();
+    else if (this.opt.challenge) new Session(this.mode, this.opt).start();
     else if (this.mode === 'adventure') startLevel(this.level.index);
     else if (this.mode === 'onemove') new Session('onemove', { index: this.opt.index, guided: this.opt.guided }).start();
     else new Session(this.mode).start();
@@ -1145,6 +1307,24 @@ function weekStrip(dateKey, newPearl, pearls) {
   return box;
 }
 
+function leftOn(e) { let n = 0; for (const row of e.grid) for (const x of row) if (x) n++; return n; }
+// the last seven Daily One Moves: a pebble for each day played on the day, and the streak
+function omdWeek(dateKey, grew) {
+  const box = el('div', 'week'), days = el('div', 'days'), d0 = parseDay(dateKey);
+  d0.setDate(d0.getDate() - 6);
+  for (let i = 0; i < 7; i++) {
+    const k = C.localDateKey(d0), o = Save.data.omd[k];
+    const d = el('div', 'day' + (o && o.s != null ? ' done' : '') + (k === dateKey ? ' today' : ''));
+    d.append(el('i'), el('b', null, d0.toLocaleDateString('en-US', { weekday: 'short' })));
+    days.appendChild(d); d0.setDate(d0.getDate() + 1);
+  }
+  box.appendChild(days);
+  const n = Save.omdStreak(), p = el('p');
+  p.innerHTML = n >= 2 ? `<b>${n} days in a row.</b>${grew ? ' The streak grows!' : ''} A new board arrives at midnight.` : n === 1 ? 'Day one of your streak. A new board arrives at midnight.' : 'A new board arrives at midnight.';
+  box.appendChild(p);
+  box.setAttribute('aria-label', `Daily One Move streak: ${n} days. ${p.textContent}`);
+  return box;
+}
 /* sharing a result: words everyone can paste, plus a picture card where the device can share files.
    Nothing is sent anywhere by the game itself. */
 const SITE_URL = 'https://csburbank12.github.io/TideBloom/';
@@ -1172,7 +1352,11 @@ const Share = {
     return SITE_URL;
   },
   text(r) {
-    if (r.kind === 'challenge') return `I scored ${fmt(r.c.p)} on ${Challenge.where(r.c)} in Reefturn. Can you beat it? Same board, same moves.`;
+    if (r.kind === 'omdaily') {
+      const g = Math.max(0, Math.min(5, Math.round(r.pct / 20))), bar = '🟩'.repeat(g) + '⬜'.repeat(5 - g);
+      return `Reefturn Daily One Move #${r.number} ${'★'.repeat(r.stars)}${'☆'.repeat(3 - r.stars)}\n${fmt(r.score)} points, ${r.pct}% of the best tide\n${bar}${r.pct >= 100 ? ' 🌊' : ''}\nSame board for everyone today. Can you beat my one swipe?`;
+    }
+    if (r.kind === 'challenge') return r.c.m === 'o' ? `I scored ${fmt(r.c.p)} on ${Challenge.where(r.c)} in Reefturn. Same board, one swipe. Can you beat it?` : `I scored ${fmt(r.c.p)} on ${Challenge.where(r.c)} in Reefturn. Can you beat it? Same board, same moves.`;
     if (r.kind === 'daily') {
       const [y, m, dd] = r.date.split('-').map(Number), d = new Date(y, m - 1, dd, 12);
       const grid = r.grid ? '\n' + gridRows(r.grid).join('\n') : '';
@@ -1218,10 +1402,11 @@ const Share = {
     let x = W / 2 - ws.reduce((a, b) => a + b, 0) / 2;
     word.forEach((ch, i) => { inked(ch, x + ws[i] / 2, 128 + (i % 2 ? -3 : 3), 128, i === 2 || i === 5 ? SAND : PAPER, tilt[i] * Math.PI / 180); x += ws[i]; });
     const ch = r.kind === 'challenge';
-    note(r.kind === 'daily' ? 'Daily Tide' : ch ? 'Can you beat this?' : `One Move, puzzle ${r.puzzle}`, 262, 50, '#d63a46', '#ffffff', -0.03);
-    if (r.kind === 'onemove') { for (let k = 0; k < 3; k++) Art.starShape(ctx, W / 2 + (k - 1) * 120, 380, 50, k < r.stars ? SAND : 'rgba(238,248,242,0.35)', INK); }
-    inked(fmt(ch ? r.c.p : r.score), W / 2, r.kind === 'onemove' ? 505 : 430, 160, PAPER, -0.02);
-    note(r.kind === 'daily' ? `chain of ${r.chain}, cascade ×${r.cascade}` : ch ? Challenge.where(r.c) : `of par ${fmt(r.par)}, ${r.linked} linked, ×${r.cascade}`, r.kind === 'onemove' ? 635 : 570, 40, PAPER, INK, 0.02);
+    const om = r.kind === 'onemove' || r.kind === 'omdaily';
+    note(r.kind === 'daily' ? 'Daily Tide' : r.kind === 'omdaily' ? `Daily One Move #${r.number}` : ch ? 'Can you beat this?' : `One Move, puzzle ${r.puzzle}`, 262, 50, '#d63a46', '#ffffff', -0.03);
+    if (om) { for (let k = 0; k < 3; k++) Art.starShape(ctx, W / 2 + (k - 1) * 120, 380, 50, k < r.stars ? SAND : 'rgba(238,248,242,0.35)', INK); }
+    inked(fmt(ch ? r.c.p : r.score), W / 2, om ? 505 : 430, 160, PAPER, -0.02);
+    note(r.kind === 'daily' ? `chain of ${r.chain}, cascade ×${r.cascade}` : r.kind === 'omdaily' ? `${r.pct}% of the best tide. Can you beat it?` : ch ? Challenge.where(r.c) : `of par ${fmt(r.par)}, ${r.linked} linked, ×${r.cascade}`, om ? 635 : 570, 40, PAPER, INK, 0.02);
     [[0, 230], [3, 400], [1, 560], [4, 720], [2, 880]].forEach(([col, x], i) => Art.creature(ctx, x - 20, 800 + (i % 2) * 40, 150, { col }, { t: i * .7, mood: 'happy' }));
     if (this.url()) inked(this.url().replace(/^https:\/\//, ''), W / 2, 1018, 34, PAPER);
     return new Promise(res => cv.toBlob(b => res(b), 'image/png'));
@@ -1247,7 +1432,7 @@ const Share = {
 };
 
 /* ---------------- small helpers for names, days and the new results rows ---------------- */
-function dayName(k) { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
+function dayName(k, weekday) { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d, 12).toLocaleDateString('en-US', weekday ? { weekday: 'long' } : { month: 'short', day: 'numeric' }); }
 function esc(s) { return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])); }
 // names travel inside challenge links: letters, digits, spaces and a little punctuation, 16 characters at most
 function cleanName(v) { return String(v || '').replace(/[^\p{L}\p{N} '.\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16); }
@@ -1272,7 +1457,8 @@ function bestMoveRow(card, s) {
   const b = s.bestMove;
   if (!b) return;
   const row = el('div', 'bestmove');
-  row.appendChild(el('span', null, `Best move: ×${b.cascades + 1} chain, +${fmt(b.gained)}`));
+  const tier = Spectacle.nameFor(b.cascades + 1);
+  row.appendChild(el('span', null, `Best move: ${tier ? tier + ', ' : ''}×${b.cascades + 1} chain, +${fmt(b.gained)}`));
   const bt = el('div', 'bm-acts');
   bt.appendChild(btn('Watch', 'btn-glass', () => Replay.run(s, false)));
   if (Clip.supported()) bt.appendChild(btn('Make a clip', 'btn-glass', () => Replay.run(s, true)));
@@ -1297,6 +1483,7 @@ const Challenge = {
       else if (o.m === 'd') { if (!/^\d{4}-\d{2}-\d{2}$/.test(o.d)) return null; c.d = o.d; }
       else if (o.m === 'w') { if (!/^\d{4}-\d{2}-\d{2}$/.test(o.w)) return null; c.w = C.weekKey(o.w); }
       else if (o.m === 'e') { const sd = Math.floor(+o.s); if (!(sd >= 0 && sd <= 4294967295)) return null; c.s = sd; }
+      else if (o.m === 'o') { if (!/^\d{4}-\d{2}-\d{2}$/.test(o.d) || C.omdNumber(o.d) < 1) return null; c.d = o.d; }
       else return null;
       return c;
     } catch (e) { return null; }
@@ -1308,6 +1495,7 @@ const Challenge = {
     else if (s.mode === 'daily') { c.m = 'd'; c.d = s.dateKey; }
     else if (s.mode === 'weekly') { c.m = 'w'; c.w = s.weekKey; }
     else if (s.mode === 'endless') { c.m = 'e'; c.s = s.seed; }
+    else if (s.mode === 'onemove' && s.opt.daily) { c.m = 'o'; c.d = s.dateKey; }
     else return null;
     return c;
   },
@@ -1317,15 +1505,17 @@ const Challenge = {
     if (c.m === 'l') return `Level ${c.i + 1}`;
     if (c.m === 'd') return `the Daily Tide for ${dayName(c.d)}`;
     if (c.m === 'w') return `the Weekly Twist, ${C.weeklyConfig(c.w).twist.name}`;
+    if (c.m === 'o') return `the Daily One Move #${C.omdNumber(c.d)}`;
     return 'an Endless dive';
   },
   // the first time, ask for a name the friend will see (or none); after that, straight to sharing
-  send(s, score) {
+  // r: what to share alongside the link (the Daily One Move shares its own words); otherwise a plain challenge
+  send(s, score, r) {
     const go = () => {
       const c = this.of(s, score);
       if (!c) return;
       Telemetry.track('challenge_send', { m: c.m });
-      Share.result({ kind: 'challenge', c, url: this.link(c) });
+      Share.result(Object.assign({ kind: 'challenge' }, r || {}, { c, url: this.link(c) }));
     };
     if (Save.data.tips.named) return go();
     Modal.open(card => {
@@ -1348,6 +1538,7 @@ const Challenge = {
     if (c.m === 'l') { opt.index = c.i; new Session('adventure', opt).start(); }
     else if (c.m === 'd') { opt.date = c.d; new Session('daily', opt).start(); }
     else if (c.m === 'w') { opt.week = c.w; new Session('weekly', opt).start(); }
+    else if (c.m === 'o') { opt.date = c.d; opt.daily = true; new Session('onemove', opt).start(); }
     else { opt.seed = c.s; new Session('endless', opt).start(); }
   },
   intro(c) {
@@ -1355,7 +1546,8 @@ const Challenge = {
     Modal.open(card => {
       card.append(el('p', null, 'A challenge'), el('h2', null, `${this.who(c)} challenges you`));
       const pc = Art.portrait(C.CAST[0], 96); pc.style.display = 'block'; pc.style.margin = '2px auto 6px'; card.appendChild(pc);
-      const p = el('p'); p.append('Score more than ', el('b', null, fmt(c.p)), ` on ${this.where(c)}. Same board, same moves.`); card.appendChild(p);
+      const p = el('p'); p.append('Score more than ', el('b', null, fmt(c.p)), c.m === 'o' ? ` on ${this.where(c)} (${dayName(c.d, true)}, ${dayName(c.d)}). Same board, one swipe.` : ` on ${this.where(c)}. Same board, same moves.`); card.appendChild(p);
+      if (c.m === 'o' && c.d === C.localDateKey() && !Save.omdToday(c.d) && Save.data.tutorial) card.appendChild(el('p', 'small-note', 'You haven’t played today’s board yet, so this swipe is your score for the day.'));
       const fresh = !Save.data.tutorial;
       if (fresh) card.appendChild(el('p', 'small-note', 'New to Reefturn? A 20-second lesson comes first.'));
       const acts = el('div', 'acts');
@@ -1386,7 +1578,7 @@ const Replay = {
     this.on = true; this.sess = s;
     Modal.close();
     const e2 = b.pre.clone();
-    view.blocked = true; view.hint = null;
+    view.blocked = true; view.hint = null; view.raresOn = false;
     view.load(e2, false);
     HUD.update(e2.score, e2.goals.map(g => g.have), true); HUD.moves(e2.movesLeft); HUD.surge(e2.surgeCharge, true);
     $('#replay-tag').classList.remove('hidden');
@@ -1416,6 +1608,7 @@ const Replay = {
     const s = this.sess;
     this.on = false;
     view.load(s.engine, false);
+    view.raresOn = !s.opt.guided;
     HUD.update(s.engine.score, s.engine.goals.map(g => g.have), true); HUD.moves(s.engine.movesLeft); HUD.surge(s.engine.surgeCharge, true);
     $('#replay-tag').classList.add('hidden'); HUD.tip(s.tipText || TIPS[0]);
     if (record) Clip.stop(blob => Clip.offer(blob, s)); else s.reshow();
@@ -1435,7 +1628,8 @@ const Clip = {
   start(b) {
     const W = 720, H = 1000;
     this.cv = document.createElement('canvas'); this.cv.width = W; this.cv.height = H; this.ctx = this.cv.getContext('2d');
-    this.label = `×${b.cascades + 1} chain reaction, +${fmt(b.gained)}`;
+    const tier = Spectacle.nameFor(b.cascades + 1);
+    this.label = `${tier ? tier + '! ' : ''}×${b.cascades + 1} chain, +${fmt(b.gained)}`;
     this.mime = this.type(); this.chunks = [];
     try {
       this.frame();
@@ -1464,7 +1658,12 @@ const Clip = {
     };
     inked('Reefturn', 78, 84, '#eef8f2');
     const size = W - 36;
+    // the spectacle around the board is copied in too: what's behind it, the board, then what's over it
+    const r = view.cv.getBoundingClientRect(), d = Spectacle.dpr || 1, sc = size / Math.max(1, r.width);
+    const crop = cv => { try { const pad = r.width * 0.35; ctx.drawImage(cv, (r.left - pad) * d, (r.top - pad) * d, (r.width + pad * 2) * d, (r.height + pad * 2) * d, 18 - pad * sc, 150 - pad * sc, size + pad * 2 * sc, size + pad * 2 * sc); } catch (e) { /* off screen */ } };
+    if (Spectacle.back && Spectacle.fx.length) crop(Spectacle.back);
     try { ctx.drawImage(view.cv, 18, 150, size, size); } catch (e) { /* the board canvas can be mid-resize */ }
+    if (Spectacle.front && Spectacle.fx.length) crop(Spectacle.front);
     inked(this.label, 150 + size + 52, 40, '#f0c06a');
   },
   stop(cb) {
@@ -1567,6 +1766,7 @@ class Tutorial {
     this.t0 = performance.now();
     App.chainT0 = this.t0; App.firstChainPending = true;
     Telemetry.track('tutorial_start');
+    backdrop.seaSkip = true; view.raresOn = false;
     backdrop.setWorld(C.WORLDS[0]); C.setCast(0);
     UI.show('game');
     view.resize();
@@ -1652,8 +1852,8 @@ function renderJournal(tab) {
       // where you'll meet them: the first world whose reef has them
       const home = C.WORLDS.findIndex((w, wi) => C.castKeys(wi, 1).includes(b.key) || C.castKeys(wi, 0).includes(b.key));
       const card = el('button', 'card' + (seen ? '' : ' locked'));
-      card.append(seen ? Art.portrait(b, 76) : Art.silhouette(76), el('b', null, seen ? b.name : '???'), el('small', null, seen ? b.kind : 'Meet in ' + C.WORLDS[Math.max(0, home)].name));
-      if (seen) card.addEventListener('click', () => loreModal(b, b.kind));
+      card.append(seen ? Art.portrait(b, 76, { look: Life.look(b.key) }) : Art.silhouette(76), el('b', null, seen ? b.name : '???'), el('small', null, seen ? PERSONA[b.key].trait : 'Meet in ' + C.WORLDS[Math.max(0, home)].name));
+      if (seen) { card.appendChild(hearts(Life.level(b.key))); card.addEventListener('click', () => { Sound.ui(); friendCard(b.key); }); }
       grid.appendChild(card);
     });
     wrap.appendChild(grid);
@@ -1695,24 +1895,71 @@ function renderJournal(tab) {
     });
     wrap.appendChild(list);
   } else {
+    // Style: everything you've collected to make the reef your own
+    const seasNow = Seasons.progress();
+    const got = SEAS.filter(x => x.ok()).length + TRAILS.filter(t => t.ok()).length + C.CAST.reduce((a, b) => a + VARIANTS.filter(v => Life.hasRare(b.key, v.key)).length, 0) + DECOR.filter(d => d.ok()).length;
+    const all = SEAS.length + TRAILS.length + C.CAST.length * VARIANTS.length + DECOR.length;
+    wrap.appendChild(el('p', 'j-note j-total', `Collected ${got} of ${all}: seas, trails, rare looks and decorations. Everything is earned by playing.`));
+    // this season
+    const seasonSea = SEAS.find(x => x.id === seasNow.def.sea);
+    const sb = el('div', 'season' + (seasNow.done ? ' done' : ''));
+    sb.append(seaSwatch(seasonSea, 54));
+    const st = el('div');
+    st.append(el('b', null, `${seasNow.def.name}: ${seasonSea.name}`), el('p', null, seasNow.done ? 'Collected. Its sea, trail and decoration are yours to keep.' : `Play a daily (the Daily Tide or the Daily One Move) on ${seasNow.need} days this ${seasNow.def.name.toLowerCase()} to collect its sea, trail and decoration.`));
+    if (!seasNow.done) { const bar = el('div', 'restore'), f = el('i'); f.style.width = Math.round(seasNow.n / seasNow.need * 100) + '%'; bar.appendChild(f); st.append(bar, el('small', null, `${seasNow.n} of ${seasNow.need} days`)); }
+    sb.appendChild(st); wrap.appendChild(sb);
+    // seas
+    wrap.appendChild(el('h3', 'j-sec', 'Seas'));
+    wrap.appendChild(el('p', 'j-note', 'The scene behind the pool, in every mode but Adventure levels, which keep their world’s colours.'));
+    const seas = el('div', 'list');
+    SEAS.forEach(sea => {
+      const ok = sea.ok(), on = (Save.data.sea || 'world') === sea.id || (sea.id === 'world' && !seaOf());
+      if (!ok && sea.season && sea.season !== seasNow.def.id) return;   // other seasons' reefs appear when their season comes round
+      const row = el('button', 'row' + (on ? ' got' : '') + (ok ? '' : ' locked'));
+      row.style.textAlign = 'left'; row.style.width = '100%';
+      const ic = el('div', 'ic'); ic.appendChild(sea.pal ? seaSwatch(sea, 48) : seaSwatch({ pal: PAPER.coral }, 48));
+      const tx = el('div'); tx.append(el('b', null, sea.name), el('p', null, ok ? sea.about : sea.need));
+      row.append(ic, tx, el('span', 'tag', on ? 'On' : ok ? 'Use' : 'Locked'));
+      row.addEventListener('click', () => { if (!ok) { Sound.deny(); return; } Save.data.sea = sea.id; Save.save(); applySea(); Sound.ui(); Telemetry.track('sea_set', { s: sea.id }); renderJournal('style'); });
+      seas.appendChild(row);
+    });
+    wrap.appendChild(seas);
+    // trails
     const pl = Save.pearls();
-    wrap.appendChild(el('h3', 'j-sec', `Weekly pearls: ${pl}`));
-    wrap.appendChild(el('p', 'j-note', `Finish ${C.PEARL_DAYS} Daily Tides in a week (Monday to Sunday) to earn a pearl. Missing a day never costs you one.`));
-    wrap.appendChild(el('h3', 'j-sec', 'Trail for your swipes'));
+    wrap.appendChild(el('h3', 'j-sec', 'Trails for your swipes'));
+    wrap.appendChild(el('p', 'j-note', `Weekly pearls: ${pl}. Finish ${C.PEARL_DAYS} Daily Tides in a week (Monday to Sunday) for a pearl; missing a day never costs you one.`));
     const list = el('div', 'list');
     TRAILS.forEach(t => {
       const ok = t.ok(), on = Save.data.trail === t.id;
+      if (!ok && t.season && t.season !== seasNow.def.id) return;
       const row = el('button', 'row' + (on ? ' got' : '') + (ok ? '' : ' locked'));
       row.style.textAlign = 'left'; row.style.width = '100%';
       const ic = el('div', 'ic'); const sw = el('div', 'swatch');
       sw.style.background = t.rainbow ? 'linear-gradient(90deg,#ff4f7a,#ffcf33,#43dd7a,#3aa8ff,#b07bff)' : t.colors ? `linear-gradient(90deg,${t.colors.join(',')})` : 'linear-gradient(90deg,#ff4f7a,#3aa8ff)';
       ic.appendChild(sw);
-      const tx = el('div'); tx.append(el('b', null, t.name), el('p', null, t.id === 'glow' ? 'Takes the colour of what you link' : t.need));
+      const tx = el('div'); tx.append(el('b', null, t.name), el('p', null, t.id === 'glow' ? 'Takes the colour of what you link' : t.fx && ok ? 'Leaves a little something in the water as you swipe.' : t.need));
       row.append(ic, tx, el('span', 'tag', on ? 'Equipped' : ok ? 'Use' : 'Locked'));
       row.addEventListener('click', () => { if (!ok) { Sound.deny(); return; } Save.data.trail = t.id; Save.save(); Sound.ui(); renderJournal('style'); });
       list.appendChild(row);
     });
     wrap.appendChild(list);
+    // rare looks
+    wrap.appendChild(el('h3', 'j-sec', 'Rare looks'));
+    wrap.appendChild(el('p', 'j-note', 'Now and then a rare Bloomling turns up on the board, ringed in gold. Clear it before the game ends and it comes home wearing that look. Tap a friend to choose what they wear.'));
+    const looks = el('div', 'looks');
+    C.CAST.forEach(b => {
+      const seen = Save.data.seen.includes(b.key);
+      const row = el('button', 'look-row' + (seen ? '' : ' locked'));
+      row.appendChild(seen ? Art.portrait(b, 44, { look: Life.look(b.key) }) : Art.silhouette(44));
+      row.appendChild(el('b', null, seen ? b.name : '???'));
+      const chips = el('span', 'look-chips');
+      VARIANTS.forEach(v => { const c = el('i', Life.hasRare(b.key, v.key) ? 'on ' + v.key : ''); c.title = v.name; chips.appendChild(c); });
+      row.appendChild(chips);
+      row.setAttribute('aria-label', seen ? `${b.name}: ${VARIANTS.filter(v => Life.hasRare(b.key, v.key)).map(v => v.name).join(', ') || 'no rare looks yet'}` : 'Not met yet');
+      if (seen) row.addEventListener('click', () => { Sound.ui(); friendCard(b.key); });
+      looks.appendChild(row);
+    });
+    wrap.appendChild(looks);
   }
 }
 function loreModal(spec, sub, crown) {
@@ -1965,16 +2212,13 @@ const Cast = {
       const hk = (now - this.hop[i]) / 600;
       if (hk >= 0 && hk < 1) y -= Math.sin(hk * Math.PI) * H * 0.35;
       const blink = ((t + i * 0.77) % 4.3) < 0.14 ? 1 : 0;
-      Art.creature(ctx, x, y, size, { col }, { t: t + i, dpr, gx: this.look[0] * 2, gy: this.look[1] * 2, blink, mood: hk >= 0 && hk < 1 ? 'sel' : 'idle', rot: Math.sin(t * 1.3 + i) * 0.06 });
+      Art.creature(ctx, x, y, size, { col }, { t: t + i, dpr, gx: this.look[0] * 2, gy: this.look[1] * 2, blink, mood: hk >= 0 && hk < 1 ? 'sel' : 'idle', rot: Math.sin(t * 1.3 + i) * 0.06, look: C.BLOOMLINGS[col] && Life.look(C.BLOOMLINGS[col].key) });
     });
   },
 };
 
 /* ---------------- the tide pool: a home where the friends you've met swim, decorated with things you've earned ---------------- */
-// each decoration is a paper cut-out: a thick ink outline drawn under a thinner coloured stroke or shape
-const INK_ = '#173033';
-const cutPath = (d, col, w) => `<path d="${d}" fill="none" stroke="${INK_}" stroke-width="${w + 6}" stroke-linecap="round" stroke-linejoin="round"/><path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const cutShape = (d, col) => `<path d="${d}" fill="${col}" stroke="${INK_}" stroke-width="4" stroke-linejoin="round"/>`;
+// decorations are paper cut-outs (cutPath and cutShape live in style.js, with the decorations added since)
 const DECOR = [
   { id: 'coral', name: 'Branch coral', need: 'Always yours', ok: () => true, w: 0.22,
     svg: cutPath('M50 96V58M50 70C40 62 36 50 28 42M50 60C60 52 62 40 72 32M28 42c-4-8-3-16 2-22M72 32c4-8 3-14-2-20M40 54c-8-2-14-7-17-14', '#ff7e8e', 9) },
@@ -2002,153 +2246,8 @@ const DECOR = [
     svg: cutShape('M38 56L28 96l12-8 8 10 6-42zM62 56l10 40-12-8-8 10-6-42z', '#d63a46') + '<circle cx="50" cy="38" r="24" fill="#f0c06a" stroke="#173033" stroke-width="4"/><circle cx="50" cy="38" r="13" fill="#d63a46" stroke="#173033" stroke-width="3"/>' },
   { id: 'heart', name: 'Heart stone', need: 'A secret on the title screen', ok: () => !!Save.data.tips.love, w: 0.13,
     svg: cutShape('M50 88S12 64 12 38c0-14 10-24 22-24 8 0 13 4 16 10 3-6 8-10 16-10 12 0 22 10 22 24 0 26-38 50-38 50z', '#ff7e8e') },
-];
-const Pool = {
-  creatures: [], editing: false, built: false,
-  // everyone you've met, plus the guardian of every world you've restored
-  friends() {
-    const out = C.CAST.filter(b => Save.data.seen.includes(b.key)).map(b => ({ spec: b, crown: false }));
-    C.WORLDS.forEach((w, i) => { if (Save.data.ach['w' + i] && C.GUARDIANS[w.guardian]) out.push({ spec: C.GUARDIANS[w.guardian], crown: true }); });
-    return out;
-  },
-  data() { const p = Save.data.pool; p.d = p.d || {}; return p; },
-  // tells the player once when something new can go in the pool
-  checkNew() {
-    const p = this.data(), first = !p.k;
-    p.k = p.k || [];
-    for (const d of DECOR) if (d.ok() && !p.k.includes(d.id)) {
-      p.k.push(d.id);
-      if (!first && d.id !== 'heart') toast('New for your tide pool', d.name, (() => { const s = el('span', 'm-ico'); s.innerHTML = `<svg viewBox="0 0 100 100">${d.svg}</svg>`; s.style.width = s.style.height = '34px'; return s; })());
-    }
-    Save.save();
-  },
-  open() {
-    this.cv = $('#pool-cv'); this.ctx = this.cv.getContext('2d'); this.box = $('#pool');
-    if (!this.built) this.wire();
-    const fr = this.friends();
-    this.creatures = fr.map((f, i) => {
-      const old = this.creatures.find(c => c.spec === f.spec);
-      return old || { spec: f.spec, crown: f.crown, x: 0.15 + Math.random() * 0.7, y: 0.18 + Math.random() * 0.5, tx: Math.random(), ty: 0.2 + Math.random() * 0.5, sp: 0.035 + Math.random() * 0.03, ph: Math.random() * 6.28, hop: -1e9, face: 1, seed: i };
-    });
-    if (!this.data().d.coral && !this.data().placed) { this.data().d.coral = [0.2, 0.8]; this.data().d.shell = [0.78, 0.86]; this.data().placed = 1; Save.save(); }
-    this.setEditing(false);
-    this.renderDecos();
-    backdrop.setWorld(C.WORLDS[0]);
-    const hint = $('#pool-hint');
-    hint.textContent = fr.length > 1 ? 'Tap a friend to say hello.' : 'Every Bloomling you meet on your dives comes to live here.';
-    hint.classList.remove('gone'); clearTimeout(this.hintT); this.hintT = setTimeout(() => hint.classList.add('gone'), 4500);
-    this.last = 0;
-  },
-  close() { if (this.editing) this.setEditing(false); },
-  wire() {
-    this.built = true;
-    $('#btn-decorate').addEventListener('click', () => { Sound.ui(); this.setEditing(!this.editing); });
-    // taps: a friend under the finger hops and says its name; otherwise a decoration wiggles, or is dragged while decorating
-    this.box.addEventListener('pointerdown', e => {
-      Sound.unlock();
-      const r = this.box.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-      const deco = e.target.closest('.deco');
-      if (deco && this.editing) return this.drag(deco, e);
-      const hit = this.creatures.map(c => ({ c, d: Math.hypot((c.x - x) * r.width, (c.y - y) * r.height) })).filter(o => o.d < this.size(r) * 0.6).sort((a, b) => a.d - b.d)[0];
-      if (hit) { this.hello(hit.c, r); return; }
-      if (deco) { deco.classList.remove('wiggle'); void deco.offsetWidth; deco.classList.add('wiggle'); Sound.pop(1); Haptic.tap(6); }
-    });
-  },
-  size(r) { return Math.max(46, Math.min(r.width / 5.2, r.height / 4.2, 110)); },
-  hello(c, r) {
-    c.hop = performance.now();
-    const i = C.CAST.indexOf(c.spec);
-    Sound.link(i >= 0 ? i * 2 : 9); Haptic.tap(8);
-    const tag = el('div', 'pool-name', c.spec.name);
-    tag.style.left = (c.x * 100) + '%'; tag.style.top = (c.y * 100) + '%';
-    this.box.appendChild(tag); setTimeout(() => tag.remove(), 1400);
-  },
-  setEditing(on) {
-    this.editing = !!on;
-    this.box.classList.toggle('editing', this.editing);
-    $('#btn-decorate').textContent = this.editing ? 'Done' : 'Decorate';
-    $('#tray').classList.toggle('hidden', !this.editing);
-    if (this.editing) this.renderTray();
-  },
-  renderDecos() {
-    const host = $('#decos'); host.innerHTML = '';
-    const d = this.data().d;
-    for (const dec of DECOR) {
-      const pos = d[dec.id];
-      if (!pos || !dec.ok()) continue;
-      const b = el('div', 'deco'); b.dataset.id = dec.id;
-      b.style.left = (pos[0] * 100) + '%'; b.style.top = (pos[1] * 100) + '%';
-      b.style.width = (dec.w * 100) + '%';
-      b.setAttribute('aria-label', dec.name);
-      b.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${dec.svg}</svg>`;
-      host.appendChild(b);
-    }
-  },
-  renderTray() {
-    const tray = $('#tray'); tray.innerHTML = '';
-    const d = this.data().d;
-    for (const dec of DECOR) {
-      const ok = dec.ok(), on = !!d[dec.id];
-      const b = el('button', 'item' + (on ? ' on' : '') + (ok ? '' : ' locked'));
-      b.setAttribute('aria-label', ok ? `${dec.name}, ${on ? 'in the pool. Tap to take it out' : 'tap to add'}` : `${dec.name}, locked: ${dec.need}`);
-      b.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${ok ? dec.svg : cutShape('M30 46h40v36H30z', '#d9eee5') + cutPath('M38 46V34a12 12 0 0 1 24 0v12', '#d9eee5', 4)}</svg>`;
-      b.appendChild(el('span', null, ok ? dec.name : dec.need));
-      b.addEventListener('click', () => {
-        if (!ok) { Sound.deny(); toast(dec.name, dec.need); return; }
-        if (on) delete d[dec.id];
-        else d[dec.id] = [0.15 + Math.random() * 0.7, 0.62 + Math.random() * 0.24];
-        Save.save(); Sound.ui(); this.renderDecos(); this.renderTray();
-      });
-      tray.appendChild(b);
-    }
-  },
-  drag(node, e) {
-    e.preventDefault();
-    const r = this.box.getBoundingClientRect(), id = node.dataset.id;
-    try { node.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }
-    node.classList.add('lifted');
-    const move = ev => {
-      const x = Math.max(0.05, Math.min(0.95, (ev.clientX - r.left) / r.width)), y = Math.max(0.12, Math.min(0.95, (ev.clientY - r.top) / r.height));
-      node.style.left = (x * 100) + '%'; node.style.top = (y * 100) + '%';
-      this.data().d[id] = [+x.toFixed(3), +y.toFixed(3)];
-    };
-    const up = () => { node.classList.remove('lifted'); node.removeEventListener('pointermove', move); node.removeEventListener('pointerup', up); node.removeEventListener('pointercancel', up); Save.save(); Haptic.tap(6); };
-    node.addEventListener('pointermove', move); node.addEventListener('pointerup', up); node.addEventListener('pointercancel', up);
-  },
-  draw(now) {
-    const cv = this.cv;
-    if (!cv) return;
-    const r = this.box.getBoundingClientRect();
-    if (!r.width) return;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
-    const ctx = this.ctx; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r.width, r.height);
-    const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 0.016; this.last = now;
-    const t = now / 1000, size = this.size(r), still = Save.data.settings.reduced;
-    // a few paper bubbles rise through the water
-    if (!this.bubbles) this.bubbles = Array.from({ length: 9 }, (_, i) => ({ x: Math.random(), y: Math.random(), r: 3 + Math.random() * 6, sp: 0.03 + Math.random() * 0.04, ph: i }));
-    for (const bb of this.bubbles) {
-      if (!still) { bb.y -= bb.sp * dt; if (bb.y < -0.05) { bb.y = 0.75; bb.x = Math.random(); } }
-      const bx = (bb.x + Math.sin(t * 1.3 + bb.ph) * 0.01) * r.width, by = bb.y * r.height;
-      ctx.beginPath(); ctx.arc(bx, by, bb.r, 0, 6.28); ctx.fillStyle = 'rgba(238,248,242,0.55)'; ctx.fill();
-      ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(23,48,51,0.5)'; ctx.stroke();
-    }
-    // friends drift toward a spot, linger, and choose another; they face the way they swim
-    for (const c of this.creatures) {
-      if (!still) {
-        const dx = c.tx - c.x, dy = c.ty - c.y, d = Math.hypot(dx, dy);
-        if (d < 0.02) { c.tx = 0.08 + Math.random() * 0.84; c.ty = 0.14 + Math.random() * 0.56; }
-        else { c.x += dx / d * c.sp * dt; c.y += dy / d * c.sp * dt; if (Math.abs(dx) > 0.01) c.face = dx > 0 ? 1 : -1; }
-      }
-      const hk = (now - c.hop) / 650;
-      let y = c.y * r.height + (still ? 0 : Math.sin(t * 1.4 + c.ph) * size * 0.06);
-      if (hk >= 0 && hk < 1) y -= Math.sin(hk * Math.PI) * size * 0.6;
-      const x = c.x * r.width, blink = ((t + c.seed * 0.77) % 4.6) < 0.14 ? 1 : 0;
-      Art.creature(ctx, x, y, size, { spec: c.spec }, { t: t + c.seed, dpr, gx: c.face * 1.6, gy: 0, blink, mood: hk >= 0 && hk < 1 ? 'happy' : 'idle', rot: Math.sin(t * 1.1 + c.ph) * 0.06 });
-      if (c.crown) { ctx.save(); ctx.translate(x, y); Art.crown(ctx, size * 0.4); ctx.restore(); }
-    }
-  },
-};
+].concat(EXTRA_DECOR);
+// the Pool itself (friends, the reef growing back, snacks and gifts) lives in life.js
 
 /* ---------------- app ---------------- */
 const backdrop = new Backdrop($('#bg'));
@@ -2165,12 +2264,14 @@ const App = {
     }
   },
 };
+view.rareRoll = x => Life.roll(x);
+view.lookFor = col => { const b = C.BLOOMLINGS[col]; return b ? Life.look(b.key) : null; };
 view.cb = {
   onSurgeSide: side => App.cur && App.cur.onSurge && App.cur.onSurge(side),
   onSurgeKey: () => App.cur && App.cur.toggleSurge && App.cur.toggleSurge(),
   onSurgeCancel: () => App.cur && App.cur.cancelSurge && App.cur.cancelSurge(),
   onSurgeAim: side => { HUD.tip(`Wave from the <b>${WORD[side].toLowerCase()}</b>. Lift to send`); Speak.say(`Wave from the ${side}. Enter to send.`); },
-  onBig: kind => { const s = C.SPECIALS.find(q => q.key === kind); announce(s ? s.name + '!' : kind, null, COMBO_COLOR[kind]); },
+  onBig: kind => { const s = C.SPECIALS.find(q => q.key === kind); announce(s ? s.name + '!' : kind, null, COMBO_COLOR[kind]); if (kind === 'whirlpool') Spectacle.onCombo('whirlpool'); },
   onMove: (p, d) => App.cur && App.cur.onMove(p, d),
   onStep: s => App.cur && App.cur.onStep(s),
   onTouch: () => { App.idleSince = performance.now(); },
@@ -2206,11 +2307,20 @@ view.cb = {
     else if (x.k === 'pearl') HUD.tip(OBSTACLE_TIPS.pearl);
   },
   onGuideMiss: (kind, aim) => App.cur && App.cur.onGuideMiss && App.cur.onGuideMiss(kind, aim),
-  onCombo: name => { const s = C.SPECIALS.find(q => q.key === name); announce(s ? s.name + '!' : name, null, COMBO_COLOR[name]); if (name === 'legendary') Haptic.tap([60, 40, 90]); },
+  onCombo: name => { const s = C.SPECIALS.find(q => q.key === name); announce(s ? s.name + '!' : name, null, COMBO_COLOR[name]); if (name === 'legendary') Haptic.tap([60, 40, 90]); Spectacle.onCombo(name); },
   onCascade: m => {
     if (App.firstChainPending) { App.firstChainPending = false; Telemetry.track('first_chain', { sec: +((performance.now() - App.chainT0) / 1000).toFixed(1) }); }
     Sound.swell(m);
-    if (m < 3) return; const w = CASCADE_WORDS[Math.min(m, 6)]; announce(w, 'Chain ×' + m, m >= 5 ? '#ff9cf0' : m >= 4 ? '#7dffb0' : '#5ff6ff'); },
+    Spectacle.onCascade(m);
+    if (m < 3) return; const w = CASCADE_WORDS[Math.min(m, 7)], T = Spectacle.tierFor(m); announce(w, 'Chain ×' + m, T ? T.col : '#5ff6ff'); },
+  // rare Bloomlings: one turns up (the first time, a tip says what to do), and one is cleared and swims home
+  onRareSeen: (v, col) => {
+    if (Save.data.tips.rare || !App.cur || App.cur.mode === 'tutorial') return;
+    Save.data.tips.rare = 1; Save.save();
+    const b = C.BLOOMLINGS[col], V = VARIANTS.find(x => x.key === v);
+    setTimeout(() => { if (!App.cur || !b || !V) return; HUD.tip(`A rare <b>${V.name} ${b.name}</b>! Clear it to bring it home`); Speak.say(`A rare ${V.name} ${b.name} is on the board. Clear it to bring it home.`); }, 900);
+  },
+  onRare: (v, col) => { if (!Replay.on && App.cur && App.cur.mode !== 'tutorial' && C.BLOOMLINGS[col]) Life.rescue(C.BLOOMLINGS[col].key, v); },
   onMade: m => { const k = SP_KEY[m.sp]; if (!Save.data.found[k]) announce(SP_NAME[m.sp] + '!', SP_SHORT[k], C.BLOOMLINGS[m.col] ? C.BLOOMLINGS[m.col].color : '#fff'); },
   onBlockedTap: () => App.cur && App.cur.onBlockedTap && App.cur.onBlockedTap(),
   // a chain reaction five waves deep: the board slows down, a paper wave sweeps the screen and the music swells
@@ -2267,7 +2377,7 @@ function wire() {
   });
 }
 
-window.__tide = { view, backdrop, App, Save, UI, Session, Tutorial, C, Telemetry, Cloud, Codes, Perf, mergeProgress, progressOf, Art, goBack, Demo, Share, refreshTitle, Challenge, Replay, Clip, Pool, Sound, HUD };
+window.__tide = { view, backdrop, App, Save, UI, Session, Tutorial, C, Telemetry, Cloud, Codes, Perf, mergeProgress, progressOf, Art, goBack, Demo, Share, refreshTitle, Challenge, Replay, Clip, Pool, Sound, HUD, Life, Spectacle, Seasons, SEAS, TRAILS, DECOR, applySea, friendCard, renderJournal };
 function frame(now) {
   requestAnimationFrame(frame);           // schedule first: one bad frame can never stop the game
   const raw = now - (frame.last || now);
@@ -2286,6 +2396,7 @@ function frame(now) {
       }
     } else if (UI.cur === 'title') Cast.draw(now);
     else if (UI.cur === 'pool') Pool.draw(now);
+    Spectacle.draw(now);
     if (App.bench) { App.bench.view.update(now); App.bench.view.draw(); if (App.bench) App.bench.tick(now); }
     Perf.check(now, Save.data.settings.graphics || 'auto', () => {
       applyLite(true);
@@ -2307,6 +2418,8 @@ function boot(hot) {
   applySettings();
   wire();
   Cast.init();
+  Spectacle.init();
+  applySea();
   UI.show('title');
   if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ save: Save.data }));
   window.__tide.onCloudMerge = () => {

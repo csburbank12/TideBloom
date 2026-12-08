@@ -399,6 +399,165 @@
     return new root.Tide.TideEngine(Object.assign({ seed: p.seed, palette: p.palette, layout: p.layout, specials: p.specials, moves: 1, noRefill: true }, extra || {}));
   }
 
+  /* ---------- One Move kit: every legal swipe a finger can make, scored exactly ----------
+     Shared by the puzzle generator (tools/onemove_gen.js) and the Daily One Move, which builds and solves its board on the device. */
+  const OM_N8 = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]];   // chains link corner to corner too
+  const OM_DIRV = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] };
+  function omAllMoves(e, cap) {
+    const out = [], seen = new Set();
+    let capped = false;
+    for (const gr of e.groups()) {
+      if (gr.cells.length < 3) continue;
+      const set = new Set(gr.cells.map(([r, c]) => r * 7 + c));
+      for (const [r0, c0] of gr.cells) {
+        const path = [r0 * 7 + c0], used = new Set(path);
+        const dfs = () => {
+          if (out.length > cap) { capped = true; return; }
+          // a 4+ walk that ends beside its start can also be closed into a Whirlpool
+          const closable = path.length >= 4 && (() => { const a = path[0], z = path[path.length - 1]; return Math.max(Math.abs(((a / 7) | 0) - ((z / 7) | 0)), Math.abs((a % 7) - (z % 7))) === 1; })();
+          for (const closed of (path.length >= 3 ? (closable ? [false, true] : [false]) : [])) {
+            const key = path.join(',') + (closed ? '@' : '');
+            if (!seen.has(key)) {
+              seen.add(key);
+              const p = path.map(k => [(k / 7) | 0, k % 7]);
+              if (closed) p.push(p[0]);
+              const last = p[p.length - 1], prev = p[p.length - 2];
+              const natural = root.Tide.naturalAims(p);
+              for (const d of Object.keys(OM_DIRV)) {
+                if (!natural.includes(d)) {
+                  const nr = last[0] + OM_DIRV[d][0], nc = last[1] + OM_DIRV[d][1];
+                  if (nr === prev[0] && nc === prev[1]) continue;      // a finger can't aim back over the previous tile
+                  if (e.canExtend(p, nr, nc)) continue;                // dragging that way would link the neighbour, not aim
+                }
+                out.push([p, d]);
+              }
+            }
+          }
+          if (path.length >= 12) return;
+          const k = path[path.length - 1], r = (k / 7) | 0, c = k % 7;
+          for (const [dr, dc] of OM_N8) {
+            const nr = r + dr, nc = c + dc;
+            if (nr < 0 || nc < 0 || nr > 6 || nc > 6) continue;
+            const nk = nr * 7 + nc;
+            if (!set.has(nk) || used.has(nk)) continue;
+            path.push(nk); used.add(nk); dfs(); path.pop(); used.delete(nk);
+          }
+        };
+        dfs();
+      }
+    }
+    return { moves: out, capped };
+  }
+  function omCountLeft(e) { let n = 0; for (const row of e.grid) for (const x of row) if (x) n++; return n; }
+  function omScoreAll(e, cap) {
+    const { moves, capped } = omAllMoves(e, cap || 250000);
+    const scored = [];
+    for (const [p, d] of moves) {
+      const c = e.clone();
+      const r = c.play(p, d);
+      if (r) scored.push({ p, d, s: r.gained, casc: r.cascades, trig: r.triggered.length, combo: r.combo, cleared: 49 - omCountLeft(c) });
+    }
+    return { scored, capped };
+  }
+  function omLayout(e) {
+    return e.grid.map(row => row.map(x => {
+      if (!x) return '.';
+      if (x.k === 'rock') return x.hp >= 3 ? 'K' : x.hp === 2 ? 'R' : 'r';
+      if (x.k === 'pearl') return 'p';
+      if (x.sp === 'prism') return 'w';
+      if (x.bub) return String.fromCharCode(65 + x.col);
+      return String(x.col);
+    }).join(''));
+  }
+  const OM_TIERS = [
+    { name: 'Shallows', count: 10, palette: [0, 1, 2, 3, 4], specials: [2, 3], kinds: ['rh', 'rv', 'pulse'], bubbles: [0, 0], rocks: [0, 0], ratio: 2.0, near: 6 },
+    { name: 'Currents', count: 10, palette: [0, 1, 2, 3, 4], specials: [3, 4], kinds: ['rh', 'rv', 'pulse', 'pulse', 'prism'], bubbles: [0, 4], rocks: [0, 0], ratio: 2.5, near: 4 },
+    { name: 'Abyss', count: 10, palette: [0, 1, 2, 3, 4, 5], specials: [3, 5], kinds: ['rh', 'rv', 'pulse', 'prism', 'lev'], bubbles: [0, 4], rocks: [0, 4], ratio: 3.0, near: 3 },
+  ];
+  function omCandidate(tier, seed) {
+    const { TideEngine } = root.Tide;
+    const rng = new RNG(seed ^ 0x9e3779b9);
+    const base = new TideEngine({ seed, palette: tier.palette, avoidP: 1 });
+    const cells = [];
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) cells.push([r, c]);
+    rng.shuffle(cells);
+    const nSp = tier.specials[0] + rng.int(tier.specials[1] - tier.specials[0] + 1);
+    const nB = tier.bubbles[0] + rng.int(tier.bubbles[1] - tier.bubbles[0] + 1);
+    const nR = tier.rocks[0] + rng.int(tier.rocks[1] - tier.rocks[0] + 1);
+    let i = 0;
+    const specials = [];
+    for (let k = 0; k < nSp; k++) {
+      const [r, c] = cells[i++]; const x = base.grid[r][c];
+      const sp = tier.kinds[rng.int(tier.kinds.length)];
+      if (sp === 'lev' && specials.some(s => s[2] === 'lev')) { k--; continue; }
+      x.sp = sp; if (sp === 'prism') x.col = -1;
+      specials.push([r, c, sp]);
+    }
+    for (let k = 0; k < nB; k++) { const [r, c] = cells[i++]; base.grid[r][c].bub = 1; }
+    for (let k = 0; k < nR; k++) { const [r, c] = cells[i++]; base.grid[r][c] = { id: 9000 + k, k: 'rock', col: -1, sp: null, bub: 0, hp: 1 + rng.int(2) }; }
+    const layout = omLayout(base);
+    const sps = specials.filter(([r, c, sp]) => sp !== 'prism').map(([r, c, sp]) => ({ r, c, sp }));
+    return { layout, sps, specials };
+  }
+  const omPct = (a, p) => a[Math.min(a.length - 1, Math.floor(p * a.length))];
+  const omR10 = v => Math.max(10, Math.round(v / 10) * 10);
+  // judges a scored board: is there one swipe clearly better than the obvious ones? Returns par, stars and the best swipe, or null
+  function omJudge(tier, scored, capped) {
+    if (capped || scored.length < 40) return null;
+    const ss = scored.map(x => x.s).sort((a, b) => a - b);
+    const best = scored.reduce((a, b) => b.s > a.s ? b : a);
+    const par = best.s, p90 = omPct(ss, 0.9), p75 = omPct(ss, 0.75);
+    const near = scored.filter(x => x.s >= par * 0.95).length;
+    const ratio = par / Math.max(1, p90);
+    if (ratio < tier.ratio || near > tier.near || best.p.length > 8 || (best.casc < 1 && best.trig < 1)) return null;
+    return { par, stars: [omR10(Math.max(p75, par * 0.3)), omR10(par * 0.65), omR10(par * 0.95)], sol: { path: best.p, dir: best.d }, moves: scored.length, ratio, near, best };
+  }
+
+  /* ---------- Daily One Move: one board a day, the same for everyone, solved on the device ----------
+     The week climbs like a crossword: Monday and Tuesday in the Shallows, midweek and Sunday in the Currents,
+     Friday and Saturday in the Abyss. Boards are numbered from the first day, 7 December 2026. */
+  const OMD_EPOCH = '2026-12-07';
+  const OMD_TIER_BY_DAY = [1, 0, 0, 1, 1, 2, 2];   // Sunday first, as Date.getDay() counts
+  // which attempt each day's search stops at, from the first day on: only a shortcut, so phones score one board
+  // instead of several. A day past the end of the table, or a stale entry, is simply searched (same answer).
+  const OMD_HINTS = /*OMDHINTS*/'2,0,7,5,6,3,2,2,0,5,0,f,b,1,2,1,8,3,l,b,2,1,0,3,2,9,5,2,0,0,0,2,1,11,b,1,0,3,0,8,2,3,0,1,3,1,6,l,2,0,0,b,5,a,7,2,0,6,c,0,m,e,2,0,1,3,0,8,2,4,0,0,3,5,c,6,5,0,0,1,4,2,e,1,0,6,1,3,v,8,1,1,0,0,2,r,7,1,1,0,1,3,1,2,2,1,3,5,1,s,c,3,2,4,6,5,7,1,2,1,1,0,3,0,12,8,0,0,3,0,k,j,a,0,0,0,d,a,i,0,0,1,p,2,9,4,6,0,3,2,0,3,0,b,0,0,2,0,4,4,2,0,0,1,2,c,6,0,2,0,6,0,3,x,b,3,0,0,1,s,l,1,0,2,3,7,j,h,5,0,1,9,7,g,f,b,0,1,0,1,6,0,5,0,1,9,3,b,0,0,2,0,0,4,8,h,1,0,1,7,1,4,7,5,1,0,1,4,d,7,b,2,0,1,5,u,h,0,0,0,1,d,3,a,0,0,0,0,2,s,b,6,1,0,5,4,1l,l,2,1,0,0,0,9,5,3,0,0,8,1,d,3,0,0,3,2,5,m,x,4,2,0,2,6,0,g,0,1,2,3,2,10,9,1,0,0,1,2,p,2,7,2,0,c,2,7,0,4,1,0,5,4,7,11,e,0,0,4,b,5,0,1,0,3,1,0,n,e,0,0,3,3,0,5,2,1,0,2,0,0,2,0,4,0,2,2,0,0,2,0,0,5,5,1,5,1,b,0,1,8,7,b,q,1,1,0,2,d,2,1x,1,3,0,1,c,0,8,6,0,0,0,0,3,i,1,1,0,4,2,e,q,0,3,4,1,1,f,y,b,0,0,1,0,2,6,5,1,0,a,1,0,4,2,0,0,5,1,9,0,1,1,0,1,0,1,1,0,0,1,3,a,6,e,f,1,1,1,1,3,3,0,2,0,9,4,u,8,0,0,1,1,2,q,1e,0,2,1,2,5,1,v,7,0,3,1,0,1,8,3,1,0,0,6,5,8,1,2,2,1,2,9,p,0,2,0,e,0,1g,6,3,0,0,0,3,2,l,2,0,0,3,0,2,i,7,3,0,3,2,5,2,3,3,1,4,2,e,d,2,0,1,0,6,b,0,1,0,0,2,9,2,d,8,0,0,7,c,7,1,4,0,0,0,4,v,t,0,1,5,1,2,6,5,0,0,0,3,1,p,b,7,0,0,8,0,7,u,1,1,1,6,0,5,3,1,0,0,9,1,b,9,0,3,1,2,1,h,d,f,0,0,9,4,f,9,4,0,0,c,4,k,1,5,0,0,2,1,6,9,0,2,0,4,8,8,3,0,0,1,6,2,f,j,2,0,0,5,2,1,6,6,0,2,8,3,5,1,8,2,1,5,1,7,6,2,0,1,5,k,0,5,3,0,0,4,3,6,5,7,0,1,7,f,1,4,4,1,0,5,1,u,i,4,2,1,7,0,4,0,9,1,1,0,0,0,4,5,1,0,5,2,n,m,0,1,0,i,0,7,3,0,0,8,0,0,2,7,0,1,0,1,4,15,5,2,1,1,9,9,9,3,1,0,2,0,b,b,8,6,1,0,9,2,5,y,8,0,0,1,1,4,5,5,0,1,2,0,a,5,6,0,1,5,0,18,h,a,1,0,5,3,5,6,2,0,4,1,5,l,3,1,0,1,5,0,7,0,4,0,0,3,1,4,8,2,1,3,3,1,1,2,0,0,0,0,0,b,4,g,2,0,1,3,6,a,b,0,2,0,0,11,1,1,0,2,6,1,m,1,3,0,0,9,0,y,4,7,2,1,6,1,0,d,2,0,0,4,2,7,q,2,5,0,2,7,1,0,7,1,1,4,b,5,d,3,6,2,2,4,3,m,i,0,1,5,0,7,5,3,0,0,4,a,5,1b,2,0,0,3,2,3,0,8,1,1,4,8,4,0,2,0,0,0,0,7,g,3,0,2,0,4,4,i,0,0,0,0,1,1,c,4,0,0,9,5,4,5,0,0,0,4,3,2,r,6,0,0,0,3,14,1,3,0,0,4,3,4,8,1,0,0,0,0,9,r,0,3,0,e,0,1,3,0,2,1,0,3,2,9,0,1,0,a,1,p,8,3,0,0,5,3,1,d,3,1,0,5,1,3,0,0,0,0,1,1,d,4,3,0,0,4,2,m,1u,b,0,0,2,1,6,1,7,0,0,a,2,19,d,2,1,5,0,2,3,7,1,5,1,2,3,0,e,5,2,0,3,a,e,2,3,1,1,0,5,c,1,0,0,0,2,6,2,3,0,0,1,0,1,8,0,6,0,0,2,0,u,d,4,0,3,6,0,1,2,0,0,0,0,6,j,1,1,0,4,0,5,3,2,6,0,1,0,a,0,a,2,0,0,d,2,1,8,2,1,0,0,1,6,u,4,2,0,0,0,f,1,4,0,1,9,1,1a,0,1,0,3,1,4,f,8,3,0,0,2,b,3,6,2,1,0,0,7,a,9,2,1,2,c,1,7,h,0,1,1,3,3,0,3,1,0,0,3,2,d,b,4,0,1,1,1,d,3,1,1,1,1,5,d,7,4,6,0,1,2,14,2,2,0,1,6,a,2,e,3,4,2,2,2,a,d,1,1,4,3,0,h,j,0,0,0,k'/*ENDOMDHINTS*/;
+  function omdNumber(dateKey) { return 1 + Math.round((parseKey(dateKey) - parseKey(OMD_EPOCH)) / 86400000); }
+  function omdTier(dateKey) { return OMD_TIER_BY_DAY[parseKey(dateKey).getDay()]; }
+  function omdBuild(tierIx, seed) {
+    const tier = OM_TIERS[tierIx], cand = omCandidate(tier, seed);
+    return { tier: tierIx, seed, palette: tier.palette.slice(), layout: cand.layout, specials: cand.sps };
+  }
+  function omdTry(dateKey, k) {
+    const ti = omdTier(dateKey), seed = hashString(`reefturn-omd-${dateKey}-${k}`);
+    const P = omdBuild(ti, seed), e = oneMoveEngine(P);
+    if (e.findRuns().length || !e.hasValidMove()) return null;
+    const { scored, capped } = omScoreAll(e, 60000);
+    const j = omJudge(OM_TIERS[ti], scored, capped);
+    return j ? Object.assign(P, { par: j.par, stars: j.stars, sol: j.sol, k }) : null;
+  }
+  const omdCache = {};
+  function dailyOneMove(dateKey) {
+    if (omdCache[dateKey]) return omdCache[dateKey];
+    const n = omdNumber(dateKey), entry = n >= 1 && OMD_HINTS ? OMD_HINTS.split(',')[n - 1] : '';
+    const hint = /^[0-9a-z]{1,2}$/.test(entry || '') ? parseInt(entry, 36) : NaN;
+    let P = null;
+    if (hint >= 0) P = omdTry(dateKey, hint);
+    for (let k = 0; !P && k < 600; k++) P = omdTry(dateKey, k);
+    if (!P) {   // never seen in practice: fall back to the first playable board of the day, with par from the full search
+      for (let k = 600; !P; k++) {
+        const ti = omdTier(dateKey), Q = omdBuild(ti, hashString(`reefturn-omd-${dateKey}-${k}`)), e = oneMoveEngine(Q);
+        if (e.findRuns().length || !e.hasValidMove()) continue;
+        const { scored } = omScoreAll(e, 60000);
+        if (!scored.length) continue;
+        const best = scored.reduce((a, b) => b.s > a.s ? b : a), ss = scored.map(x => x.s).sort((a, b) => a - b);
+        P = Object.assign(Q, { par: best.s, stars: [omR10(Math.max(omPct(ss, 0.75), best.s * 0.3)), omR10(best.s * 0.65), omR10(best.s * 0.95)], sol: { path: best.p, dir: best.d }, k });
+      }
+    }
+    P.date = dateKey; P.number = n; P.daily = true;
+    omdCache[dateKey] = P;
+    return P;
+  }
+
   /* Endless: the deeper you dive, the more the sea pushes back */
   const ENDLESS = { palette: [0, 1, 2, 3, 4], moves: 30, depthEvery: 5000 };
   function endlessDepth(score) { return 1 + Math.floor(score / ENDLESS.depthEvery); }
@@ -412,7 +571,7 @@
 
   // identifies this set of One Move boards, so progress saved against an older set is not shown on new boards
   const ONE_MOVE_SET = 'om' + hashString(ONE_MOVE.map(p => p.seed).join(',')).toString(36);
-  root.TideContent = { TWISTS, WEEKLY_MOVES, weekNumber, weeklyConfig, weeklyEngine, masteryFor, masteryMet, weekKey, weekDays, dailyPearls, PEARL_DAYS, ONE_MOVE_SET, BLOOMLINGS, CAST, CLASSIC, castKeys, setCast, WORLDS, GUARDIANS, SPECIALS, RECIPES, LEVEL_COUNT, SURGE_FROM, LOOP_LESSON, buildLevel, engineFor, dailyConfig, localDateKey, ENDLESS, endlessDepth, endlessTune, ONE_MOVE, ONE_MOVE_TIERS, oneMoveEngine, setCal: c => { for (let i = 0; i < c.length; i++) (CAL_OVERRIDE[i] = c[i]); } };
+  root.TideContent = { OM_TIERS, omAllMoves, omScoreAll, omCandidate, omLayout, omJudge, OMD_EPOCH, omdNumber, omdTier, omdTry, dailyOneMove, TWISTS, WEEKLY_MOVES, weekNumber, weeklyConfig, weeklyEngine, masteryFor, masteryMet, weekKey, weekDays, dailyPearls, PEARL_DAYS, ONE_MOVE_SET, BLOOMLINGS, CAST, CLASSIC, castKeys, setCast, WORLDS, GUARDIANS, SPECIALS, RECIPES, LEVEL_COUNT, SURGE_FROM, LOOP_LESSON, buildLevel, engineFor, dailyConfig, localDateKey, ENDLESS, endlessDepth, endlessTune, ONE_MOVE, ONE_MOVE_TIERS, oneMoveEngine, setCal: c => { for (let i = 0; i < c.length; i++) (CAL_OVERRIDE[i] = c[i]); } };
   const CAL_OVERRIDE = [];
   // allow tools to inject calibration without editing the file
   const _build = buildLevel;

@@ -149,6 +149,21 @@ const Sound = (() => {
     win() { [0, 2, 4, 5, 7, 9, 10].forEach((k, i) => tone(note(7 + k), { type: 'triangle', dur: 0.5, vol: 0.14, delay: i * 0.09, fm: 2 })); },
     star(i) { tone(note(12 + i * 2), { type: 'sine', dur: 0.45, vol: 0.18, fm: 3 }); tone(note(17 + i * 2), { type: 'sine', dur: 0.3, vol: 0.08, delay: 0.05 }); },
     lose() { [4, 3, 1, 0].forEach((k, i) => tone(note(5 + k), { type: 'sine', dur: 0.5, vol: 0.12, delay: i * 0.16 })); },
+    // the biggest chain reactions: 3 is a Tsunami (a boom and a climbing brass-like run), 4 a Maelstrom (a falling swirl that opens into a chord)
+    fanfare(level) {
+      if (!ctx) return;
+      if (level >= 4) {
+        noise({ f0: 4200, f1: 160, dur: 1.2, vol: 0.22, q: 2.4 });
+        tone(55, { type: 'sine', dur: 1.8, vol: 0.4, slide: 0.7, verb: false, delay: 0.6 });
+        [0, 4, 7, 11, 14, 19].forEach((k, i) => tone(130.81 * Math.pow(2, k / 12), { type: 'triangle', dur: 1.6, vol: 0.1, delay: 0.9 + i * 0.05, fm: 1.5 }));
+        for (let i = 0; i < 8; i++) tone(note(20 - i), { type: 'sine', dur: 0.3, vol: 0.07, delay: i * 0.08 });
+        return;
+      }
+      tone(62, { type: 'sine', dur: 1.2, vol: 0.42, slide: 0.55, verb: false });
+      noise({ f0: 120, f1: 3800, dur: 0.9, vol: 0.18, q: 0.7 });
+      [0, 4, 7, 12, 16].forEach((k, i) => tone(196 * Math.pow(2, k / 12), { type: 'sawtooth', dur: 0.32, vol: 0.05, delay: 0.12 + i * 0.09 }));
+      [0, 4, 7, 12].forEach(k => tone(392 * Math.pow(2, k / 12), { type: 'triangle', dur: 1.2, vol: 0.07, delay: 0.6, fm: 2 }));
+    },
   };
 
   /* Generative ambient score: slow pad chords + sparse bell notes */

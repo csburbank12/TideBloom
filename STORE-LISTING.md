@@ -7,8 +7,8 @@
 **Short description (Play, 80 chars max):** Draw chains of glowing sea creatures, then choose which way the tide falls.
 
 **Promotional text (App Store, 170 chars max):**
-Draw a chain, pick the tide, and one swipe sets off cascade after cascade. A new Weekly Twist every Monday,
-challenges for friends, no ads, nothing to buy.
+One board for the whole world every day, and one swipe to read it. Grow your reef back, find rare Bloomlings
+and challenge friends. No ads, nothing to buy.
 
 **Description:**
 Reefturn™ is a calm, clever puzzle game set in a hand-cut paper tide pool.
@@ -24,18 +24,22 @@ cascade after cascade.
 • Set off three cascades to leave an Urchin behind, which fires along both diagonals
 • Fill the Surge meter, then send a Tide Surge crashing in from any side
 • Fourteen specials and combos to discover, from the Compass Rose to the Legendary Tide
-• One Move: thirty puzzles with one swipe each. Can you find the best tide?
+• The Daily One Move: the same board for everyone, every day, and one swipe to read it. Share your score as a link that challenges a friend to beat it on the same board
+• One Move: thirty more puzzles with one swipe each. Can you find the best tide?
 • Endless dives, a fresh Daily Tide every day, and Zen mode for no goals and no limits
 • A Weekly Twist every Monday: one board for everyone with one rule turned around. The tide flows backwards, cascades score double, only three kinds of Bloomling…
 • Challenge a friend: send a link that opens the exact board you played, with your score to beat
 • Every level has an optional mastery goal for players who want more than three stars
-• Your tide pool: every Bloomling you meet comes to live there, and you decorate it with things you earn
-• Huge chain reactions slow into a Tidal Wave, and you can watch your best move of each game again
+• Your tide pool: every Bloomling you meet comes to live there, each with a personality of its own. Say hello, drop them a snack, and grow closer until they bring you gifts and keepsakes
+• Grow the reef back: everything you do out there brings sea grass, coral, fish and the glowing Reefheart back to your pool
+• Rare Bloomlings: now and then a Shimmer, Glowfin or Aurora Bloomling turns up on the board. Clear it and it comes home wearing that look
+• Huge chain reactions build from a Surge to a Tidal Wave, a Tsunami and a Maelstrom, with paper confetti, a school of fish and a whale breaching behind the board. Watch your best move again, or keep it as a clip
+• Collect seas, seasonal reefs, swipe trails and decorations, all earned by playing
 • Finish three Daily Tides in a week to earn a pearl. Miss a day and you lose nothing
 • Share a Daily Tide or One Move result with a friend, as words or a picture card
 • A journal of Bloomlings and specials to discover
 • Learn by watching: every new idea comes with a tiny animated demo, not a wall of text
-• Colour-blind symbols, keyboard play, screen-reader announcements and reduced motion
+• Colour-blind symbols, keyboard play, screen-reader announcements and reduced motion (big moments glow in place instead of moving)
 • Plays offline. No ads, no lives, no energy timers, no purchases
 
 Reefturn™ is a trademark of Chris Burbank.

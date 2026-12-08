@@ -41,6 +41,9 @@ If you can sit beside a few testers, you will learn more from them than from eve
 | Specials | Smiles at the first Ripple, tries to make another | Ignores the coach card, never makes one on purpose |
 | Losing | "Let me try that again" | Puts the phone down after the first loss |
 | After 10 minutes | Asks how many levels there are | Asks how long this takes |
+| The tide pool | Taps friends to hear them talk, drops snacks, names a favourite | Opens it once and never again |
+| A rare Bloomling | Goes out of their way to clear the gold-ringed one | Doesn't notice it, or doesn't know why it mattered |
+| A Tsunami or Maelstrom | Reacts out loud, watches the replay | Looks away, or says it was too much |
 
 Write down anything they say out loud. Afterwards ask: "What did your last swipe do?" If they can't answer, the tutorial needs work, not the levels.
 
@@ -56,6 +59,9 @@ These are our own targets for a small indie launch, set above the industry media
 | Come back the next day, unprompted | 30% or more | Testers' reports from day 2 (or analytics, if you turn it on) |
 | Try a second mode after a few levels | 25% or more | Playtest report: `mode_start` events |
 | Crashes or stuck screens | none | Device check reports, testers' messages |
+| Play the Daily One Move on day 2 | 40% or more | Playtest report: Daily One Move days played |
+| Share or challenge from the Daily One Move | 15% or more | Playtest report: Daily One Move shares |
+| Visit the tide pool on day 2 | 30% or more | Playtest report: gifts opened |
 
 If one early level makes many people quit, look at it on its own before changing anything else.
 

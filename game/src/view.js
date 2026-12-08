@@ -44,12 +44,17 @@ class Backdrop {
     this.cv.width = Math.round(this.W * d); this.cv.height = Math.round(this.H * d);
     this.paper = null;
   }
+  // a sea you've chosen (Journal, Style) replaces each world's paper everywhere except Adventure levels (seaSkip)
   setWorld(w) {
-    const to = PAPER[w.key] || PAPER.coral;
+    this.world = w;
+    const sea = this.sea && !this.seaSkip ? this.sea : null;
+    const to = sea ? sea.pal : (PAPER[w.key] || PAPER.coral), fx = sea ? sea.fx || null : null;
+    if (fx !== this.fx) { this.fx = fx; this.paper = null; this.fxState = {}; }
     if (to === this.target || (!this.target && to.every((c, i) => c === this.pal[i]))) return;
     if (this.reduced) { this.pal = to.slice(); this.target = null; this.paper = null; return; }
     this.from = this.pal.slice(); this.target = to; this.fade = 0;
   }
+  reapply() { if (this.world) { const w = this.world; this.target = null; this.setWorld(w); } }
   mix(a, b, t) {
     const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
     const ch = (p, s) => (p >> s) & 255;
@@ -85,6 +90,7 @@ class Backdrop {
     const layers = [[H * 0.6, 14, 0.011, 1.3, P[2]], [H * 0.72, 12, 0.014, 2.6, P[3]], [H * 0.85, 10, 0.017, 4.1, P[4]]];
     layers.forEach(([y0, amp, f, ph, col], i) => {
       ctx.shadowColor = 'transparent'; kelp(y0 + 30, this.mix(col, '#0a1f22', 0.18), Math.ceil(W / (120 + i * 40)));
+      if (i === 0 && this.fx && typeof SeaFX !== 'undefined') { ctx.save(); SeaFX.still(ctx, W, H, this.fx, rnd, P); ctx.restore(); }
       ctx.shadowColor = 'rgba(8,30,32,0.32)';
       torn(y0, amp, f, ph); ctx.fillStyle = col; ctx.fill();
     });
@@ -140,6 +146,7 @@ class Backdrop {
       ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(23,48,51,0.45)'; ctx.stroke();
       ctx.beginPath(); ctx.arc(x - b.r * 0.32, y - b.r * 0.32, b.r * 0.24, 0, 6.28); ctx.fillStyle = 'rgba(255,255,255,0.8)'; ctx.fill();
     }
+    if (this.fx && typeof SeaFX !== 'undefined') SeaFX.live(ctx, W, H, t, dt, this.fx, this.reduced || this.lite && this.fx === 'glow', this.fxState || (this.fxState = {}));
   }
 }
 
@@ -157,6 +164,8 @@ class BoardView {
     this.engine = null; this.T = 48; this.M = 18; this.S = 336; this.dpr = 1;
     this.speed = 1; this.lastReal = 0; this.pv = null; this.pvKey = ''; this.lurch = null; this.gate = null; this.sweptMove = false;
     this.lite = false; this.dprCap = 2; this.kbFocus = false; this.kbPath = false; this.cursor = [3, 3]; this.stepReal = 0;
+    // rares: rareRoll(x) may mark a new Bloomling rare (only while raresOn); lookFor(col) gives the look a friend wears
+    this.rareRoll = null; this.raresOn = false; this.lookFor = null; this.freezeUntil = 0; this.fxAt = 0; this.tfx = [];
     this.bindInput();
     this.bindKeys();
   }
@@ -187,7 +196,7 @@ class BoardView {
     this.engine = engine; this.contrary = !!engine.contrary;
     this.onDone = null; this.speed = 1; this.pv = null; this.pvKey = ''; this.lurch = null; this.gate = null;
     this.blockUntil = intro && !this.reduced ? performance.now() + 450 : 0;
-    this.sprites.clear(); this.ghosts = []; this.parts = []; this.rings = []; this.beams = []; this.rays = []; this.texts = []; this.waves = []; this.vortices = [];
+    this.sprites.clear(); this.ghosts = []; this.parts = []; this.rings = []; this.beams = []; this.rays = []; this.texts = []; this.waves = []; this.vortices = []; this.tfx = []; this.freezeUntil = 0;
     this.surgeArmed = false; this.surgeSide = null; this.surgePress = false;
     this.events = []; this.queue = []; this.cur = null; this.locked = false;
     this.path = []; this.dragging = false; this.hint = null;
@@ -206,9 +215,11 @@ class BoardView {
   }
   mkSprite(x, r, c) {
     const sp = { id: x.id, d: Object.assign({}, x), r, c, anim: null, sel: 0, land: null, born: 0, hit: 0, phase: Math.random() * 6.28, blinkAt: this.now + 1500 + Math.random() * 4000, blinkT: -1 };
+    if (this.raresOn && this.rareRoll && x.k === 'c') { sp.rare = this.rareRoll(x); if (sp.rare && this.cb.onRareSeen) this.cb.onRareSeen(sp.rare, x.col); }
     this.sprites.set(x.id, sp);
     return sp;
   }
+  lookOf(sp) { return sp.rare || (this.lookFor && sp.d.k === 'c' && sp.d.col >= 0 ? this.lookFor(sp.d.col) : null); }
   sync(snap) {
     const seen = new Set();
     for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
@@ -227,7 +238,7 @@ class BoardView {
   /* ---------- step playback ---------- */
   at(ms, fn) { this.events.push({ t: this.now + ms, fn }); }
   play(steps, done) {
-    this.tidal = false;
+    this.tidal = false; this.playId = (this.playId || 0) + 1;
     this.locked = true; this.sweptMove = false; this.queue = steps.slice(); this.onDone = done; this.next();
   }
   next() {
@@ -390,7 +401,14 @@ class BoardView {
     const x = this.cx(c.c), y = this.cy(c.r);
     if (sp) {
       this.sprites.delete(c.id);
-      this.ghosts.push({ d: sp.d, x, y, t0: this.now, dur: c.k === 'rock' ? 320 : 240, kind: c.k === 'rock' ? 'rock' : 'pop' });
+      this.ghosts.push({ d: sp.d, x, y, t0: this.now, dur: c.k === 'rock' ? 320 : sp.rare ? 520 : 240, kind: c.k === 'rock' ? 'rock' : 'pop', look: this.lookOf(sp) });
+      if (sp.rare) {
+        // a rare one is rescued: it rises in a ring of gold and swims home
+        this.burst(x, y, '#ffe58a', 22, 1.6, 'spark');
+        this.rings.push({ x, y, t0: this.now, dur: 700, r0: this.T * 0.3, r1: this.T * 1.6, color: '#ffd84d', w: 6 });
+        this.texts.push({ x, y: y - this.T * 0.6, text: 'Rare!', t0: this.now, dur: 1100, size: this.T * 0.42, color: '#ffe58a' });
+        if (this.cb.onRare) this.cb.onRare(sp.rare, sp.d.col);
+      }
     }
     if (c.k === 'rock') { this.burst(x, y, '#9fb0cc', 14, 1.3, 'shard'); Sound.crack(); return; }
     const col = this.colorOf(c.col);
@@ -737,7 +755,7 @@ class BoardView {
   update(real) {
     const rdt = this.lastReal ? Math.min(100, real - this.lastReal) : 16;
     this.lastReal = real;
-    const dt = rdt * this.speed;
+    const dt = real < this.freezeUntil ? 0 : rdt * this.speed;
     this.now += dt;
     const now = this.now;
     if (this.events.length) {
@@ -760,6 +778,14 @@ class BoardView {
       if (p.kind === 'bubble') { p.vy -= 0.0004 * dt; p.vx *= 0.98; } else { p.vx *= 0.985; p.vy *= 0.985; p.vy += 0.00012 * dt; }
     }
     this.parts = this.parts.filter(p => p.life < p.max);
+    // some trails shed things from the tip of the swipe: bubbles, ink, hearts, sparks, snow, petals, leaves
+    if (this.dragging && this.trail && this.trail.fx && !this.reduced && this.path.length && real - this.fxAt > (this.lite ? 90 : 45)) {
+      this.fxAt = real;
+      const tip = this.ptr || { x: this.cx(this.path[this.path.length - 1][1]), y: this.cy(this.path[this.path.length - 1][0]) };
+      if (this.tfx.length < 80) this.tfx.push({ x: tip.x + (Math.random() - 0.5) * this.T * 0.3, y: tip.y + (Math.random() - 0.5) * this.T * 0.3, vx: (Math.random() - 0.5) * 0.02, vy: -0.01 - Math.random() * 0.02, life: 0, max: 700 + Math.random() * 400, kind: this.trail.fx, col: this.trail.colors[Math.floor(Math.random() * this.trail.colors.length)], rot: Math.random() * 6.28 });
+    }
+    for (const p of this.tfx) { p.life += rdt; p.x += p.vx * rdt; p.y += p.vy * rdt * (p.kind === 'snow' || p.kind === 'petal' || p.kind === 'leaf' ? -0.8 : 1); p.rot += 0.004 * rdt; }
+    this.tfx = this.tfx.filter(p => p.life < p.max);
     this.ghosts = this.ghosts.filter(g => now - g.t0 < g.dur);
     this.rings = this.rings.filter(g => now - g.t0 < g.dur);
     this.beams = this.beams.filter(g => now - g.t0 < g.dur);
@@ -855,10 +881,11 @@ class BoardView {
         ctx.globalAlpha = 1 - p; ctx.drawImage(spr, g.x - s / 2, g.y - s / 2, s, s); ctx.globalAlpha = 1;
       } else {
         const sc = p < 0.35 ? 1 + p * 0.8 : (1.28) * (1 - (p - 0.35) / 0.65);
-        Art.creature(ctx, g.x, g.y, T, g.d, { t, scale: Math.max(0.01, sc), alpha: 1 - p * 0.6, mood: 'happy', dpr: this.dpr });
+        Art.creature(ctx, g.x, g.y, T, g.d, { t, scale: Math.max(0.01, sc), alpha: 1 - p * 0.6, mood: 'happy', dpr: this.dpr, look: g.look });
       }
     }
     ctx.restore();
+    if (this.tfx.length) this.drawTrailFx(ctx);
     this.drawPath(ctx, t);
     if (this.kbFocus && !this.locked) this.drawCursor(ctx, t);
     this.drawFx(ctx, t);
@@ -976,7 +1003,7 @@ class BoardView {
       let dd = d;
       if (sp.sel > 0.5 && this.dragging && this.aim && (d.sp === 'rh' || d.sp === 'rv')) dd = Object.assign({}, d, { sp: (this.aim === 'left' || this.aim === 'right') ? 'rh' : 'rv' });
       if (pvBlast) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.22 + 0.12 * Math.sin(t * 10); ctx.fillStyle = '#ffffff'; this.roundRect(x - T * 0.46, y - T * 0.46, T * 0.92, T * 0.92, T * 0.2); ctx.fill(); ctx.restore(); }
-      Art.creature(ctx, x, y + bob, T, dd, { t: t + sp.phase, gx: gaze[0] * gscale, gy: gaze[1] * gscale, blink, mood, scale, sx, sy, alpha, dpr: this.dpr });
+      Art.creature(ctx, x, y + bob, T, dd, { t: t + sp.phase, gx: gaze[0] * gscale, gy: gaze[1] * gscale, blink, mood, scale, sx, sy, alpha, dpr: this.dpr, look: this.lookOf(sp), rare: !!sp.rare, soft: !sp.rare });
       if (d.bub) Art.bubble(ctx, x, y + bob, T, t + sp.phase);
       if (pvChain) {
         // first link of the chain glows bold; later links are a quieter echo
@@ -1050,6 +1077,24 @@ class BoardView {
       ctx.beginPath(); ctx.arc(bx, by, T * 0.2, 0, 6.28); ctx.fillStyle = sp === 'loop' ? '#5ff6ff' : sp ? '#ffd84d' : '#ffffff'; ctx.fill();
       ctx.lineWidth = 2; ctx.strokeStyle = '#173033'; ctx.stroke();
       ctx.fillStyle = '#1a1033'; ctx.fillText(String(n), bx, by + 1);
+    }
+    ctx.restore();
+  }
+  drawTrailFx(ctx) {
+    const T = this.T;
+    ctx.save(); ctx.lineJoin = 'round';
+    for (const p of this.tfx) {
+      const a = 1 - p.life / p.max, s = T * 0.09 * (0.7 + a * 0.5);
+      ctx.globalAlpha = a; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+      ctx.fillStyle = p.col; ctx.strokeStyle = '#173033'; ctx.lineWidth = 1.5;
+      if (p.kind === 'bubble') { ctx.beginPath(); ctx.arc(0, 0, s, 0, 6.28); ctx.fillStyle = 'rgba(232,251,255,0.35)'; ctx.fill(); ctx.strokeStyle = p.col; ctx.lineWidth = 2; ctx.stroke(); }
+      else if (p.kind === 'ink') { ctx.beginPath(); ctx.arc(0, 0, s * 1.1, 0, 6.28); ctx.arc(s * 0.9, s * 0.5, s * 0.5, 0, 6.28); ctx.fill(); }
+      else if (p.kind === 'heart') { ctx.beginPath(); ctx.moveTo(0, s); ctx.bezierCurveTo(-s * 1.6, -s * 0.1, -s * 0.7, -s * 1.3, 0, -s * 0.5); ctx.bezierCurveTo(s * 0.7, -s * 1.3, s * 1.6, -s * 0.1, 0, s); ctx.fill(); ctx.stroke(); }
+      else if (p.kind === 'spark') { Art.sparkle(ctx, 0, 0, s * 1.5); }
+      else if (p.kind === 'snow') { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, s * 0.8, 0, 6.28); ctx.fill(); ctx.stroke(); }
+      else if (p.kind === 'petal') { ctx.beginPath(); ctx.ellipse(0, 0, s * 1.3, s * 0.7, 0, 0, 6.28); ctx.fill(); ctx.stroke(); }
+      else if (p.kind === 'leaf') { ctx.beginPath(); ctx.moveTo(-s * 1.4, 0); ctx.quadraticCurveTo(0, -s, s * 1.4, 0); ctx.quadraticCurveTo(0, s, -s * 1.4, 0); ctx.fill(); ctx.stroke(); }
+      ctx.restore();
     }
     ctx.restore();
   }
