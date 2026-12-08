@@ -527,6 +527,7 @@ const HUD = {
   setup(sess) {
     this.sess = sess;
     const g = $('#hud-goals'); g.innerHTML = '';
+    g.classList.toggle('many', sess.mode === 'adventure' && sess.engine.goals.length >= 4);
     this.goalEls = [];
     const e = sess.engine;
     $('#hud-title').textContent = sess.title();
@@ -534,7 +535,7 @@ const HUD = {
     $('#hud-score').classList.toggle('hidden', sess.mode === 'tutorial');
     $('#hud-moves').classList.toggle('hidden', sess.mode === 'tutorial');
     $('#hud-goals').classList.toggle('hidden', sess.mode === 'tutorial');
-    document.querySelector('.plate').style.paddingBottom = sess.mode === 'tutorial' ? '0' : '';
+    $('#hud-bar').classList.toggle('hidden', sess.mode === 'tutorial');
     this.infoEl = null;
     $('#hud-score').textContent = fmt(e.score);
     if (sess.mode === 'tutorial') { /* no goals */ }

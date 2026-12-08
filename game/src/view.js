@@ -174,7 +174,9 @@ class BoardView {
   resize() {
     // the board fills the stage (minus the tide footer); the canvas overhangs it so arrows and sparks never clip
     const stage = this.wrap.parentElement, foot = stage.querySelector('.foot');
-    const availW = stage.clientWidth - 20, availH = stage.clientHeight - (foot ? foot.offsetHeight : 0) - 26;
+    // the paper rim (and its ink outline) is drawn outside the board, so only the width it needs is kept free
+    const rimW = Math.max(5, Math.round(stage.clientWidth / 7 * 0.12)) + 2;
+    const availW = stage.clientWidth - rimW * 2, availH = stage.clientHeight - (foot ? foot.offsetHeight : 0) - 26;
     const S = Math.max(161, Math.floor(Math.min(availW, availH, 560) / 7) * 7);
     const T = S / 7, M = Math.max(16, Math.round(T * 0.62));
     const dpr = Math.min(this.dprCap, window.devicePixelRatio || 1);
@@ -835,7 +837,7 @@ class BoardView {
       else if (p >= 1) this.lurch = null;
     }
     // the pool: a paper rim (sea-glass, ink outline, sitting on its shadow) around dark water where the Bloomlings glow
-    const rim = Math.max(6, Math.round(T * 0.16));
+    const rim = Math.max(5, Math.round(T * 0.12));
     ctx.save();
     this.cutRect(M - rim, M - rim + 5, S + rim * 2, S + rim * 2, T * 0.36); ctx.fillStyle = '#173033'; ctx.fill();
     this.cutRect(M - rim, M - rim, S + rim * 2, S + rim * 2, T * 0.36); ctx.fillStyle = '#eef8f2'; ctx.fill();

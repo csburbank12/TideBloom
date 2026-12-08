@@ -258,41 +258,50 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 <section class="screen" id="scr-game" aria-label="Game">
 <style>
 #scr-game{touch-action:none;padding-bottom:max(10px,env(safe-area-inset-bottom))}
-/* the HUD is a paper strip laid across the top of the pool */
-.plate{flex:none;margin:8px 10px 0;padding:0 0 8px;width:min(calc(100% - 20px),560px);align-self:center;background:var(--paper) var(--grain);border:3px solid var(--ink);border-radius:var(--cut3);box-shadow:var(--lift-big)}
-.hud{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 10px 2px;flex:none}
-.hud-mid{display:flex;flex-direction:column;gap:4px;align-items:stretch}
-.hud-title{font-size:15px;font-weight:800;color:var(--ink2);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.scorebar{position:relative;height:18px;border-radius:10px 7px 9px 8px;background:var(--paper2);border:3px solid var(--ink);overflow:visible}
-.scorebar .fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:6px;background:#5cc7bf;transition:width .4s ease}
-.scorebar .tk{position:absolute;top:50%;width:22px;height:22px;margin:-11px 0 0 -11px}
+/* the HUD is a slim paper strip across the top of the pool, so the board gets the room:
+   row one is pause, what you're playing and its goals, and the moves left; row two is the score bar and the score */
+.plate{flex:none;margin:6px 10px 0;padding:6px 8px 7px;width:min(calc(100% - 20px),560px);align-self:center;background:var(--paper) var(--grain);border:3px solid var(--ink);border-radius:var(--cut3);box-shadow:0 4px 0 var(--ink)}
+.hud{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;flex:none}
+.hud .icon-btn{width:42px;height:42px}
+.hud .icon-btn svg{width:20px;height:20px}
+.hud-mid{display:flex;flex-direction:column;gap:3px;align-items:stretch;min-width:0}
+.hud-title{font-size:13px;font-weight:800;line-height:1.15;color:var(--ink2);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hud-bar{display:flex;align-items:center;gap:10px;margin:6px 2px 0}
+.scorebar{position:relative;flex:1;height:14px;border-radius:9px 6px 8px 7px;background:var(--paper2);border:2.5px solid var(--ink);overflow:visible}
+.scorebar .fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:5px;background:#5cc7bf;transition:width .4s ease}
+.scorebar .tk{position:absolute;top:50%;width:19px;height:19px;margin:-9.5px 0 0 -9.5px}
 .scorebar .tk svg{width:100%;height:100%;filter:grayscale(1) brightness(.75) opacity(.75);transition:filter .3s,transform .3s}
 .scorebar .tk.lit svg{filter:none;transform:scale(1.25) rotate(-8deg)}
-.hud-score{text-align:center;font-size:26px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
-.moves{position:relative;width:70px;height:70px;border-radius:var(--pebble);display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--sand) var(--grain);border:3px solid var(--ink);box-shadow:var(--lift);rotate:3deg}
-.moves b{font-size:29px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
-.moves small{font-size:12px;font-weight:800;color:var(--ink2)}
+.hud-score{flex:none;min-width:3.2em;text-align:right;font-size:21px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.scorebar.hidden+.hud-score{margin:0 auto;text-align:center}
+.moves{position:relative;width:54px;height:54px;border-radius:var(--pebble);display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--sand) var(--grain);border:3px solid var(--ink);box-shadow:0 3px 0 var(--ink);rotate:3deg}
+.moves b{font-size:24px;font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.moves small{font-size:11px;font-weight:800;color:var(--ink2);line-height:1.1}
 .moves.low{animation:low .9s ease-in-out infinite;background-color:var(--coral);color:#fff}
 .moves.low small{color:#fff}
 @keyframes low{50%{scale:1.08}}
-.moves.inf b{font-size:34px}
+.moves.inf b{font-size:28px}
 .moves .plus{position:absolute;top:-10px;right:-12px;padding:1px 9px;border-radius:var(--cut2);background:var(--seaglass);color:var(--ink);font-size:16px;font-weight:900;border:2px solid var(--ink);animation:plus 1.3s ease forwards}
 @keyframes plus{0%{transform:scale(0)}20%{transform:scale(1.3)}35%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:translateY(-16px)}}
-.goals{display:flex;justify-content:center;gap:8px;padding:6px 10px 0;flex:none;flex-wrap:wrap}
+.goals{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;min-width:0}
 .goal{display:flex;align-items:center;gap:6px;height:44px;padding:0 12px 0 6px;border-radius:var(--cut2);background:#fff;border:3px solid var(--ink);font-weight:900;font-size:18px;font-variant-numeric:tabular-nums}
 .goal:nth-child(even){border-radius:20px 12px 18px 14px/14px 20px 12px 18px}
 .goal.done{background:#d3efdc;border-color:var(--kelp)}
 .goal .ok{display:none;color:var(--kelp)}
 .goal.done .ok{display:inline}.goal.done .cnt{display:none}
 .goal.bump{animation:bump .35s ease}
-/* short, wide screens (a laptop browser, a game portal's frame): goals sit beside the score so the board gets the height */
+/* the goals in the strip are small chips */
+.hud .goal{height:32px;gap:4px;padding:0 9px 0 3px;border-width:2.5px;font-size:16px}
+.hud .goal canvas{width:26px!important;height:26px!important}
+/* four goals (the last levels) squeeze onto one line */
+.hud .goals.many{gap:4px}
+.hud .goals.many .goal{gap:2px;padding:0 6px 0 2px;font-size:15px}
+.hud .goals.many .goal canvas{width:22px!important;height:22px!important}
+/* short, wide screens (a laptop browser, a game portal's frame): the whole strip is one line */
 @media (max-height:600px) and (min-aspect-ratio:4/3){
-  .plate{display:flex;align-items:center;gap:6px;margin-top:6px;padding:0 10px 0 0;width:min(calc(100% - 20px),640px)}
-  .plate .hud{flex:1;padding:6px 6px 6px 8px}
-  .plate .goals{padding:0;flex-wrap:nowrap}
-  .goal{height:38px;font-size:16px}
-  .moves{width:58px;height:58px}
-  .hud-score{font-size:22px}
+  .plate{display:flex;align-items:center;gap:10px;margin-top:4px;padding:4px 8px;width:min(calc(100% - 20px),760px)}
+  .hud{display:contents}
+  .hud .icon-btn{order:1}.hud-mid{order:2;flex:1.3}.hud-bar{order:3;flex:1;margin:0}.moves{order:4;width:48px;height:48px}
 }
 @keyframes bump{40%{transform:scale(1.15)}}
 .stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
@@ -373,12 +382,14 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
   <button class="icon-btn" id="btn-pause" aria-label="Pause"><svg viewBox="0 0 24 24" fill="#fff"><rect x="6" y="5" width="4.2" height="14" rx="1.6"/><rect x="13.8" y="5" width="4.2" height="14" rx="1.6"/></svg></button>
   <div class="hud-mid">
     <div class="hud-title" id="hud-title">Level 1</div>
-    <div class="scorebar" id="scorebar"><div class="fill"></div></div>
-    <div class="hud-score" id="hud-score">0</div>
+    <div class="goals" id="hud-goals"></div>
   </div>
   <div class="moves" id="hud-moves"><b>20</b><small>moves</small></div>
 </header>
-<div class="goals" id="hud-goals"></div>
+<div class="hud-bar" id="hud-bar">
+  <div class="scorebar" id="scorebar"><div class="fill"></div></div>
+  <div class="hud-score" id="hud-score">0</div>
+</div>
 </div>
 <div class="tut panel hidden" id="tut"></div>
 <div class="stage" id="stage">
@@ -3256,7 +3267,9 @@ class BoardView {
   resize() {
     // the board fills the stage (minus the tide footer); the canvas overhangs it so arrows and sparks never clip
     const stage = this.wrap.parentElement, foot = stage.querySelector('.foot');
-    const availW = stage.clientWidth - 20, availH = stage.clientHeight - (foot ? foot.offsetHeight : 0) - 26;
+    // the paper rim (and its ink outline) is drawn outside the board, so only the width it needs is kept free
+    const rimW = Math.max(5, Math.round(stage.clientWidth / 7 * 0.12)) + 2;
+    const availW = stage.clientWidth - rimW * 2, availH = stage.clientHeight - (foot ? foot.offsetHeight : 0) - 26;
     const S = Math.max(161, Math.floor(Math.min(availW, availH, 560) / 7) * 7);
     const T = S / 7, M = Math.max(16, Math.round(T * 0.62));
     const dpr = Math.min(this.dprCap, window.devicePixelRatio || 1);
@@ -3917,7 +3930,7 @@ class BoardView {
       else if (p >= 1) this.lurch = null;
     }
     // the pool: a paper rim (sea-glass, ink outline, sitting on its shadow) around dark water where the Bloomlings glow
-    const rim = Math.max(6, Math.round(T * 0.16));
+    const rim = Math.max(5, Math.round(T * 0.12));
     ctx.save();
     this.cutRect(M - rim, M - rim + 5, S + rim * 2, S + rim * 2, T * 0.36); ctx.fillStyle = '#173033'; ctx.fill();
     this.cutRect(M - rim, M - rim, S + rim * 2, S + rim * 2, T * 0.36); ctx.fillStyle = '#eef8f2'; ctx.fill();
@@ -4715,7 +4728,7 @@ const Speak = {
 
 /* ---------------- telemetry: local-first funnel events ---------------- */
 const Telemetry = {
-  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261207-8955f51',
+  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261207-a786aba',
   init() {
     try { const raw = localStorage.getItem(this.key); this.events = raw ? JSON.parse(raw) : []; } catch (e) { this.events = []; }
     if (!Array.isArray(this.events)) this.events = [];
@@ -6690,6 +6703,7 @@ const HUD = {
   setup(sess) {
     this.sess = sess;
     const g = $('#hud-goals'); g.innerHTML = '';
+    g.classList.toggle('many', sess.mode === 'adventure' && sess.engine.goals.length >= 4);
     this.goalEls = [];
     const e = sess.engine;
     $('#hud-title').textContent = sess.title();
@@ -6697,7 +6711,7 @@ const HUD = {
     $('#hud-score').classList.toggle('hidden', sess.mode === 'tutorial');
     $('#hud-moves').classList.toggle('hidden', sess.mode === 'tutorial');
     $('#hud-goals').classList.toggle('hidden', sess.mode === 'tutorial');
-    document.querySelector('.plate').style.paddingBottom = sess.mode === 'tutorial' ? '0' : '';
+    $('#hud-bar').classList.toggle('hidden', sess.mode === 'tutorial');
     this.infoEl = null;
     $('#hud-score').textContent = fmt(e.score);
     if (sess.mode === 'tutorial') { /* no goals */ }
