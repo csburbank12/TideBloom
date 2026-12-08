@@ -47,7 +47,8 @@ jobs:
           python3 -m venv /tmp/pw
           /tmp/pw/bin/pip install --quiet playwright
           /tmp/pw/bin/python -m playwright install --with-deps chromium
-      - name: Saves, backup codes, Daily calendar, first visit
+      - name: Saves, backup codes, Daily calendar, first visit, challenges, Weekly Twist, tide pool, replays, mastery
         run: |
           python3 game/tools/build.py
           /tmp/pw/bin/python game/tools/test_save.py chromium
+          /tmp/pw/bin/python game/tools/test_features.py chromium

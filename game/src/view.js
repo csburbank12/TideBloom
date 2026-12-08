@@ -13,6 +13,7 @@ const ease = {
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const SP_LABEL = { rh: 'Ripple!', rv: 'Ripple!', pulse: 'Pulse!', prism: 'Prism!', lev: 'Leviathan!', star: 'Urchin!' };
 const OPP = { up: 'down', down: 'up', left: 'right', right: 'left' };
+const TIDAL_AT = 5;   // a chain reaction this deep is a Tidal Wave: slow motion, a sweep across the screen, a bigger swell
 
 /* Paper tide pool: each world is a sheet of tinted paper with torn layers of reef along the bottom,
    paper kelp, slow patches of light and a few paper bubbles. Colours: page, light, then three layers front to back. */
@@ -176,12 +177,14 @@ class BoardView {
     this.cv.width = Math.round(full * dpr); this.cv.height = Math.round(full * dpr);
     if (changed) Art.clear();
   }
+  // every aim the player makes goes through here; on a Contrary Current board the tide runs the other way
+  setAim(a) { this.fingerAim = a || null; this.aim = a && this.contrary ? OPP[a] : (a || null); }
   cx(c) { return this.M + (c + 0.5) * this.T; }
   cy(r) { return this.M + (r + 0.5) * this.T; }
 
   /* ---------- loading ---------- */
   load(engine, intro) {
-    this.engine = engine;
+    this.engine = engine; this.contrary = !!engine.contrary;
     this.onDone = null; this.speed = 1; this.pv = null; this.pvKey = ''; this.lurch = null; this.gate = null;
     this.blockUntil = intro && !this.reduced ? performance.now() + 450 : 0;
     this.sprites.clear(); this.ghosts = []; this.parts = []; this.rings = []; this.beams = []; this.rays = []; this.texts = []; this.waves = []; this.vortices = [];
@@ -224,6 +227,7 @@ class BoardView {
   /* ---------- step playback ---------- */
   at(ms, fn) { this.events.push({ t: this.now + ms, fn }); }
   play(steps, done) {
+    this.tidal = false;
     this.locked = true; this.sweptMove = false; this.queue = steps.slice(); this.onDone = done; this.next();
   }
   next() {
@@ -235,6 +239,11 @@ class BoardView {
     }
     this.cur = s;
     this.stepReal = performance.now();
+    if (s.t === 'clear' && s.mult >= TIDAL_AT && !this.tidal) {
+      this.tidal = true;
+      if (!this.reduced && this.speed <= 1) this.speed = 0.5;   // a tap still speeds it up
+      if (this.cb.onTidal) this.cb.onTidal(s.mult);
+    }
     const fn = this['s_' + s.t];
     const dur = fn ? fn.call(this, s) : 0;
     if (this.cb.onStep) this.cb.onStep(s);
@@ -505,7 +514,7 @@ class BoardView {
       if (!this.engine.canExtend([], r, c)) { this.wobble(r, c); if (this.cb.onTapCell) this.cb.onTapCell(x); return; }
       if (this.guide && (this.guide.path[0][0] !== r || this.guide.path[0][1] !== c)) { this.wobble(r, c); Sound.deny(); return; }
       this.kbFocus = false; this.kbPath = false; this.backFrom3 = false;
-      this.dragging = true; this.path = [[r, c]]; this.aim = null; this.ptr = p;
+      this.dragging = true; this.path = [[r, c]]; this.setAim(null); this.ptr = p;
       try { area.setPointerCapture(e.pointerId); } catch (err) { /* ok */ }
       this.selectUpdate();
       Sound.link(0); Haptic.tap(6);
@@ -559,8 +568,8 @@ class BoardView {
         return;
       }
       const last = this.path[this.path.length - 1], prev = this.path[this.path.length - 2], t = [last[0] + dg[0], last[1] + dg[1]];
-      if (prev && prev[0] === t[0] && prev[1] === t[1]) { this.path.pop(); Sound.unlink(); const n = Tide.naturalAims(this.path); this.aim = this.path.length > 1 ? n[0] : null; }
-      else if (this.canAdd(t[0], t[1])) { this.path.push(t); this.aim = dg[0] > 0 ? 'down' : 'up'; Sound.link(this.path.length - 1); }
+      if (prev && prev[0] === t[0] && prev[1] === t[1]) { this.path.pop(); Sound.unlink(); const n = Tide.naturalAims(this.path); this.setAim(this.path.length > 1 ? n[0] : null); }
+      else if (this.canAdd(t[0], t[1])) { this.path.push(t); this.setAim(dg[0] > 0 ? 'down' : 'up'); Sound.link(this.path.length - 1); }
       else { this.wobble(last[0], last[1]); Sound.deny(); }
       this.cursor = this.path[this.path.length - 1].slice();
       this.selectUpdate(); this.emitPath();
@@ -598,7 +607,7 @@ class BoardView {
         const x = this.engine.grid[cr][cc];
         const guideOk = !this.guide || (this.guide.path[0][0] === cr && this.guide.path[0][1] === cc);
         if (!this.engine.canExtend([], cr, cc) || !guideOk) { this.wobble(cr, cc); Sound.deny(); if (this.cb.onTapCell) this.cb.onTapCell(x, true); return; }
-        this.kbPath = true; this.dragging = true; this.ptr = null; this.path = [[cr, cc]]; this.aim = null; this.backFrom3 = false;
+        this.kbPath = true; this.dragging = true; this.ptr = null; this.path = [[cr, cc]]; this.setAim(null); this.backFrom3 = false;
         this.selectUpdate(); Sound.link(0); this.emitPath();
       }
       return;
@@ -608,13 +617,13 @@ class BoardView {
       const last = this.path[this.path.length - 1], prev = this.path[this.path.length - 2];
       const [dr, dc] = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] }[d];
       const t = [last[0] + dr, last[1] + dc];
-      if (e.shiftKey) this.aim = d;                // Shift+arrow aims the tide any way, even back
+      if (e.shiftKey) this.setAim(d);              // Shift+arrow aims the tide any way, even back
       else if (prev && prev[0] === t[0] && prev[1] === t[1]) {
         this.path.pop(); Sound.unlink();
         const l2 = this.path[this.path.length - 1], p2 = this.path[this.path.length - 2];
-        this.aim = p2 ? (l2[0] > p2[0] ? 'down' : l2[0] < p2[0] ? 'up' : l2[1] > p2[1] ? 'right' : 'left') : null;
-      } else if (this.canAdd(t[0], t[1])) { this.path.push(t); this.aim = d; Sound.link(this.path.length - 1); }
-      else this.aim = d;                            // can't link that way: it aims the tide
+        this.setAim(p2 ? (l2[0] > p2[0] ? 'down' : l2[0] < p2[0] ? 'up' : l2[1] > p2[1] ? 'right' : 'left') : null);
+      } else if (this.canAdd(t[0], t[1])) { this.path.push(t); this.setAim(d); Sound.link(this.path.length - 1); }
+      else this.setAim(d);                          // can't link that way: it aims the tide
       this.cursor = this.path[this.path.length - 1].slice();
       this.selectUpdate(); this.emitPath();
       return;
@@ -668,11 +677,11 @@ class BoardView {
       else {
         // a corner-to-corner last step: the tide goes up or down unless the finger leans sideways
         const [v, h] = nat, lh = dx * (h === 'right' ? 1 : -1), lv = dy * (v === 'down' ? 1 : -1);
-        aim = (this.aim === h ? lh - lv > -0.05 : lh - lv > 0.18) ? h : v;
+        aim = (this.fingerAim === h ? lh - lv > -0.05 : lh - lv > 0.18) ? h : v;
       }
     }
-    if (aim !== this.aim && aim && this.path.length >= 3) Haptic.tap(3);
-    this.aim = aim;
+    if (aim !== this.fingerAim && aim && this.path.length >= 3) Haptic.tap(3);
+    this.setAim(aim);
     this.emitPath();
   }
   selectUpdate() {

@@ -330,6 +330,64 @@
     return { seed, palette, layout: str(lay), moves: 20, dateKey, twist };
   }
 
+  /* Weekly Twist: one board a week, Monday to Sunday, the same for everyone, with one rule turned around.
+     The twists take turns, so each week brings a different one. */
+  const TWISTS = [
+    { key: 'contrary', name: 'Contrary Current', rule: 'The tide flows <b>against</b> your swipe.', plain: 'The tide flows against your swipe.', short: 'The tide flows backwards', world: 6 },
+    { key: 'spring', name: 'Spring Tide', rule: 'Every cascade scores <b>double</b>.', plain: 'Every cascade scores double.', short: 'Cascades score double', world: 0 },
+    { key: 'three', name: 'Three of a Kind', rule: 'Only <b>three</b> kinds of Bloomling. Chains everywhere.', plain: 'Only three kinds of Bloomling, so chains are everywhere.', short: 'Only three kinds', world: 1 },
+    { key: 'bubbles', name: 'Bubble Bloom', rule: 'Bubbles everywhere. Pop them <b>beside</b> your chains.', plain: 'Bubbles everywhere. Pop them beside your chains for points.', short: 'Bubbles everywhere', world: 4 },
+    { key: 'rocky', name: 'Rocky Reef', rule: 'Rocks keep <b>drifting in</b> with the tide.', plain: 'Rocks keep drifting in with the tide.', short: 'Rocks drift in', world: 2 },
+    { key: 'frozen', name: 'Frozen Shallows', rule: 'Frost on the floor. Clear over it to <b>melt</b> it.', plain: 'Frost covers the floor. Clear over it to melt it for points.', short: 'Frost to melt', world: 3 },
+  ];
+  const WEEKLY_MOVES = 25;
+  // whole weeks since Monday 5 January 2026; the first twist of the rota falls on that week
+  function weekNumber(wk) { return Math.round((parseKey(wk) - parseKey('2026-01-05')) / 604800000); }
+  function weeklyConfig(wk) {
+    const seed = hashString('reefturn-weekly-' + wk), rng = new RNG(seed);
+    const twist = TWISTS[((weekNumber(wk) % TWISTS.length) + TWISTS.length) % TWISTS.length];
+    const pats = ['diamond', 'ring', 'x', 'corners', 'checker', 'band', 'cols'], pick = () => pats[rng.int(pats.length)];
+    const pals = [[0, 1, 2, 3, 4], [0, 1, 2, 3, 5], [0, 1, 3, 4, 5], [0, 2, 3, 4, 5], [1, 2, 3, 4, 5]];
+    let palette = pals[rng.int(pals.length)];
+    const lay = blank(), opts = {};
+    let fro = null;
+    if (twist.key === 'three') palette = [[0, 1, 3], [0, 2, 3], [1, 3, 4], [0, 1, 2]][rng.int(4)];
+    else if (twist.key === 'bubbles') place(lay, 16, 'b', pick(), rng);
+    else if (twist.key === 'rocky') { place(lay, 6, 'r', pick(), rng); opts.rockChance = 0.05; }
+    else if (twist.key === 'frozen') { fro = blank(); place(fro, 8, '2', pick(), rng); place(fro, 14, '1', pick(), rng); }
+    else place(lay, 4, 'b', pick(), rng);
+    if (twist.key === 'spring') opts.cascadeBoost = 2;
+    if (twist.key === 'contrary') opts.contrary = true;
+    return { seed, week: wk, twist, palette, layout: str(lay), frostLayout: fro ? str(fro) : null, moves: WEEKLY_MOVES, opts };
+  }
+  function weeklyEngine(cfg) {
+    return new root.Tide.TideEngine(Object.assign({ seed: cfg.seed, palette: cfg.palette, layout: cfg.layout, frostLayout: cfg.frostLayout, moves: cfg.moves, richStart: true, surge: true }, cfg.opts));
+  }
+
+  /* Mastery: one optional extra goal on every level, for players who want more than three stars.
+     Each is checked at the clear: moves to spare, one long chain, one deep chain reaction, specials fired, or a score past three stars. */
+  function masteryFor(level) {
+    const i = level.index, w = level.world;
+    const kinds = ['spare', 'chain', 'cascade', 'specials', 'score'];
+    const k = i === LOOP_LESSON ? 'loop' : kinds[i % kinds.length];
+    if (k === 'loop') return { k, n: 1, text: 'Close a Whirlpool' };
+    if (k === 'spare') { const n = Math.max(2, Math.round(level.moves * 0.2)); return { k, n, text: `Finish with ${n} moves to spare` }; }
+    if (k === 'chain') { const n = 6 + Math.min(3, Math.floor(w / 2)); return { k, n, text: `Link ${n} in one swipe` }; }
+    if (k === 'cascade') { const n = w < 2 ? 3 : 4; return { k, n, text: `Set off a ×${n} chain reaction` }; }
+    if (k === 'specials') { const n = 3 + Math.min(4, w); return { k, n, text: `Fire ${n} specials` }; }
+    const n = Math.round(level.stars[1] * 1.2 / 100) * 100;
+    return { k, n, text: `Score ${n.toLocaleString('en-US')}` };
+  }
+  // stats: { chain, cascade (waves after the first), specials, loops }, spare: moves left at the clear, score: the final score
+  function masteryMet(m, stats, spare, score) {
+    if (m.k === 'loop') return stats.loops >= 1;
+    if (m.k === 'spare') return spare >= m.n;
+    if (m.k === 'chain') return stats.chain >= m.n;
+    if (m.k === 'cascade') return stats.cascade + 1 >= m.n;
+    if (m.k === 'specials') return stats.specials >= m.n;
+    return score >= m.n;
+  }
+
   /* One Move: 30 puzzles. Every legal swipe was scored exactly offline (tools/onemove_gen.js), so par is the true best. */
   const ONE_MOVE_TIERS = [
     { name: 'Shallows', blurb: 'Two or three specials hide one great swipe.' },
@@ -354,7 +412,7 @@
 
   // identifies this set of One Move boards, so progress saved against an older set is not shown on new boards
   const ONE_MOVE_SET = 'om' + hashString(ONE_MOVE.map(p => p.seed).join(',')).toString(36);
-  root.TideContent = { weekKey, weekDays, dailyPearls, PEARL_DAYS, ONE_MOVE_SET, BLOOMLINGS, CAST, CLASSIC, castKeys, setCast, WORLDS, GUARDIANS, SPECIALS, RECIPES, LEVEL_COUNT, SURGE_FROM, LOOP_LESSON, buildLevel, engineFor, dailyConfig, localDateKey, ENDLESS, endlessDepth, endlessTune, ONE_MOVE, ONE_MOVE_TIERS, oneMoveEngine, setCal: c => { for (let i = 0; i < c.length; i++) (CAL_OVERRIDE[i] = c[i]); } };
+  root.TideContent = { TWISTS, WEEKLY_MOVES, weekNumber, weeklyConfig, weeklyEngine, masteryFor, masteryMet, weekKey, weekDays, dailyPearls, PEARL_DAYS, ONE_MOVE_SET, BLOOMLINGS, CAST, CLASSIC, castKeys, setCast, WORLDS, GUARDIANS, SPECIALS, RECIPES, LEVEL_COUNT, SURGE_FROM, LOOP_LESSON, buildLevel, engineFor, dailyConfig, localDateKey, ENDLESS, endlessDepth, endlessTune, ONE_MOVE, ONE_MOVE_TIERS, oneMoveEngine, setCal: c => { for (let i = 0; i < c.length; i++) (CAL_OVERRIDE[i] = c[i]); } };
   const CAL_OVERRIDE = [];
   // allow tools to inject calibration without editing the file
   const _build = buildLevel;

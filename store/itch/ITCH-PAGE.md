@@ -42,6 +42,10 @@ Paste this in the Description box:
 > - Nine Bloomlings to meet, from Inka the octopus to Snip the crab
 > - Long chains grow Ripples, Pulses and Prisms. Close a loop for a Whirlpool. Fill the meter and send a Tide Surge from any side
 > - A fresh Daily Tide every day, with a shareable grid of your moves
+> - A Weekly Twist every Monday: one board for everyone, with one rule turned around
+> - Challenge a friend with a link to the exact board you played, and your score to beat
+> - A tide pool where every Bloomling you meet comes to live, to decorate with what you earn
+> - A mastery goal on every level, and a replay (or clip) of your best move
 > - Thirty One Move puzzles, plus Endless and Zen
 > - Colour-blind symbols, keyboard play and reduced motion
 > - No ads, no lives, no timers, nothing to buy

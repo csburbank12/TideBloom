@@ -147,6 +147,12 @@ function mergeProgress(a, b) {
   const key = v => typeof v === 'number' ? TideContent.CLASSIC[v] : v;   // older saves used colour numbers
   o.seen = [...new Set((a.seen || []).concat(b.seen || []).map(key))].filter(k => typeof k === 'string' && TideContent.CAST.some(c => c.key === k)).sort();
   o.tutorial = !!(a.tutorial || b.tutorial);
+  o.mastery = mx(a.mastery, b.mastery);
+  o.weekly = Object.assign({}, b.weekly || {}, a.weekly || {});
+  for (const k in (b.weekly || {})) o.weekly[k] = Math.max(+(a.weekly || {})[k] || 0, +b.weekly[k] || 0);
+  o.duels = Math.max(+a.duels || 0, +b.duels || 0);
+  o.name = a.name || b.name || '';
+  o.pool = a.pool && Object.keys(a.pool.d || {}).length ? a.pool : (b.pool || a.pool || {});
   return o;
 }
 const Codes = {

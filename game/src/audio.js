@@ -90,6 +90,21 @@ const Sound = (() => {
       tone(f, { type: 'sine', dur: 0.14, vol: 0.3, slide: 0.45, verb: false });
       tone(f * 2.5, { type: 'sine', dur: 0.06, vol: 0.09, delay: 0.01, verb: false });
     },
+    // the music answers a chain reaction: each wave adds a layer. Bells climb the current chord, a soft
+    // heartbeat joins from the fourth wave, and a Tidal Wave rolls a swell of noise underneath
+    swell(m) {
+      if (!ctx || !musicOn || m < 2) return;
+      const t = ctx.currentTime + 0.02, ch = CHORDS[(chordIdx + CHORDS.length - 1) % CHORDS.length];
+      const n = Math.min(m + 1, 8);
+      for (let k = 0; k < n; k++) bell(146.83 * Math.pow(2, (ch[k % ch.length] + 12 * (1 + Math.floor(k / ch.length))) / 12), t + k * 0.075, 0.035 + 0.006 * Math.min(m, 7));
+      if (m >= 4) for (let k = 0; k < 2; k++) {
+        const o = ctx.createOscillator(), g = ctx.createGain(), at = t + k * 0.42;
+        o.type = 'sine'; o.frequency.setValueAtTime(82, at); o.frequency.exponentialRampToValueAtTime(48, at + 0.3);
+        g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(0.16, at + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, at + 0.34);
+        o.connect(g); g.connect(music); o.start(at); o.stop(at + 0.4);
+      }
+      if (m >= 5) noise({ f0: 180, f1: 1600, dur: 1.4, vol: 0.12, q: 0.6 });
+    },
     cascade(m) {
       const root = 5 + Math.min(m, 10) * 2;
       [0, 2, 4].forEach((k, i) => tone(note(root + k), { type: 'triangle', dur: 0.5, vol: 0.12, delay: i * 0.05, fm: 3 }));

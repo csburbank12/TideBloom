@@ -67,6 +67,8 @@
       this.square = !!o.square;
       this.starsOn = o.stars !== false;   // the tutorial keeps its scripted boards free of surprises           // the level that teaches Whirlpools opens with a 2x2 square to close   // deal until the opening board holds a chain of 4+ (levels and open modes, not fixed puzzles)   // One Move: the tide falls but nothing new drifts in
       this.cascadeCap = 40;
+      this.cascadeBoost = o.cascadeBoost || 1;   // Weekly Twist 'Spring Tide': every cascade wave scores this many times more
+      this.contrary = !!o.contrary;               // Weekly Twist 'Contrary Current': the board turns every aim around (read by the view)
       this.surgeOn = !!o.surge;           // Tide Surge meter (levels past the opening, open modes)
       this.surgeCharge = 0; this.surgeNeed = SURGE_NEED;
       this.stats = { cleared: [0, 0, 0, 0, 0, 0], bubbles: 0, rocks: 0, frost: 0, pearls: 0, made: 0, used: 0, bestChain: 0, bestCascade: 0, loops: 0, stars: 0, surges: 0 };
@@ -413,7 +415,7 @@
         res.created.push(m.sp); this.stats.made++;
       }
       if (S.trig.size) this.bump('special', S.trig.size);
-      pts = Math.round(pts * S.mult);
+      pts = Math.round(pts * S.mult * (S.mult > 1 ? this.cascadeBoost : 1));
       this.score += pts; res.gained += pts; step.score = pts;
       this.syncScoreGoal();
       step.snap = this.snapshot();

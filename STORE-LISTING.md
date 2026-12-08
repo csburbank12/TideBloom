@@ -7,8 +7,8 @@
 **Short description (Play, 80 chars max):** Draw chains of glowing sea creatures, then choose which way the tide falls.
 
 **Promotional text (App Store, 170 chars max):**
-Draw a chain, pick the tide, close loops into Whirlpools and send Tide Surges across the reef. One swipe sets off
-cascade after cascade. No ads, nothing to buy.
+Draw a chain, pick the tide, and one swipe sets off cascade after cascade. A new Weekly Twist every Monday,
+challenges for friends, no ads, nothing to buy.
 
 **Description:**
 Reefturn™ is a calm, clever puzzle game set in a hand-cut paper tide pool.
@@ -26,6 +26,11 @@ cascade after cascade.
 • Fourteen specials and combos to discover, from the Compass Rose to the Legendary Tide
 • One Move: thirty puzzles with one swipe each. Can you find the best tide?
 • Endless dives, a fresh Daily Tide every day, and Zen mode for no goals and no limits
+• A Weekly Twist every Monday: one board for everyone with one rule turned around. The tide flows backwards, cascades score double, only three kinds of Bloomling…
+• Challenge a friend: send a link that opens the exact board you played, with your score to beat
+• Every level has an optional mastery goal for players who want more than three stars
+• Your tide pool: every Bloomling you meet comes to live there, and you decorate it with things you earn
+• Huge chain reactions slow into a Tidal Wave, and you can watch your best move of each game again
 • Finish three Daily Tides in a week to earn a pearl. Miss a day and you lose nothing
 • Share a Daily Tide or One Move result with a friend, as words or a picture card
 • A journal of Bloomlings and specials to discover
@@ -38,8 +43,12 @@ Reefturn™ is a trademark of Chris Burbank.
 **Keywords (App Store, 100 chars max):** puzzle,match,chain,relaxing,ocean,cascade,brain,casual,offline,calm,sea,gravity,swipe,zen
 **Category:** Games → Puzzle (secondary: Casual)
 
-**Age rating answers:** no violence, no frightening content, no gambling or simulated gambling, no user-generated
-content, no chat, no web browsing, no purchases. Expected result: 4+ (Apple), Everyone or PEGI 3 (IARC).
+**Age rating answers:** no violence, no frightening content, no gambling or simulated gambling, no chat, no web
+browsing, no purchases. Expected result: 4+ (Apple), Everyone or PEGI 3 (IARC).
+One thing to mention if a questionnaire asks whether players can share content or interact: challenge links. A player
+can put a short display name (letters and numbers, 16 characters at most) on a score and send the link to a friend
+outside the app. There are no accounts, no chat and no public lists; the app only shows a name from a link the player
+chose to open.
 
 **App Store privacy ("nutrition label"):**
 - Analytics off (the default): **Data Not Collected**.
