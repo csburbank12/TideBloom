@@ -33,10 +33,10 @@ cascade after cascade.
 • Your tide pool: every Bloomling you meet comes to live there, each with a personality of its own. Say hello, drop them a snack, and grow closer until they bring you gifts and keepsakes
 • Grow the reef back: everything you do out there brings sea grass, coral, fish and the glowing Reefheart back to your pool
 • Rare Bloomlings: now and then a Shimmer, Glowfin or Aurora Bloomling turns up on the board. Clear it and it comes home wearing that look
-• Huge chain reactions build from a Surge to a Tidal Wave, a Tsunami and a Maelstrom, with paper confetti, a school of fish and a whale breaching behind the board. Watch your best move again, or keep it as a clip
+• Huge chain reactions build from a Surge to a Tidal Wave, a Tsunami and a Maelstrom, with paper confetti, a school of fish and a whale breaching behind the board. Watch your best move of each game again
 • Collect seas, seasonal reefs, swipe trails and decorations, all earned by playing
 • Finish three Daily Tides in a week to earn a pearl. Miss a day and you lose nothing
-• Share a Daily Tide or One Move result with a friend, as words or a picture card
+• Share a Daily Tide or One Move result with a friend
 • A journal of Bloomlings and specials to discover
 • Learn by watching: every new idea comes with a tiny animated demo, not a wall of text
 • Colour-blind symbols, keyboard play, screen-reader announcements and reduced motion (big moments glow in place instead of moving)

@@ -174,10 +174,24 @@ class BoardView {
   resize() {
     // the board fills the stage (minus the tide footer); the canvas overhangs it so arrows and sparks never clip
     const stage = this.wrap.parentElement, foot = stage.querySelector('.foot');
-    // the paper rim (and its ink outline) is drawn outside the board, so only the width it needs is kept free
-    const rimW = Math.max(5, Math.round(stage.clientWidth / 7 * 0.12)) + 2;
-    const availW = stage.clientWidth - rimW * 2, availH = stage.clientHeight - (foot ? foot.offsetHeight : 0) - 26;
-    const S = Math.max(161, Math.floor(Math.min(availW, availH, 560) / 7) * 7);
+    const side = typeof matchMedia === 'function' && matchMedia('(min-aspect-ratio: 4/3)').matches;
+    let availW, availH;
+    if (side) {
+      // wide screens: the HUD stands to the left and the footer to the right (see the stylesheet), so the board
+      // gets the window's whole height, and the width left between two side columns
+      const scr = stage.parentElement, cs = getComputedStyle(scr), px = k => parseFloat(cs[k]) || 0;
+      const tut = scr.querySelector('.tut'), tutH = tut && tut.offsetHeight ? tut.offsetHeight + 8 : 0;
+      availH = scr.clientHeight - px('paddingTop') - px('paddingBottom') - tutH - 30;
+      availW = scr.clientWidth - px('paddingLeft') - px('paddingRight') - 2 * (150 + 16) - 28;
+    } else {
+      // the paper rim (and its ink outline) is drawn outside the board, so only the width it needs is kept free
+      const rimW = Math.max(5, Math.round(stage.clientWidth / 7 * 0.12)) + 2;
+      availW = stage.clientWidth - rimW * 2; availH = stage.clientHeight - (foot ? foot.offsetHeight : 0) - 26;
+    }
+    // up to 104 points a tile on tablets, 120 on a big desktop window
+    const S = Math.max(161, Math.floor(Math.min(availW, availH, side ? 840 : 728) / 7) * 7);
+    this.wrap.style.width = side ? (S + 28) + 'px' : '';
+    document.documentElement.style.setProperty('--board-w', S + 'px');
     const T = S / 7, M = Math.max(16, Math.round(T * 0.62));
     const dpr = Math.min(this.dprCap, window.devicePixelRatio || 1);
     const changed = S !== this.S || dpr !== this.dpr;

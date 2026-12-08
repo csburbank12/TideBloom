@@ -260,7 +260,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 #scr-game{touch-action:none;padding-bottom:max(10px,env(safe-area-inset-bottom))}
 /* the HUD is a slim paper strip across the top of the pool, so the board gets the room:
    row one is pause, what you're playing and its goals, and the moves left; row two is the score bar and the score */
-.plate{flex:none;margin:6px 10px 0;padding:6px 8px 7px;width:min(calc(100% - 20px),560px);align-self:center;background:var(--paper) var(--grain);border:3px solid var(--ink);border-radius:var(--cut3);box-shadow:0 4px 0 var(--ink)}
+.plate{flex:none;margin:6px 10px 0;padding:6px 8px 7px;width:min(calc(100% - 20px),max(560px,var(--board-w,560px)));align-self:center;background:var(--paper) var(--grain);border:3px solid var(--ink);border-radius:var(--cut3);box-shadow:0 4px 0 var(--ink)}
 .hud{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;flex:none}
 .hud .icon-btn{width:42px;height:42px}
 .hud .icon-btn svg{width:20px;height:20px}
@@ -297,12 +297,6 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 .hud .goals.many{gap:4px}
 .hud .goals.many .goal{gap:2px;padding:0 6px 0 2px;font-size:15px}
 .hud .goals.many .goal canvas{width:22px!important;height:22px!important}
-/* short, wide screens (a laptop browser, a game portal's frame): the whole strip is one line */
-@media (max-height:600px) and (min-aspect-ratio:4/3){
-  .plate{display:flex;align-items:center;gap:10px;margin-top:4px;padding:4px 8px;width:min(calc(100% - 20px),760px)}
-  .hud{display:contents}
-  .hud .icon-btn{order:1}.hud-mid{order:2;flex:1.3}.hud-bar{order:3;flex:1;margin:0}.moves{order:4;width:48px;height:48px}
-}
 @keyframes bump{40%{transform:scale(1.15)}}
 .stage{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
 .board-wrap{position:relative;width:100%;flex:none;touch-action:none;border-radius:22px;outline:none}
@@ -324,7 +318,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 .announce span{display:block;font-size:clamp(40px,12vw,68px);font-weight:900;line-height:1;color:var(--ac,#ffd84d);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;text-shadow:0 5px 0 var(--ink);rotate:-4deg;animation:ann 1.15s cubic-bezier(.2,1.4,.4,1) forwards}
 .announce small{display:inline-block;margin-top:6px;padding:2px 10px 4px;font-size:18px;font-weight:900;color:var(--ink);background:var(--paper);border:3px solid var(--ink);border-radius:var(--cut2);rotate:2deg;animation:ann 1.15s ease forwards}
 @keyframes ann{0%{transform:scale(.3);opacity:0}18%{transform:scale(1.12);opacity:1}30%{transform:scale(1)}80%{opacity:1;transform:scale(1) translateY(0)}100%{opacity:0;transform:scale(1.05) translateY(-26px)}}
-.foot{display:flex;align-items:center;gap:10px;justify-content:center;padding:4px 14px;min-height:58px;flex:none;width:100%}
+.foot{display:flex;align-items:center;gap:10px;justify-content:center;padding:4px 14px;min-height:58px;flex:none;width:min(100%,max(588px,calc(var(--board-w,560px) + 28px)))}
 .compass{width:48px;height:48px;border-radius:var(--pebble);display:grid;place-items:center;background:var(--paper) var(--grain);border:3px solid var(--ink);box-shadow:0 3px 0 var(--ink);flex:none}
 .compass svg{width:26px;height:26px;transition:transform .3s cubic-bezier(.3,1.5,.5,1)}
 .compass svg path{stroke:var(--ink)}
@@ -333,7 +327,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 .tip b{font-weight:900}
 .tip b.hot{color:var(--coral)}
 .foot .tip{flex:1;min-width:0}
-.tut{flex:none;margin:8px auto 0;width:min(calc(100% - 20px),560px);min-height:76px;padding:10px 10px 10px 12px;display:flex;align-items:center;gap:12px;font-size:17px;font-weight:700;line-height:1.25;text-align:left;z-index:5;transition:opacity .2s,border-color .2s}
+.tut{flex:none;margin:8px auto 0;width:min(calc(100% - 20px),max(560px,var(--board-w,560px)));min-height:76px;padding:10px 10px 10px 12px;display:flex;align-items:center;gap:12px;font-size:17px;font-weight:700;line-height:1.25;text-align:left;z-index:5;transition:opacity .2s,border-color .2s}
 .tut .step{flex:none;width:42px;height:42px;border-radius:var(--pebble);display:grid;place-items:center;background:var(--sand);color:var(--ink);font-weight:900;font-size:19px;border:3px solid var(--ink)}
 .tut .msg{flex:1}
 .tut .skip{flex:none;min-height:44px;padding:0 8px;font-size:14px;font-weight:800;color:var(--ink2);text-decoration:underline}
@@ -376,6 +370,26 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 .demo-card b{font-size:15px;font-weight:800;line-height:1.15;text-align:center}
 .demo-cv{display:block;max-width:100%;border-radius:12px}
 .howto-keys{font-size:14px;color:var(--ink2);line-height:1.35;margin:0 2px 8px}
+/* wide screens (a laptop, a tablet or phone on its side): the strip stands to the left of the board and the tide
+   footer to the right, so the board can be as tall as the window */
+@media (min-aspect-ratio:4/3){
+  #scr-game{display:grid;grid-template-columns:minmax(150px,1fr) auto minmax(150px,1fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"tut tut tut" "plate board foot";column-gap:16px;align-items:center}
+  .stage{display:contents}
+  .tut{grid-area:tut}
+  .plate{grid-area:plate;justify-self:end;width:100%;max-width:236px;margin:0 0 0 10px;padding:10px;display:grid;grid-template-columns:auto 1fr;grid-template-areas:"pause moves" "mid mid" "bar bar";gap:10px 8px;align-items:center}
+  .hud{display:contents}
+  .hud .icon-btn{grid-area:pause}
+  .moves{grid-area:moves;justify-self:end}
+  .hud-mid{grid-area:mid}
+  .hud-title{white-space:normal}
+  .hud-bar{grid-area:bar;margin:0;flex-direction:column-reverse;align-items:stretch;gap:8px}
+  .hud-bar .hud-score{text-align:center}
+  .scorebar{flex:none}
+  .board-wrap{grid-area:board}
+  .foot{grid-area:foot;justify-self:start;flex-direction:column;align-items:flex-start;justify-content:center;width:100%;max-width:236px;padding:0 10px 0 0;gap:12px}
+  .foot .tip{flex:none}
+  .surge{margin-left:0}
+}
 </style>
 <div class="plate">
 <header class="hud">
@@ -3267,10 +3281,24 @@ class BoardView {
   resize() {
     // the board fills the stage (minus the tide footer); the canvas overhangs it so arrows and sparks never clip
     const stage = this.wrap.parentElement, foot = stage.querySelector('.foot');
-    // the paper rim (and its ink outline) is drawn outside the board, so only the width it needs is kept free
-    const rimW = Math.max(5, Math.round(stage.clientWidth / 7 * 0.12)) + 2;
-    const availW = stage.clientWidth - rimW * 2, availH = stage.clientHeight - (foot ? foot.offsetHeight : 0) - 26;
-    const S = Math.max(161, Math.floor(Math.min(availW, availH, 560) / 7) * 7);
+    const side = typeof matchMedia === 'function' && matchMedia('(min-aspect-ratio: 4/3)').matches;
+    let availW, availH;
+    if (side) {
+      // wide screens: the HUD stands to the left and the footer to the right (see the stylesheet), so the board
+      // gets the window's whole height, and the width left between two side columns
+      const scr = stage.parentElement, cs = getComputedStyle(scr), px = k => parseFloat(cs[k]) || 0;
+      const tut = scr.querySelector('.tut'), tutH = tut && tut.offsetHeight ? tut.offsetHeight + 8 : 0;
+      availH = scr.clientHeight - px('paddingTop') - px('paddingBottom') - tutH - 30;
+      availW = scr.clientWidth - px('paddingLeft') - px('paddingRight') - 2 * (150 + 16) - 28;
+    } else {
+      // the paper rim (and its ink outline) is drawn outside the board, so only the width it needs is kept free
+      const rimW = Math.max(5, Math.round(stage.clientWidth / 7 * 0.12)) + 2;
+      availW = stage.clientWidth - rimW * 2; availH = stage.clientHeight - (foot ? foot.offsetHeight : 0) - 26;
+    }
+    // up to 104 points a tile on tablets, 120 on a big desktop window
+    const S = Math.max(161, Math.floor(Math.min(availW, availH, side ? 840 : 728) / 7) * 7);
+    this.wrap.style.width = side ? (S + 28) + 'px' : '';
+    document.documentElement.style.setProperty('--board-w', S + 'px');
     const T = S / 7, M = Math.max(16, Math.round(T * 0.62));
     const dpr = Math.min(this.dprCap, window.devicePixelRatio || 1);
     const changed = S !== this.S || dpr !== this.dpr;
@@ -4728,7 +4756,7 @@ const Speak = {
 
 /* ---------------- telemetry: local-first funnel events ---------------- */
 const Telemetry = {
-  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261207-a786aba',
+  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261208-f00a400',
   init() {
     try { const raw = localStorage.getItem(this.key); this.events = raw ? JSON.parse(raw) : []; } catch (e) { this.events = []; }
     if (!Array.isArray(this.events)) this.events = [];
