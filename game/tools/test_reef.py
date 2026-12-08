@@ -69,7 +69,7 @@ with sync_playwright() as p:
     # 1. the Daily One Move: today's board, one official swipe, practice after, the streak and a challenge link
     ctx, pg, err = page_with(b, RETURNING)
     t = pg.evaluate("() => ({ sub: document.querySelector('#sub-onemove').textContent, fresh: document.querySelector('#btn-onemove').classList.contains('fresh') })")
-    check('the One Move tile says a new board is waiting', t['sub'] == 'New board today' and t['fresh'], t)
+    check('the One Move tile says a new board is waiting', t['sub'] == 'New today' and t['fresh'], t)
     pg.click('#btn-onemove'); pg.wait_for_timeout(500)
     card = pg.evaluate("() => ({ has: !!document.querySelector('.pz-daily'), kicker: (document.querySelector('.pzd-kicker') || {}).textContent, board: !!document.querySelector('.pzd-board') })")
     check('the puzzle page leads with today’s board', card['has'] and card['kicker'].startswith('Daily One Move #') and card['board'], card)

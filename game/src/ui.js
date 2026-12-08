@@ -343,7 +343,7 @@ function refreshTitle() {
   $('#sub-daily').textContent = Save.data.daily[dk] ? 'Best ' + fmt(Save.data.daily[dk]) : wk && wk < C.PEARL_DAYS ? `${wk}/${C.PEARL_DAYS} this week` : 'New today';
   // the One Move tile is about today's board now; the thirty puzzles are one tap further in
   const od = Save.data.omd[dk], streak = Save.omdStreak();
-  $('#sub-onemove').textContent = od && od.s != null ? (streak >= 2 ? `${streak}-day streak` : 'Played today') : 'New board today';
+  $('#sub-onemove').textContent = od && od.s != null ? (streak >= 2 ? `${streak}-day streak` : 'Played today') : 'New today';
   $('#btn-onemove').classList.toggle('fresh', !(od && od.s != null));
   const week = C.weekKey(dk), twist = C.weeklyConfig(week).twist;
   $('#sub-weekly').textContent = Save.data.weekly[week] ? 'Best ' + fmt(Save.data.weekly[week]) : twist.name;
@@ -2422,6 +2422,8 @@ function boot(hot) {
   Spectacle.init();
   applySea();
   UI.show('title');
+  // today's One Move board is solved in the background, a little at a time, so opening it never stalls
+  setTimeout(() => C.warmDailyOneMove(C.localDateKey()), 1200);
   if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ save: Save.data }));
   window.__tide.onCloudMerge = () => {
     if (UI.cur === 'title') refreshTitle(); else if (UI.cur === 'map') renderMap(); else if (UI.cur === 'puzzles') renderPuzzles();

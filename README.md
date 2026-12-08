@@ -32,7 +32,7 @@ You don't need a Mac or Android Studio. Codemagic builds both apps in the cloud 
 | Support contact on the website | Repository variable `SUPPORT_EMAIL` (Settings > Secrets and variables > Actions > Variables). Without it the page links to GitHub Issues. |
 | Website pages | `site/index.html` (home), `site/privacy/index.html` (privacy and support) |
 | Store text, keywords, age rating and privacy answers | `STORE-LISTING.md` |
-| Store screenshots, Play icon and feature graphic, trailer and App Store preview video | `store/` (film a new trailer with `game/tools/trailer.py`) |
+| Store screenshots, Play icon and feature graphic, trailer and App Store preview video | `store/` (retake the screenshots with `game/tools/screens.py`, film a new trailer with `game/tools/trailer.py`) |
 | Link in shared results from the apps | `SITE_URL` near the top of the Share section in `game/src/ui.js` (the website uses its own address) |
 | App ID / package name | `capacitor.config.json`, `ios/App/App.xcodeproj/project.pbxproj`, `android/app/build.gradle`, `codemagic.yaml` (all `com.chrisburbank.tidebloom`) |
 | Version shown in the stores | iPhone: `MARKETING_VERSION` in `ios/App/App.xcodeproj/project.pbxproj`. Android: `versionName` in `android/app/build.gradle`. Build numbers are set automatically. |

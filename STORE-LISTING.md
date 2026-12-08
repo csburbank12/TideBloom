@@ -69,7 +69,7 @@ chose to open.
 **App preview video (App Store, 6.9-inch):** `store/video/reefturn-app-preview-6.9in.mp4` (886 × 1920, 19 seconds, real gameplay).
 **Promo video (Google Play):** upload `store/video/reefturn-trailer.mp4` to YouTube (public or unlisted) and paste the link. The same file works for TikTok, Reels and Shorts.
 
-**Screenshots:** seven per device, in `store/screenshots/iphone-6.9in` (App Store, 1290 × 2796) and `store/screenshots/android-phone` (Google Play).
+**Screenshots:** eight per device (upload them in their numbered order), in `store/screenshots/iphone-6.9in` (App Store, 1290 × 2796) and `store/screenshots/android-phone` (Google Play).
 **Icon:** the App Store takes it from the build. Google Play: `store/play-icon-512.png`. **Play feature graphic:** `store/play-feature-graphic-1024x500.png`.
 
 **Privacy policy and support URL (both stores):** `https://csburbank12.github.io/TideBloom/privacy/` once the website is on.

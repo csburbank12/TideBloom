@@ -7,7 +7,7 @@ Leave it as a **Draft** until the preview plays well, then switch it to **Public
 
 - `reefturn-itch.zip`: the game (index.html at the top, 11 files, about 300 KB). Rebuild it with `python3 game/tools/make_itch.py` after `make_www.py`.
 - `cover-630x500.png`: the cover image.
-- Screenshots: use four or five from `store/screenshots/android-phone/` (01-chain, 03-whirlpool, 04-surge, 05-title, 06-map).
+- Screenshots: use four or five from `store/screenshots/android-phone/` (01-chain, 03-whirlpool, 04-daily, 05-pool, 06-surge).
 
 ## Basics
 

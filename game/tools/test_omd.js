@@ -48,6 +48,17 @@ for (const i of days) {
   if (P.number !== i + 1) fail(`${k}: numbered #${P.number}`);
   if (P.tier !== [1, 0, 0, 1, 1, 2, 2][new Date(y, m - 1, d + i, 12).getDay()]) fail(`${k}: wrong tier for its weekday`);
 }
+// the background solver must give exactly the board the one-go solver gives
+const warmDays = [3, 40, 77, 300].map(keyAt), warmWait = [];
+for (const k of warmDays) {
+  const want = JSON.stringify(C.dailyOneMove(k));
+  warmWait.push(new Promise(res => {
+    const fresh = {}; for (const id of Object.keys(require.cache)) if (/levels\.js$/.test(id)) delete require.cache[id];
+    require(path.join(__dirname, '../src/levels.js'));
+    const C2 = TideContent;
+    C2.warmDailyOneMove(k, () => { if (JSON.stringify(C2.dailyOneMove(k)) !== want) fail(`${k}: the background solver gives a different board`); res(); });
+  }));
+}
 console.log(`${days.length} days checked in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 if (C.dailyOneMove(keyAt(0)).tier !== 0) fail('a Monday should be in the Shallows');
 
@@ -62,5 +73,8 @@ for (const tz of zones) {
   if (ref === null) ref = sig; else if (sig !== ref) fail(`${tz}: different boards from ${zones[0]}`);
   console.log(`ok   ${tz}: numbering across 1200 days and the same boards`);
 }
-console.log(fails ? `${fails} DAILY ONE MOVE FAILURES` : 'ALL DAILY ONE MOVE TESTS PASSED');
-process.exit(fails ? 1 : 0);
+Promise.all(warmWait).then(() => {
+  console.log('ok   the background solver matches on ' + warmDays.length + ' days');
+  console.log(fails ? `${fails} DAILY ONE MOVE FAILURES` : 'ALL DAILY ONE MOVE TESTS PASSED');
+  process.exit(fails ? 1 : 0);
+});

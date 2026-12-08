@@ -452,12 +452,13 @@
   function omScoreAll(e, cap) {
     const { moves, capped } = omAllMoves(e, cap || 250000);
     const scored = [];
-    for (const [p, d] of moves) {
-      const c = e.clone();
-      const r = c.play(p, d);
-      if (r) scored.push({ p, d, s: r.gained, casc: r.cascades, trig: r.triggered.length, combo: r.combo, cleared: 49 - omCountLeft(c) });
-    }
+    for (const mv of moves) omScoreOne(e, mv, scored);
     return { scored, capped };
+  }
+  function omScoreOne(e, [p, d], scored) {
+    const c = e.clone();
+    const r = c.play(p, d);
+    if (r) scored.push({ p, d, s: r.gained, casc: r.cascades, trig: r.triggered.length, combo: r.combo, cleared: 49 - omCountLeft(c) });
   }
   function omLayout(e) {
     return e.grid.map(row => row.map(x => {
@@ -557,6 +558,28 @@
     omdCache[dateKey] = P;
     return P;
   }
+  // Solving a board means scoring every swipe, which can take most of a second on a slow phone. This does the same
+  // work a few milliseconds at a time while the title screen is up, so the board is ready before anyone asks for it.
+  // dailyOneMove() still solves in one go if it is asked first, and both give the same answer.
+  function warmDailyOneMove(dateKey, done) {
+    const n = omdNumber(dateKey), entry = n >= 1 && OMD_HINTS ? OMD_HINTS.split(',')[n - 1] : '';
+    if (omdCache[dateKey] || !/^[0-9a-z]{1,2}$/.test(entry || '')) { if (done) done(); return; }
+    const k = parseInt(entry, 36), ti = omdTier(dateKey);
+    const P = omdBuild(ti, hashString(`reefturn-omd-${dateKey}-${k}`)), e = oneMoveEngine(P);
+    if (e.findRuns().length || !e.hasValidMove()) { if (done) done(); return; }
+    const { moves, capped } = omAllMoves(e, 60000), scored = [];
+    let i = 0;
+    const step = () => {
+      if (omdCache[dateKey]) { if (done) done(); return; }   // someone asked in the meantime
+      const t0 = Date.now();
+      while (i < moves.length && Date.now() - t0 < 6) omScoreOne(e, moves[i++], scored);
+      if (i < moves.length) { setTimeout(step, 0); return; }
+      const j = omJudge(OM_TIERS[ti], scored, capped);
+      if (j) omdCache[dateKey] = Object.assign(P, { par: j.par, stars: j.stars, sol: j.sol, k, date: dateKey, number: n, daily: true });
+      if (done) done();
+    };
+    setTimeout(step, 0);
+  }
 
   /* Endless: the deeper you dive, the more the sea pushes back */
   const ENDLESS = { palette: [0, 1, 2, 3, 4], moves: 30, depthEvery: 5000 };
@@ -571,7 +594,7 @@
 
   // identifies this set of One Move boards, so progress saved against an older set is not shown on new boards
   const ONE_MOVE_SET = 'om' + hashString(ONE_MOVE.map(p => p.seed).join(',')).toString(36);
-  root.TideContent = { OM_TIERS, omAllMoves, omScoreAll, omCandidate, omLayout, omJudge, OMD_EPOCH, omdNumber, omdTier, omdTry, dailyOneMove, TWISTS, WEEKLY_MOVES, weekNumber, weeklyConfig, weeklyEngine, masteryFor, masteryMet, weekKey, weekDays, dailyPearls, PEARL_DAYS, ONE_MOVE_SET, BLOOMLINGS, CAST, CLASSIC, castKeys, setCast, WORLDS, GUARDIANS, SPECIALS, RECIPES, LEVEL_COUNT, SURGE_FROM, LOOP_LESSON, buildLevel, engineFor, dailyConfig, localDateKey, ENDLESS, endlessDepth, endlessTune, ONE_MOVE, ONE_MOVE_TIERS, oneMoveEngine, setCal: c => { for (let i = 0; i < c.length; i++) (CAL_OVERRIDE[i] = c[i]); } };
+  root.TideContent = { OM_TIERS, omAllMoves, omScoreAll, omCandidate, omLayout, omJudge, OMD_EPOCH, omdNumber, omdTier, omdTry, dailyOneMove, warmDailyOneMove, TWISTS, WEEKLY_MOVES, weekNumber, weeklyConfig, weeklyEngine, masteryFor, masteryMet, weekKey, weekDays, dailyPearls, PEARL_DAYS, ONE_MOVE_SET, BLOOMLINGS, CAST, CLASSIC, castKeys, setCast, WORLDS, GUARDIANS, SPECIALS, RECIPES, LEVEL_COUNT, SURGE_FROM, LOOP_LESSON, buildLevel, engineFor, dailyConfig, localDateKey, ENDLESS, endlessDepth, endlessTune, ONE_MOVE, ONE_MOVE_TIERS, oneMoveEngine, setCal: c => { for (let i = 0; i < c.length; i++) (CAL_OVERRIDE[i] = c[i]); } };
   const CAL_OVERRIDE = [];
   // allow tools to inject calibration without editing the file
   const _build = buildLevel;
