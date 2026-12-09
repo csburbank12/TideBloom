@@ -22,6 +22,7 @@ const Save = {
       oneMove: { stars: [], best: [] }, omSet: C.ONE_MOVE_SET, tips: {},
       weekly: {}, mastery: [], pool: {}, name: '', duels: 0,
       omd: {}, bond: {}, rares: {}, looks: {}, sea: 'world', seasons: {}, spect: {}, life: {},
+      quests: null, shells: 0, omdSaved: {},
       settings: { sfx: true, music: true, haptics: true, reduced: reduce, graphics: 'auto', symbols: false } };
   },
   load(fallback) {
@@ -38,7 +39,7 @@ const Save = {
     if (this.data.omSet !== C.ONE_MOVE_SET) { this.data.oneMove = { stars: [], best: [] }; this.data.omSet = C.ONE_MOVE_SET; }   // the puzzle boards changed
     this.data.tips = this.data.tips || {};
     this.data.weekly = this.data.weekly || {}; this.data.mastery = this.data.mastery || []; this.data.pool = this.data.pool || {};
-    for (const k of ['omd', 'bond', 'rares', 'looks', 'seasons', 'spect', 'life']) if (!this.data[k] || typeof this.data[k] !== 'object' || Array.isArray(this.data[k])) this.data[k] = {};
+    for (const k of ['omd', 'bond', 'rares', 'looks', 'seasons', 'spect', 'life', 'omdSaved']) if (!this.data[k] || typeof this.data[k] !== 'object' || Array.isArray(this.data[k])) this.data[k] = {};
     if (typeof this.data.sea !== 'string') this.data.sea = 'world';
     if (typeof this.data.name !== 'string') this.data.name = '';
     // older saves listed the Bloomlings met by colour number
@@ -57,12 +58,13 @@ const Save = {
   weekDone(dateKey) { return C.weekDays(dateKey).filter(k => this.data.daily[k] != null).length; },
   masteryCount() { return (this.data.mastery || []).filter(Boolean).length; },
   nextLevel() { for (let i = 0; i < C.LEVEL_COUNT; i++) if (!(this.data.stars[i] > 0)) return i; return C.LEVEL_COUNT - 1; },
-  // Daily One Move: days played on the day itself, counted back from today (or from yesterday, while today is still open)
+  // Daily One Move: days played on the day itself, counted back from today (or from yesterday, while today is still open).
+  // A missed day that a spare shell covered keeps the streak going, and counts as a day of it.
   omdStreak() {
-    const d = parseDay(C.localDateKey());
-    if (!this.omdToday(C.localDateKey())) d.setDate(d.getDate() - 1);
+    const d = parseDay(C.localDateKey()), counts = k => this.omdToday(k) || !!this.data.omdSaved[k];
+    if (!counts(C.localDateKey())) d.setDate(d.getDate() - 1);
     let n = 0;
-    while (this.omdToday(C.localDateKey(d))) { n++; d.setDate(d.getDate() - 1); }
+    while (counts(C.localDateKey(d))) { n++; d.setDate(d.getDate() - 1); }
     return n;
   },
   omdToday(k) { const o = this.data.omd[k]; return !!(o && o.s != null); },
@@ -330,6 +332,8 @@ const UI = {
 function refreshTitle() {
   const first = !Save.data.tutorial;
   $('#scr-title').classList.toggle('first', first);
+  Shells.mend();
+  Quests.paint();
   if (!first && Save.data.tips.modes_new && UI.cur === 'title') {
     delete Save.data.tips.modes_new; Save.save();
     setTimeout(() => toast('More ways to play', 'Daily Tide, Endless, One Move puzzles and Zen are open'), 500);
@@ -894,6 +898,7 @@ class Session {
   afterMove(res) {
     const e = this.engine;
     Life.fromMove(res);
+    Quests.fromMove(res);
     Spectacle.end(res);
     if (res.loop) this.stats.loops++;
     this.stats.chain = Math.max(this.stats.chain, res.n);
@@ -1100,6 +1105,7 @@ class Session {
       Save.save();
       unlock('daily');
       Seasons.daily(this.dateKey);
+      Quests.bump('tide', 1);
     }
     const pearls = Save.pearls(), newPearl = pearls > pearlsBefore;
     if (newPearl) { unlock('pearl'); Telemetry.track('pearl', { n: pearls }); }
@@ -1228,6 +1234,9 @@ class Session {
         if (score >= P.par) unlock('omd_par');
         if (Save.omdStreak() >= 7) unlock('omd7');
         if (typeof Seasons !== 'undefined') Seasons.daily(k);
+        Quests.bump('omd', 1);
+        Shells.earn(Save.omdStreak());
+        Remind.plan();
       }
     }
     Telemetry.track('omd_result', { n: P.number, score, pct, stars, official: !!this.official, guided, challenge: !!this.opt.challenge });
@@ -1249,6 +1258,11 @@ class Session {
         card.appendChild(statsGrid([['Cleared', `${49 - leftOn(this.engine)} of 49`], ['Chain', '×' + (res.cascades + 1)], ['Specials fired', res.triggered.length], ['Swipe', res.n + ' linked']]));
         if (today) card.appendChild(omdWeek(k, this.official && Save.omdStreak() > streakBefore));
         if (!guided) reefRow(card, this.reefBefore);
+        // in the phone apps: offer the daily reminder once the first board has been played
+        if (this.official && Remind.available && !Remind.on && !Save.data.tips.remindAsked) {
+          const rb = btn('Remind me when tomorrow’s board arrives', 'btn-glass remind-ask', async () => { Save.data.tips.remindAsked = 1; Save.save(); const on = await Remind.set(true); rb.remove(); if (on) toast('Reminder on', 'One note a day, only if you haven’t played. Change it in Settings.'); });
+          card.appendChild(rb);
+        }
         const acts = el('div', 'acts');
         const mine = official != null ? official : score;
         const shareIt = () => {
@@ -1315,7 +1329,7 @@ function omdWeek(dateKey, grew) {
   d0.setDate(d0.getDate() - 6);
   for (let i = 0; i < 7; i++) {
     const k = C.localDateKey(d0), o = Save.data.omd[k];
-    const d = el('div', 'day' + (o && o.s != null ? ' done' : '') + (k === dateKey ? ' today' : ''));
+    const d = el('div', 'day' + (o && o.s != null ? ' done' : Shells.covered(k) ? ' saved' : '') + (k === dateKey ? ' today' : ''));
     d.append(el('i'), el('b', null, d0.toLocaleDateString('en-US', { weekday: 'short' })));
     days.appendChild(d); d0.setDate(d0.getDate() + 1);
   }
@@ -1323,6 +1337,11 @@ function omdWeek(dateKey, grew) {
   const n = Save.omdStreak(), p = el('p');
   p.innerHTML = n >= 2 ? `<b>${n} days in a row.</b>${grew ? ' The streak grows!' : ''} A new board arrives at midnight.` : n === 1 ? 'Day one of your streak. A new board arrives at midnight.' : 'A new board arrives at midnight.';
   box.appendChild(p);
+  // spare shells: what you hold, or how to earn the first
+  const sh = Shells.have(), sp = el('p', 'shells');
+  if (sh) { for (let i = 0; i < sh; i++) sp.appendChild(shellIcon(22)); sp.append(sh === 1 ? ' 1 spare shell: it covers a day you miss.' : ` ${sh} spare shells: each covers a day you miss.`); }
+  else sp.textContent = `Every ${SHELL_EVERY}th day in a row earns a spare shell, which covers a day you miss.`;
+  box.appendChild(sp);
   box.setAttribute('aria-label', `Daily One Move streak: ${n} days. ${p.textContent}`);
   return box;
 }
@@ -1977,6 +1996,13 @@ function settingsModal(fromPause) {
     card.appendChild(el('h2', null, 'Settings'));
     const s = el('div', 'settings');
     s.append(toggleRow('Sound effects', 'sfx'), toggleRow('Music', 'music'), toggleRow('Vibration', 'haptics'), toggleRow('Reduced motion', 'reduced'), toggleRow('Colour-blind symbols', 'symbols', () => { if (UI.cur === 'game' && App.cur) HUD.setup(App.cur); }));
+    // phone apps only: one note a day when the Daily One Move hasn't been played
+    if (Remind.available) {
+      const rt = el('button', 'toggle'); rt.setAttribute('role', 'switch'); rt.append(el('span', null, 'Daily reminder'), el('i'));
+      const sync = () => rt.setAttribute('aria-checked', String(Remind.on)); sync();
+      rt.addEventListener('click', async () => { Sound.ui(); await Remind.set(!Remind.on); sync(); });
+      s.appendChild(rt);
+    }
     const gRow = el('div', 'seg-row'); gRow.appendChild(el('span', null, 'Graphics'));
     const seg = el('div', 'seg'); seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', 'Graphics');
     const opts = [['auto', 'Auto'], ['high', 'Best'], ['saver', 'Saver']];
@@ -2345,6 +2371,7 @@ function wire() {
   $('#btn-zen').addEventListener('click', () => { Sound.unlock(); Sound.ui(); new Session('zen').start(); });
   $('#btn-weekly').addEventListener('click', () => { Sound.unlock(); Sound.ui(); new Session('weekly').start(); });
   $('#btn-pool').addEventListener('click', () => { Sound.unlock(); Sound.ui(); UI.show('pool'); });
+  $('#btn-tides').addEventListener('click', () => { Sound.unlock(); Sound.ui(); Quests.modal(); });
   $('#btn-onemove').addEventListener('click', () => { Sound.unlock(); Sound.ui(); UI.show('puzzles'); });
   document.addEventListener('keydown', () => { App.lastInput = 'key'; }, true);
   document.addEventListener('pointerdown', () => { App.lastInput = 'pointer'; }, true);
@@ -2378,7 +2405,7 @@ function wire() {
   });
 }
 
-window.__tide = { view, backdrop, App, Save, UI, Session, Tutorial, C, Telemetry, Cloud, Codes, Perf, mergeProgress, progressOf, Art, goBack, Demo, Share, refreshTitle, Challenge, Replay, Clip, Pool, Sound, HUD, Life, Spectacle, Seasons, SEAS, TRAILS, DECOR, applySea, friendCard, renderJournal };
+window.__tide = { view, backdrop, App, Save, UI, Session, Tutorial, C, Telemetry, Cloud, Codes, Perf, mergeProgress, progressOf, Art, goBack, Demo, Share, refreshTitle, Challenge, Replay, Clip, Pool, Sound, HUD, Life, Spectacle, Seasons, SEAS, TRAILS, DECOR, applySea, friendCard, renderJournal, Quests, Shells, Remind };
 function frame(now) {
   requestAnimationFrame(frame);           // schedule first: one bad frame can never stop the game
   const raw = now - (frame.last || now);
@@ -2424,6 +2451,8 @@ function boot(hot) {
   UI.show('title');
   // today's One Move board is solved in the background, a little at a time, so opening it never stalls
   setTimeout(() => C.warmDailyOneMove(C.localDateKey()), 1200);
+  Remind.plan();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { Remind.plan(); if (UI.cur === 'title') refreshTitle(); } });
   if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({ save: Save.data }));
   window.__tide.onCloudMerge = () => {
     if (UI.cur === 'title') refreshTitle(); else if (UI.cur === 'map') renderMap(); else if (UI.cur === 'puzzles') renderPuzzles();

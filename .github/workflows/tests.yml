@@ -56,3 +56,4 @@ jobs:
           /tmp/pw/bin/python game/tools/test_save.py chromium
           /tmp/pw/bin/python game/tools/test_features.py chromium
           /tmp/pw/bin/python game/tools/test_reef.py chromium
+          /tmp/pw/bin/python game/tools/test_habits.py chromium

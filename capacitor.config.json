@@ -17,6 +17,10 @@
       "hidden": true,
       "style": "DARK",
       "initialViewportFitValueHint": "cover"
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_reefturn",
+      "iconColor": "#2a9f9a"
     }
   }
 }

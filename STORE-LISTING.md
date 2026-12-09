@@ -32,6 +32,8 @@ cascade after cascade.
 • Every level has an optional mastery goal for players who want more than three stars
 • Your tide pool: every Bloomling you meet comes to live there, each with a personality of its own. Say hello, drop them a snack, and grow closer until they bring you gifts and keepsakes
 • Grow the reef back: everything you do out there brings sea grass, coral, fish and the glowing Reefheart back to your pool
+• Three little tides a day: small goals that bring you closer to a friend and grow your reef. Miss a day and nothing is lost
+• Spare shells: a week-long Daily One Move streak earns a shell that covers a day you miss
 • Rare Bloomlings: now and then a Shimmer, Glowfin or Aurora Bloomling turns up on the board. Clear it and it comes home wearing that look
 • Huge chain reactions build from a Surge to a Tidal Wave, a Tsunami and a Maelstrom, with paper confetti, a school of fish and a whale breaching behind the board. Watch your best move of each game again
 • Collect seas, seasonal reefs, swipe trails and decorations, all earned by playing

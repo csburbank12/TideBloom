@@ -184,6 +184,13 @@ function mergeProgress(a, b) {
   o.spect.combos = maxMap(as.combos, bs.combos);
   if (as.last || bs.last) o.spect.last = (as.last && bs.last ? (as.last.t >= bs.last.t ? as.last : bs.last) : (as.last || bs.last));
   o.life = Object.assign({}, b.life || {}, a.life || {});
+  o.life.tides = Math.max(+(a.life || {}).tides || 0, +(b.life || {}).tides || 0);
+  // spare shells and the days they covered; today's little tides keep the further-along count of each goal
+  o.shells = Math.max(+a.shells || 0, +b.shells || 0);
+  o.omdSaved = Object.assign({}, b.omdSaved || {}, a.omdSaved || {});
+  const aq = a.quests, bq = b.quests;
+  if (aq && bq && aq.d === bq.d && Array.isArray(aq.g) && Array.isArray(bq.g)) o.quests = Object.assign({}, aq, { g: aq.g.map((g, i) => Object.assign({}, g, { have: Math.max(+g.have || 0, +((bq.g[i] || {}).have) || 0) })), all: aq.all || bq.all || 0 });
+  else o.quests = aq && bq ? (aq.d >= bq.d ? aq : bq) : (aq || bq || null);
   o.life.waved = (a.life || {}).waved || (b.life || {}).waved || 0;
   o.life.stageSeen = Math.max(+(a.life || {}).stageSeen || 0, +(b.life || {}).stageSeen || 0);
   return o;

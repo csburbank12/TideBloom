@@ -29,7 +29,7 @@ Reefturn reuses what you set up for Pastlight: the App Store Connect API key int
 
 For the App Store page, everything is in `STORE-LISTING.md`: name, subtitle, promotional text, description, keywords, category (Games > Puzzle), age rating answers (4+) and the privacy answers (**Data Not Collected**). Screenshots are in `store/screenshots/iphone-6.9in`; the App Preview video is `store/video/reefturn-app-preview-6.9in.mp4`. Privacy policy URL and support URL: `https://csburbank12.github.io/TideBloom/privacy/`.
 
-App Review notes worth pasting: "Single-player puzzle game. No account, no sign-in, no purchases, no ads, no network use. Plays fully offline with native haptics."
+App Review notes worth pasting: "Single-player puzzle game. No account, no sign-in, no purchases, no ads, no network use. Plays fully offline with native haptics. The only notification is an optional daily reminder that the player switches on themselves (Settings > Daily reminder, or the button on the first Daily One Move result); it is scheduled on the device and nothing is sent to a server."
 
 ## 3. Android: Google Play
 

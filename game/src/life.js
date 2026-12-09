@@ -158,7 +158,8 @@ const Life = {
   points() {
     const worlds = C.WORLDS.filter((w, i) => Save.data.ach['w' + i]).length;
     const hearts = C.CAST.reduce((a, b) => a + this.level(b.key), 0);
-    return Save.totalStars() + worlds * 5 + Math.floor(Save.masteryCount() / 2) + this.raresFound() * 2 + hearts * 2;
+    const tides = Math.min(TIDE_POINTS_MAX, +Save.data.life.tides || 0);   // days with all three little tides done
+    return Save.totalStars() + worlds * 5 + Math.floor(Save.masteryCount() / 2) + this.raresFound() * 2 + hearts * 2 + tides;
   },
   stage(p) { p = p == null ? this.points() : p; let s = 0; REEF_STAGES.forEach((x, i) => { if (p >= x.at) s = i; }); return s; },
   // the next line a friend says when tapped
@@ -311,7 +312,7 @@ const Pool = {
       text = PERSONA.fenn.first;
     } else text = Life.line(c.key);
     const hi = L.hi && L.hi.d === todayKey() ? L.hi : (L.hi = { d: todayKey(), k: [] });
-    if (!hi.k.includes(c.key)) { hi.k.push(c.key); Life.addBond(c.key, 10, true); this.heart(c, 1); }
+    if (!hi.k.includes(c.key)) { hi.k.push(c.key); Life.addBond(c.key, 10, true); this.heart(c, 1); Quests.bump('hello', 1); }
     // a new heart earned right here is said out loud straight away
     const lv = Life.level(c.key);
     if (lv > lv0) { text = PERSONA[c.key].bond[lv - 1]; if (L.newHeart) delete L.newHeart[c.key]; this.heart(c, 3); Sound.star(2); }
@@ -344,6 +345,7 @@ const Pool = {
   eat(c, f) {
     this.food.splice(this.food.indexOf(f), 1);
     c.hop = performance.now(); this.heart(c, 1); Sound.pop(2);
+    Quests.bump('snack', 1);
     if (!c.key) return;
     const L = Save.data.life, fed = L.fed && L.fed.d === todayKey() ? L.fed : (L.fed = { d: todayKey(), n: {} });
     if ((fed.n[c.key] || 0) < 5) { fed.n[c.key] = (fed.n[c.key] || 0) + 1; Life.addBond(c.key, 2, true); Save.save(); }
@@ -713,7 +715,7 @@ function reefModal() {
   Modal.open(card => {
     const p = Life.points(), st = Life.stage(p);
     card.append(el('p', null, 'Your reef'), el('h2', null, REEF_STAGES[st].name));
-    card.appendChild(el('p', null, 'Everything you do out there grows the reef back in here: stars, restored worlds, masteries, rare finds and friendships.'));
+    card.appendChild(el('p', null, 'Everything you do out there grows the reef back in here: stars, restored worlds, masteries, rare finds, friendships and each day’s three little tides.'));
     const list = el('div', 'reef-stages');
     REEF_STAGES.forEach((s, i) => {
       if (!i) return;
