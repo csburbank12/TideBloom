@@ -23,7 +23,7 @@ const Save = {
       weekly: {}, mastery: [], pool: {}, name: '', duels: 0,
       omd: {}, bond: {}, rares: {}, looks: {}, sea: 'world', seasons: {}, spect: {}, life: {},
       quests: null, shells: 0, omdSaved: {},
-      settings: { sfx: true, music: true, haptics: true, reduced: reduce, graphics: 'auto', symbols: false } };
+      settings: { sfx: true, music: true, sfxVolume: 100, musicVolume: 100, haptics: true, reduced: reduce, graphics: 'auto', symbols: false } };
   },
   load(fallback) {
     let raw = null;
@@ -35,6 +35,10 @@ const Save = {
     this.data = Object.assign(d, obj || {});
     // fill in settings added since this save was made (the line above replaced the defaults wholesale)
     this.data.settings = Object.assign(defSettings, (obj && obj.settings) || {});
+    for (const key of ['sfxVolume', 'musicVolume']) {
+      const value = this.data.settings[key];
+      this.data.settings[key] = Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : 100;
+    }
     this.data.oneMove = Object.assign({ stars: [], best: [] }, this.data.oneMove || {});
     if (this.data.omSet !== C.ONE_MOVE_SET) { this.data.oneMove = { stars: [], best: [] }; this.data.omSet = C.ONE_MOVE_SET; }   // the puzzle boards changed
     this.data.tips = this.data.tips || {};
@@ -272,9 +276,26 @@ function toggleRow(label, key, onChange) {
   b.addEventListener('click', () => { Save.data.settings[key] = !Save.data.settings[key]; sync(); Save.save(); applySettings(); Sound.ui(); if (onChange) onChange(); });
   return b;
 }
+function volumeRow(label, key, apply) {
+  const row = el('label', 'toggle'), caption = el('span'), slider = el('input');
+  slider.type = 'range'; slider.min = '0'; slider.max = '100';
+  slider.value = Save.data.settings[key]; slider.setAttribute('aria-label', label);
+  const show = () => {
+    caption.textContent = label + ' ' + slider.value + '%';
+    slider.setAttribute('aria-valuetext', slider.value + '%');
+  };
+  show();
+  slider.addEventListener('input', () => {
+    Save.data.settings[key] = slider.valueAsNumber;
+    show(); apply(slider.valueAsNumber / 100);
+  });
+  slider.addEventListener('change', () => Save.save());
+  row.append(caption, slider);
+  return row;
+}
 function applySettings() {
   const s = Save.data.settings;
-  Sound.setSfx(s.sfx); Sound.setMusic(s.music); Haptic.on = s.haptics;
+  Sound.setSfx(s.sfx, s.sfxVolume / 100); Sound.setMusic(s.music, s.musicVolume / 100); Haptic.on = s.haptics;
   view.reduced = s.reduced; backdrop.reduced = s.reduced;
   Art.symbols = !!s.symbols;
   document.documentElement.classList.toggle('reduced', s.reduced);
@@ -761,7 +782,8 @@ class Session {
     backdrop.setWorld(world);
     view.raresOn = !this.opt.guided;
     document.documentElement.style.setProperty('--accent', world.accent);
-    Sound.setMood(this.mode === 'zen' ? 'zen' : 'game');
+    const studyingDaily = this.mode === 'onemove' && this.opt.daily;
+    Sound.setMood(studyingDaily ? 'study' : this.mode === 'zen' ? 'zen' : 'game');
     Sound.setWorld(C.WORLDS.indexOf(world)); Sound.setEnergy(1);
     view.guide = null; view.blocked = false;
     view.trail = TRAILS.find(t => t.id === Save.data.trail) || null;
@@ -849,6 +871,7 @@ class Session {
     const pre = this.engine.clone();
     const res = this.engine.play(path, dir);
     if (!res) return;
+    if (this.mode === 'onemove' && this.opt.daily) Sound.setMood('game');
     this.consider(pre, { path: path.map(p => p.slice()), dir }, res);
     App.idleSince = performance.now();
     HUD.moves(this.engine.movesLeft);
@@ -1999,7 +2022,13 @@ function settingsModal(fromPause) {
   Modal.open(card => {
     card.appendChild(el('h2', null, 'Settings'));
     const s = el('div', 'settings');
-    s.append(toggleRow('Sound effects', 'sfx'), toggleRow('Music', 'music'), toggleRow('Vibration', 'haptics'), toggleRow('Reduced motion', 'reduced'), toggleRow('Colour-blind symbols', 'symbols', () => { if (UI.cur === 'game' && App.cur) HUD.setup(App.cur); }));
+    s.append(toggleRow('Sound effects', 'sfx'),
+      volumeRow('Effects volume', 'sfxVolume', v => Sound.setSfx(Save.data.settings.sfx, v)),
+      toggleRow('Music', 'music'),
+      volumeRow('Music volume', 'musicVolume', v => Sound.setMusic(Save.data.settings.music, v)));
+    const preview = el('button', 'btn btn-glass', 'Preview audio');
+    preview.addEventListener('click', () => Sound.previewMix());
+    s.append(preview, toggleRow('Vibration', 'haptics'), toggleRow('Reduced motion', 'reduced'), toggleRow('Colour-blind symbols', 'symbols', () => { if (UI.cur === 'game' && App.cur) HUD.setup(App.cur); }));
     // phone apps only: one note a day when the Daily One Move hasn't been played
     if (Remind.available) {
       const rt = el('button', 'toggle'); rt.setAttribute('role', 'switch'); rt.append(el('span', null, 'Daily reminder'), el('i'));
@@ -2369,7 +2398,7 @@ view.cb = {
 };
 
 function wire() {
-  $('#btn-adventure').addEventListener('click', () => { Sound.unlock(); Sound.ui(); if (!Save.data.tutorial) new Tutorial().start(); else startLevel(Save.nextLevel()); });
+  $('#btn-adventure').addEventListener('click', () => { Sound.unlock(); if (!Save.data.tutorial) new Tutorial().start(); else startLevel(Save.nextLevel()); Sound.theme(); });
   $('#btn-map').addEventListener('click', () => { Sound.unlock(); Sound.ui(); UI.show('map'); });
   $('#btn-endless').addEventListener('click', () => { Sound.unlock(); Sound.ui(); new Session('endless').start(); });
   $('#btn-daily').addEventListener('click', () => { Sound.unlock(); Sound.ui(); new Session('daily').start(); });

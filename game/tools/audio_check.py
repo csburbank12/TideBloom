@@ -114,6 +114,25 @@ async def main():
         await pg.evaluate("Sound.setSfx(false)"); task = asyncio.create_task(rec(900)); await pg.wait_for_timeout(100)
         await pg.evaluate("window.__tideSoundTest('win')"); r = await task
         check('effects off is silent', db(r['rms']) < -60, f"{db(r['rms']):.1f} dB")
+        await pg.evaluate("Sound.setMood('study'); Sound.setMusic(true, 0); Sound.setSfx(true, 0)")
+        await pg.wait_for_timeout(2800)
+        study_step = (await info())['steps']
+        async def preview_level(effects, music):
+            await pg.evaluate("([fx, score]) => { Sound.setSfx(true, fx); Sound.setMusic(true, score); }", [effects, music])
+            task = asyncio.create_task(rec(1600))
+            await pg.wait_for_timeout(100)
+            await pg.evaluate("Sound.previewMix()")
+            return db((await task)['peak'])
+        silent = await preview_level(0, 0)
+        check('both sliders at zero silence the preview including reverb', silent < -60)
+        for channel in ('effects', 'music'):
+            low = await preview_level(0.25, 0) if channel == 'effects' else await preview_level(0, 0.25)
+            high = await preview_level(1, 0) if channel == 'effects' else await preview_level(0, 1)
+            check(channel + ' slider controls its preview', high > -42 and high - low > 7, f'{low:.1f} to {high:.1f} dB')
+        check('daily planning holds the score until release', (await info())['steps'] == study_step)
+        await pg.evaluate("Sound.setMood('game')")
+        await pg.wait_for_timeout(800)
+        check('the score resumes after planning', (await info())['steps'] > study_step)
         check('no page errors', not errs, errs[:2])
         await b.close()
     print(('\nFAILED: ' + ', '.join(fails)) if fails else '\nAll sound checks passed.')
