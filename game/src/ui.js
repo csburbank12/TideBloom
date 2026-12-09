@@ -2234,12 +2234,13 @@ const Cast = {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
     const ctx = this.ctx; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r.width, r.height);
-    const t = now / 1000, W = r.width, H = r.height;
-    const size = Math.min(W / 6.4, H * 0.62);
+    // the friends live in the bottom part of the canvas; the rest is room to hop into
+    const t = now / 1000, W = r.width, H = r.height / 1.7, top = r.height - H;
+    const size = Math.min(W / 6.9, H * 0.62);
     const order = [3, 0, 1, 4, 2, 5];
     order.forEach((col, i) => {
       const x = W * (i + 0.5) / 6;
-      let y = H * 0.58 + Math.sin(t * 1.6 + i * 1.1) * H * 0.05 + (i % 2 ? -H * 0.08 : H * 0.06);
+      let y = top + H * 0.58 + Math.sin(t * 1.6 + i * 1.1) * H * 0.05 + (i % 2 ? -H * 0.08 : H * 0.06);
       const hk = (now - this.hop[i]) / 600;
       if (hk >= 0 && hk < 1) y -= Math.sin(hk * Math.PI) * H * 0.35;
       const blink = ((t + i * 0.77) % 4.3) < 0.14 ? 1 : 0;

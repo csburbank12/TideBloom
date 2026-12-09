@@ -97,7 +97,8 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 .wordmark.hop span{animation:hop .6s cubic-bezier(.3,1.6,.5,1) both}
 @keyframes hop{0%,100%{translate:0 0}40%{translate:0 -18px}}
 .tagline{margin:14px 0 0;padding:4px 16px 6px;font-size:clamp(16px,4.6vw,20px);font-weight:800;color:#fff;background:var(--coral) var(--grain);border:3px solid var(--ink);border-radius:var(--cut2);box-shadow:0 3px 0 var(--ink);rotate:-2deg}
-#title-cast{width:min(92vw,460px);height:clamp(110px,20vh,170px);display:block}
+/* the canvas is taller than its place in the layout, so a hopping friend has headroom instead of a ceiling */
+#title-cast{--h:clamp(110px,20vh,170px);width:min(92vw,460px);height:calc(var(--h)*1.7);margin-top:calc(var(--h)*-0.7);display:block;position:relative}
 .t-actions{width:min(92vw,440px);display:flex;flex-direction:column;gap:16px}
 .btn-play{min-height:78px;flex-direction:column;gap:0;font-size:34px;font-weight:900;line-height:1.05;rotate:-1deg}
 .btn-play small{font-size:16px;font-weight:800;color:#fff}
@@ -123,8 +124,8 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 .t-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .t-row .btn{font-size:16px;min-height:48px;padding:8px 6px;white-space:nowrap;background-color:var(--sand);border-radius:var(--cut2)}
 .t-row .btn:nth-child(2){border-radius:20px 12px 18px 14px/14px 20px 12px 18px}
-@media (max-height:700px){.wordmark{font-size:50px}.tagline{font-size:15px;margin-top:10px}#title-cast{height:70px}.btn-play{min-height:60px;font-size:28px}.mode{min-height:50px;font-size:17px}.modes{gap:9px 10px}.t-actions{gap:10px}.logo{margin-top:0}}
-@media (max-height:780px) and (min-height:701px){#title-cast{height:96px}.mode{min-height:54px}}
+@media (max-height:700px){.wordmark{font-size:50px}.tagline{font-size:15px;margin-top:10px}#title-cast{--h:70px}.btn-play{min-height:60px;font-size:28px}.mode{min-height:50px;font-size:17px}.modes{gap:9px 10px}.t-actions{gap:10px}.logo{margin-top:0}}
+@media (max-height:780px) and (min-height:701px){#title-cast{--h:96px}.mode{min-height:54px}}
 /* first visit: one big Play button; the other modes appear once the 20-second tutorial is done */
 #scr-title.first .modes,#scr-title.first .t-row{display:none}
 #scr-title.first .t-actions{gap:14px}
@@ -4950,7 +4951,7 @@ const Speak = {
 
 /* ---------------- telemetry: local-first funnel events ---------------- */
 const Telemetry = {
-  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261209-99fda9b',
+  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261209-85d61f7',
   init() {
     try { const raw = localStorage.getItem(this.key); this.events = raw ? JSON.parse(raw) : []; } catch (e) { this.events = []; }
     if (!Array.isArray(this.events)) this.events = [];
@@ -8868,12 +8869,13 @@ const Cast = {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
     const ctx = this.ctx; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, r.width, r.height);
-    const t = now / 1000, W = r.width, H = r.height;
-    const size = Math.min(W / 6.4, H * 0.62);
+    // the friends live in the bottom part of the canvas; the rest is room to hop into
+    const t = now / 1000, W = r.width, H = r.height / 1.7, top = r.height - H;
+    const size = Math.min(W / 6.9, H * 0.62);
     const order = [3, 0, 1, 4, 2, 5];
     order.forEach((col, i) => {
       const x = W * (i + 0.5) / 6;
-      let y = H * 0.58 + Math.sin(t * 1.6 + i * 1.1) * H * 0.05 + (i % 2 ? -H * 0.08 : H * 0.06);
+      let y = top + H * 0.58 + Math.sin(t * 1.6 + i * 1.1) * H * 0.05 + (i % 2 ? -H * 0.08 : H * 0.06);
       const hk = (now - this.hop[i]) / 600;
       if (hk >= 0 && hk < 1) y -= Math.sin(hk * Math.PI) * H * 0.35;
       const blink = ((t + i * 0.77) % 4.3) < 0.14 ? 1 : 0;
