@@ -70,14 +70,14 @@ const Quests = {
     const f = this.friend(Q), n = Q.g.filter(x => this.done(x)).length;
     Life.addBond(f.key, QUEST_BOND, true);
     Telemetry.track('tide_goal', { id: this.def(g).id, n });
-    if (n < 3) { toast(`Little tide ${n} of 3`, this.text(g, Q) + `. ${f.name} is pleased.`, Art.portrait(f, 40, { mood: 'happy', look: Life.look(f.key) })); return; }
+    if (n < 3) { Sound.goal(n); toast(`Little tide ${n} of 3`, this.text(g, Q) + `. ${f.name} is pleased.`, Art.portrait(f, 40, { mood: 'happy', look: Life.look(f.key) })); return; }
     // all three: the reef grows a little, and today's friend is delighted
     Q.all = 1;
     const L = Save.data.life;
     L.tides = (L.tides || 0) + 1;
     Life.addBond(f.key, QUEST_ALL_BOND, true);
     toast('All three little tides!', `Your reef grew a little, and ${f.name} is delighted.`, Art.portrait(f, 40, { mood: 'happy', look: Life.look(f.key) }));
-    Sound.star(2); Haptic.tap([20, 40, 60]);
+    Sound.goal(3); Haptic.tap([20, 40, 60]);
     Speak.say('All three little tides done. Your reef grew a little.');
     Telemetry.track('tide_all', { days: L.tides });
     if (typeof Pool !== 'undefined') Pool.checkNew();
@@ -139,6 +139,7 @@ const Shells = {
   earn(streak) {
     if (!(streak > 0) || streak % SHELL_EVERY || this.have() >= SHELL_MAX) return false;
     Save.data.shells = this.have() + 1; Save.save();
+    setTimeout(() => Sound.shell(), 1500);
     setTimeout(() => toast('You earned a spare shell', `${streak} days in a row. A shell covers a day you miss, so your streak carries on.`, shellIcon(36)), 1500);
     Telemetry.track('shell_earned', { streak });
     return true;
@@ -163,6 +164,7 @@ const Shells = {
     Save.data.omdSaved = Save.data.omdSaved || {};
     missed.forEach(k => { Save.data.omdSaved[k] = 1; });
     Save.data.shells = this.have() - missed.length; Save.save();
+    setTimeout(() => Sound.shell(), 900);
     setTimeout(() => toast('A spare shell saved your streak', `${run + missed.length} days and counting. Play today’s One Move to keep it going.`, shellIcon(36)), 900);
     Telemetry.track('shell_used', { n: missed.length, streak: run });
     return missed.length;

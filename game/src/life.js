@@ -245,7 +245,7 @@ const Pool = {
     if (this.growing) {
       msg = 'Your reef grew! ' + REEF_STAGES[st].grew;
       L.stageSeen = st; L.stageTold = 0; Save.save();
-      setTimeout(() => { if (UI.cur !== 'pool') return; Sound.win(); this.creatures.forEach((c, i) => setTimeout(() => { c.hop = performance.now(); }, i * 90)); this.cheer(); }, 900);
+      setTimeout(() => { if (UI.cur !== 'pool') return; Sound.grow(); this.creatures.forEach((c, i) => setTimeout(() => { c.hop = performance.now(); }, i * 90)); this.cheer(); }, 900);
       Telemetry.track('reef_stage', { s: st });
     }
     hint.textContent = msg;
@@ -298,14 +298,14 @@ const Pool = {
     const now = performance.now();
     c.hop = now;
     const i = C.CAST.indexOf(c.spec);
-    Sound.link(i >= 0 ? i * 2 : 9); Haptic.tap(8);
+    Sound.hello(i >= 0 ? i : 3); Haptic.tap(8);
     if (!c.key) return this.speak(c, Life.line(null));
     const L = Save.data.life, lv0 = Life.level(c.key);
     let text;
     if (this.gift === c) {
       this.gift = null; L.gift = todayKey();
       Life.addBond(c.key, 25, true); this.heart(c, 3);
-      text = PERSONA[c.key].gift; Sound.star(2);
+      text = PERSONA[c.key].gift; Sound.gift();
       Telemetry.track('pool_gift', { k: c.key });
     } else if (c.key === 'fenn' && !L.waved) {
       L.waved = 1; Life.addBond('fenn', 30, true); this.heart(c, 2);
@@ -315,7 +315,7 @@ const Pool = {
     if (!hi.k.includes(c.key)) { hi.k.push(c.key); Life.addBond(c.key, 10, true); this.heart(c, 1); Quests.bump('hello', 1); }
     // a new heart earned right here is said out loud straight away
     const lv = Life.level(c.key);
-    if (lv > lv0) { text = PERSONA[c.key].bond[lv - 1]; if (L.newHeart) delete L.newHeart[c.key]; this.heart(c, 3); Sound.star(2); }
+    if (lv > lv0) { text = PERSONA[c.key].bond[lv - 1]; if (L.newHeart) delete L.newHeart[c.key]; this.heart(c, 3); Sound.bond(); }
     if (lv >= 2) c.trick = now;
     Save.save();
     this.speak(c, text);
@@ -344,7 +344,7 @@ const Pool = {
   },
   eat(c, f) {
     this.food.splice(this.food.indexOf(f), 1);
-    c.hop = performance.now(); this.heart(c, 1); Sound.pop(2);
+    c.hop = performance.now(); this.heart(c, 1); Sound.heart();
     Quests.bump('snack', 1);
     if (!c.key) return;
     const L = Save.data.life, fed = L.fed && L.fed.d === todayKey() ? L.fed : (L.fed = { d: todayKey(), n: {} });

@@ -231,7 +231,7 @@ class BoardView {
   }
   mkSprite(x, r, c) {
     const sp = { id: x.id, d: Object.assign({}, x), r, c, anim: null, sel: 0, land: null, born: 0, hit: 0, phase: Math.random() * 6.28, blinkAt: this.now + 1500 + Math.random() * 4000, blinkT: -1 };
-    if (this.raresOn && this.rareRoll && x.k === 'c') { sp.rare = this.rareRoll(x); if (sp.rare && this.cb.onRareSeen) this.cb.onRareSeen(sp.rare, x.col); }
+    if (this.raresOn && this.rareRoll && x.k === 'c') { sp.rare = this.rareRoll(x); if (sp.rare && this.cb.onRareSeen) this.cb.onRareSeen(sp.rare, x.col); if (sp.rare) Sound.rare(); }
     this.sprites.set(x.id, sp);
     return sp;
   }
@@ -424,6 +424,7 @@ class BoardView {
         this.rings.push({ x, y, t0: this.now, dur: 700, r0: this.T * 0.3, r1: this.T * 1.6, color: '#ffd84d', w: 6 });
         this.texts.push({ x, y: y - this.T * 0.6, text: 'Rare!', t0: this.now, dur: 1100, size: this.T * 0.42, color: '#ffe58a' });
         if (this.cb.onRare) this.cb.onRare(sp.rare, sp.d.col);
+        Sound.rescue();
       }
     }
     if (c.k === 'rock') { this.burst(x, y, '#9fb0cc', 14, 1.3, 'shard'); Sound.crack(); return; }
@@ -431,7 +432,7 @@ class BoardView {
     this.burst(x, y, col, c.why === 'path' ? 12 : 9, 1.1);
     this.rings.push({ x, y, t0: this.now, dur: 320, r0: this.T * 0.2, r1: this.T * 0.62, color: col, w: 3 });
     if (c.bub) { this.burst(x, y, '#dff8ff', 8, 1.2, 'bubble'); }
-    Sound.pop(s.mult);
+    Sound.pop(s.mult, this.S ? (x / this.S) * 2 - 1 : 0);
     if (c.why === 'path') Haptic.tap(8);
   }
   popBubble(p) {

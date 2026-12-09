@@ -294,6 +294,7 @@ const UI = {
   show(id) {
     document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === 'scr-' + id));
     this.cur = id;
+    if (id !== 'game') { Sound.setWorld(-1); Sound.setEnergy(0); Sound.setMood('game'); }
     if (id !== 'game' && typeof Coach !== 'undefined') Coach.cancel();
     if (id !== 'game' && backdrop.seaSkip) { backdrop.seaSkip = false; backdrop.reapply(); }
     if (id === 'title') refreshTitle();
@@ -638,6 +639,8 @@ const HUD = {
   moves(n) {
     const m = $('#hud-moves');
     m.classList.toggle('inf', n === Infinity);
+    // the music leans in for the last three moves
+    if (UI.cur === 'game' && App.cur && App.cur.mode !== 'onemove') Sound.setEnergy(n !== Infinity && n <= 3 && n > 0 ? 2 : 1);
     m.querySelector('b').textContent = n === Infinity ? '∞' : String(Math.max(0, n));
     m.querySelector('small').textContent = n === 1 ? 'move' : 'moves';
     m.classList.toggle('low', n !== Infinity && n <= 5 && n > 0);
@@ -759,6 +762,7 @@ class Session {
     view.raresOn = !this.opt.guided;
     document.documentElement.style.setProperty('--accent', world.accent);
     Sound.setMood(this.mode === 'zen' ? 'zen' : 'game');
+    Sound.setWorld(C.WORLDS.indexOf(world)); Sound.setEnergy(1);
     view.guide = null; view.blocked = false;
     view.trail = TRAILS.find(t => t.id === Save.data.trail) || null;
     UI.show('game');
