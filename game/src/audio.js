@@ -5,8 +5,10 @@
    Each sea has its own key, chord path and pace.
    ============================================================ */
 const Sound = (() => {
-  let ctx = null, master, sfx, music, musicWet, verb, verbIn, lowpass, limiter;
+  let ctx = null, master, sfx, sfxWet, music, musicWet, verb, verbIn, lowpass, limiter;
   let sfxOn = true, musicOn = true, started = false, musicTimer = null, musicMood = 'game';
+  let effectsLevel = 1, musicLevel = 1;
+  const THEME = [5, 7, 9];
   const SFX_GAIN = 1.15, MUSIC_GAIN = 0.6;   // loud enough for phone speakers; the limiter catches stacked peaks
   const SCALE = [0, 2, 4, 7, 9];             // major pentatonic: no note of it can clash with the chords below
   /* chords, in semitones from the key note */
@@ -52,11 +54,12 @@ const Sound = (() => {
     limiter.threshold.value = -9; limiter.knee.value = 4; limiter.ratio.value = 16; limiter.attack.value = 0.002; limiter.release.value = 0.12;
     master.connect(limiter); limiter.connect(ctx.destination);
     lowpass = ctx.createBiquadFilter(); lowpass.type = 'lowpass'; lowpass.frequency.value = 9000; lowpass.connect(master);
-    sfx = ctx.createGain(); sfx.gain.value = sfxOn ? SFX_GAIN : 0; sfx.connect(lowpass);
-    music = ctx.createGain(); music.gain.value = musicOn ? MUSIC_GAIN : 0; music.connect(lowpass);
+    sfx = ctx.createGain(); sfx.gain.value = sfxOn ? SFX_GAIN * effectsLevel : 0; sfx.connect(lowpass);
+    music = ctx.createGain(); music.gain.value = musicOn ? MUSIC_GAIN * musicLevel : 0; music.connect(lowpass);
     verb = ctx.createConvolver(); verb.buffer = impulse(2.4, 2.6);
     verbIn = ctx.createGain(); verbIn.gain.value = 0.35; verbIn.connect(verb); verb.connect(lowpass);
     // the score's share of the reverb hangs off the music fader, so turning music off silences its echo too
+    sfxWet = ctx.createGain(); sfxWet.gain.value = sfxOn ? effectsLevel : 0; sfxWet.connect(verbIn);
     musicWet = ctx.createGain(); musicWet.gain.value = 1.5; music.connect(musicWet); musicWet.connect(verbIn);
     return true;
   }
@@ -85,7 +88,7 @@ const Sound = (() => {
     o.frequency.setValueAtTime(Math.min(freq, 20000), t);
     if (opt.slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, freq * opt.slide), t + (opt.dur || 0.3));
     env(g, t, opt.a || 0.005, opt.vol || 0.3, opt.dur || 0.3);
-    o.connect(g); panned(g, sfx, opt.pan); if (opt.verb !== false) g.connect(verbIn);
+    o.connect(g); panned(g, sfx, opt.pan); if (opt.verb !== false) g.connect(sfxWet);
     o.start(t); o.stop(t + (opt.a || 0.005) + (opt.dur || 0.3) + 0.05);
     if (opt.fm) {
       const m = ctx.createOscillator(), mg = ctx.createGain();
@@ -104,7 +107,7 @@ const Sound = (() => {
     const f = ctx.createBiquadFilter(); f.type = opt.ftype || 'bandpass'; f.Q.value = opt.q || 1.2;
     f.frequency.setValueAtTime(opt.f0 || 400, t); f.frequency.exponentialRampToValueAtTime(opt.f1 || 2400, t + dur);
     const g = ctx.createGain(); env(g, t, opt.a || 0.02, opt.vol || 0.25, dur);
-    src.connect(f); f.connect(g); g.connect(sfx); g.connect(verbIn);
+    src.connect(f); f.connect(g); g.connect(sfx); g.connect(sfxWet);
     src.start(t); src.stop(t + dur + 0.1);
   }
   // a run of notes up (or down) the scale
@@ -116,9 +119,30 @@ const Sound = (() => {
     get state() { return ctx ? ctx.state : 'not started'; },
     get rate() { return ctx ? ctx.sampleRate : 0; },
     get info() { return { world: sceneIdx, key: scene.k, prog: scene.prog, bpm: bpm(), energy, mood: musicMood, steps: stepNo, playing: !!musicTimer, keyHz: keyHz(), a: note(0) }; },
-    setSfx(v) { sfxOn = v; if (sfx) sfx.gain.value = v ? SFX_GAIN : 0; },
-    setMusic(v) { musicOn = v; if (music) music.gain.value = v ? MUSIC_GAIN : 0; if (v && started) startMusic(); if (!v) stopMusic(); },
-    setMood(m) { musicMood = m; },
+    setSfx(v, level = effectsLevel) {
+      sfxOn = v; effectsLevel = level;
+      if (sfx) sfx.gain.value = v ? SFX_GAIN * level : 0;
+      if (sfxWet) sfxWet.gain.value = v ? level : 0;
+    },
+    setMusic(v, level = musicLevel) {
+      musicOn = v; musicLevel = level;
+      if (music) music.gain.value = v ? MUSIC_GAIN * level : 0;
+      if (v && started) startMusic();
+      if (!v) stopMusic();
+    },
+    theme() {
+      if (!ctx || !musicOn) return;
+      THEME.forEach((pitch, i) => pluck(note(pitch), ctx.currentTime + 0.04 + i * 0.16, 0.16, 0));
+    },
+    previewMix() {
+      unlock();
+      api.theme();
+      tone(note(THEME[2]), { type: 'triangle', dur: 0.32, vol: 0.12, delay: 0.7, fm: 2 });
+    },
+    setMood(m) {
+      if (m === 'study' && musicMood !== m && ctx) hush();
+      musicMood = m;
+    },
     // which sea is playing (−1 for the menus): the key, the chords and the pace follow it
     setWorld(i) {
       const s = SCENES[i] || HOME, idx = SCENES[i] ? i : -1;
@@ -157,6 +181,10 @@ const Sound = (() => {
       if (m >= 5) noise({ f0: 180, f1: 1600, dur: 1.4, vol: 0.12, q: 0.6 });
     },
     cascade(m) {
+      if (m === 2) {
+        tone(note(THEME[2]), { type: 'triangle', dur: 0.45, vol: 0.13, fm: 2 });
+        return;
+      }
       const root = 5 + Math.min(m, 10) * 2;
       [0, 2, 4].forEach((k, i) => tone(note(root + k), { type: 'triangle', dur: 0.5, vol: 0.12, delay: i * 0.05, fm: 3 }));
     },
@@ -193,7 +221,9 @@ const Sound = (() => {
     thaw() { tone(1800 + Math.random() * 400, { type: 'sine', dur: 0.22, vol: 0.06, slide: 0.8 }); },
     pearl() { [0, 4, 7, 12].forEach((k, i) => tone(note(15) * Math.pow(2, k / 12), { type: 'sine', dur: 0.6, vol: 0.12, delay: i * 0.07, fm: 3.5 })); },
     tide() { noise({ f0: 260, f1: 1500, dur: 0.3, vol: 0.13, q: 0.6 }); tone(104, { type: 'sine', dur: 0.32, vol: 0.2, slide: 0.62, verb: false }); },
-    chime(n) { const k = Math.min(n || 1, 7); tone(note(10 + k * 2), { type: 'sine', dur: 0.3, vol: 0.08, fm: k > 4 ? 2 : 3 }); },
+    chime() {
+      run(THEME[0], [0, THEME[1] - THEME[0]], { type: 'triangle', dur: 0.2, vol: 0.08, gap: 0.1, fm: 2 });
+    },
     whoosh() { noise({ f0: 200, f1: 1600, dur: 0.35, vol: 0.1, q: 0.7 }); },
     // a soft wooden tap with a little air on top, so buttons feel pressed rather than beeped
     ui() { tone(note(9), { type: 'sine', dur: 0.08, vol: 0.12, verb: false }); tone(note(14), { type: 'sine', dur: 0.04, vol: 0.035, verb: false, delay: 0.005 }); },
@@ -359,7 +389,7 @@ const Sound = (() => {
     stepNo++;
   }
   function tick() {
-    if (!ctx || !musicOn) return;
+    if (!ctx || !musicOn || musicMood === 'study') return;
     const now = ctx.currentTime;
     if (nextStepAt < now - 1) nextStepAt = now + 0.05;    // the tab slept: pick the beat up again rather than racing to catch up
     let guard = 0;
