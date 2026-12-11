@@ -50,7 +50,11 @@ function enumeratePaths(e, rng, cap, maxLen) {
 const SP_VALUE = { rh: 140, rv: 140, pulse: 260, prism: 420, lev: 600, star: 220 };
 function pearlDist(e) {
   let d = 0;
-  for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) { const x = e.grid[r][c]; if (x && x.k === 'pearl') d += Math.min(r, c, 6 - r, 6 - c); }
+  const S = e.shore;
+  for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
+    const x = e.grid[r][c]; if (!x || x.k !== 'pearl') continue;
+    d += S === 'up' ? r : S === 'down' ? 6 - r : S === 'left' ? c : S === 'right' ? 6 - c : Math.min(r, c, 6 - r, 6 - c);
+  }
   return d;
 }
 function evaluate(before, after, res) {
@@ -63,6 +67,7 @@ function evaluate(before, after, res) {
   });
   for (const sp of res.created) v += SP_VALUE[sp] || 0;
   if (after.goals.some(g => g.t === 'pearl')) v += (pearlDist(before) - pearlDist(after)) * 120;
+  if (res.grew) v -= 250;   // letting kelp spread costs a move later
   // specials still on board are potential
   return v;
 }
@@ -108,6 +113,8 @@ function casualMove(e, rng) {
   let t = rng.next() * tot, i = 0;
   while (t > w[i]) { t -= w[i]; i++; }
   const pick = paths[Math.min(i, paths.length - 1)], ok = aims(e, pick);
+  // the sand is right there on screen: a casual player still aims at it about half the time when it can
+  if (e.shore && ok.includes(e.shore) && e.count(x => x.k === 'pearl') && rng.next() < 0.5) return [pick, e.shore];
   return [pick, ok[rng.int(ok.length)]];
 }
 

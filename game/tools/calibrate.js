@@ -26,7 +26,11 @@ for (let i = FROM; i < TO; i++) {
   const gu = g.map(x => x.won ? x.used : 999), cu = c.map(x => x.won ? x.used : 999);
   // typical player = the thoughtful bot's slower games
   const j = i % 10, tighten = 1 - 0.025 * j;   // levels get a little tighter through each world
-  const moves = Math.max(MIN_MOVES[w], Math.ceil(Math.max(pct(gu, 0.8) * SLACK_T[w], Math.min(pct(cu, 0.5), 150) * SLACK_C[w]) * tighten));
+  // pacing: a breather gets room to breathe, a spike asks for more, a guardian level is not squeezed by the world's tightening
+  // shore levels ask for a new habit (aiming at the sand), so they get a little extra room while it is learned
+  const pace = (L.pace === 'easy' ? 1.2 : L.pace === 'hard' ? 0.92 : L.boss ? 1 / tighten : 1) * (L.shore ? 1.25 : 1);
+  const floor = MIN_MOVES[w] + (L.pace === 'easy' ? 3 : L.pace === 'hard' ? -2 : 0);
+  const moves = Math.max(floor, Math.ceil(Math.max(pct(gu, 0.8) * SLACK_T[w], Math.min(pct(cu, 0.5), 150) * SLACK_C[w]) * tighten * pace));
   // re-run with the calibrated limit to set stars and measure win rates
   const g2 = [], c2 = [];
   for (let s = 0; s < RUNS; s++) {
@@ -37,10 +41,11 @@ for (let i = FROM; i < TO; i++) {
   const winScores = g2.concat(c2).filter(x => x.won).map(x => x.score);
   const gScores = g2.filter(x => x.won).map(x => x.score);
   const s2 = winScores.length ? round(pct(winScores, 0.4), 100) : 3000;
+  // three stars should take skill, not a lucky cascade: at least a quarter above two stars
   let s3 = gScores.length ? round(pct(gScores, 0.7), 100) : s2 * 2;
-  if (s3 <= s2) s3 = round(s2 * 1.3, 100);
+  s3 = Math.max(s3, round(s2 * 1.25, 100));
   out[i] = [moves, s2, s3];
-  rows.push(`${String(i + 1).padStart(2)} w${w} goals=${L.goals.map(x => x.t + x.n).join(',').padEnd(34)} thoughtful p50=${pct(gu, .5)} p80=${pct(gu, .8)} | casual p50=${pct(cu, .5)} p80=${pct(cu, .8)} → moves ${moves} | win thoughtful ${(gw * 100).toFixed(0)}% casual ${(cw * 100).toFixed(0)}% | stars ${s2}/${s3}`);
+  rows.push(`${String(i + 1).padStart(2)} w${w} goals=${L.goals.map(x => x.t + x.n).join(',').padEnd(34)} ${(L.pace || (L.boss ? 'boss' : '')).padEnd(4)} thoughtful p50=${pct(gu, .5)} p80=${pct(gu, .8)} | casual p50=${pct(cu, .5)} p80=${pct(cu, .8)} → moves ${moves} | win thoughtful ${(gw * 100).toFixed(0)}% casual ${(cw * 100).toFixed(0)}% | stars ${s2}/${s3}`);
   console.log(rows[rows.length - 1]);
 }
 if (JSON_OUT) { fs.writeFileSync(JSON_OUT, JSON.stringify({ from: FROM, to: TO, cal: out, rows }, null, 1)); console.log('wrote', JSON_OUT); }

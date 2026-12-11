@@ -154,105 +154,128 @@
   function count(lay, chs) { let n = 0; for (const row of lay) for (const ch of row) if (chs.indexOf(ch) >= 0) n++; return n; }
   function str(lay) { return lay.map(r => r.join('')); }
 
-  const P5 = [0, 1, 2, 3, 4];
-  /* Per-level recipe: [palette, items, extraGoals, patterns]
-     items: b=bubbles r=rock R=rock(2) K=rock(3) p=pearls(goal) f1=frost f2=frost(2 layers) */
+  const P5 = [0, 1, 2, 3, 4], ALL6 = [0, 1, 2, 3, 4, 5];
+  /* Reef shapes: '#' is a gap no Bloomling can sit in. Each stretch of a line between gaps falls and refills on its own,
+     and (except on shore levels) a pearl resting on a gap drops through it. */
+  const SHAPES = {
+    notch:   ['##...##', '#.....#', '.......', '.......', '.......', '#.....#', '##...##'],
+    pillars: ['.......', '.......', '..#.#..', '.......', '..#.#..', '.......', '.......'],
+    donut:   ['.......', '.......', '..###..', '..###..', '..###..', '.......', '.......'],
+    islands: ['...#...', '...#...', '...#...', '.......', '...#...', '...#...', '...#...'],
+    cross:   ['##...##', '##...##', '.......', '.......', '.......', '##...##', '##...##'],
+    arch:    ['.......', '.......', '.......', '.......', '..###..', '..###..', '..###..'],
+    // the guardians' reefs
+    round:   ['##...##', '#.....#', '.......', '.......', '.......', '#.....#', '##...##'],
+    jelly:   ['##...##', '#.....#', '.......', '.......', '.#.#.#.', '.#.#.#.', '.#.#.#.'],
+    shell:   ['.......', '.......', '.......', '#.....#', '#.....#', '##...##', '###.###'],
+    star:    ['###.###', '##...##', '.......', '.......', '.......', '##...##', '###.###'],
+    heart:   ['#..#..#', '.......', '.......', '.......', '#.....#', '##...##', '###.###'],
+  };
+  /* Per-level recipe: [palette, items, extraGoals, patterns, options]
+     items: b=bubbles r=rock R=rock(2) K=rock(3) g=kelp p=pearls(goal) f1=frost f2=frost(2 layers)
+     options: shape (SHAPES key), shore (the one side pearls wash up on), pace ('easy' breather or 'hard' spike),
+              boss (the world's guardian level), twist (a line on the level banner when something new turns up)
+     Each world: an easy opener, something new by the middle, a breather around level 5, a spike near the end,
+     and a guardian level on its own reef shape to finish. */
   const RECIPES = [
-    // Coral Cove — concrete goals that each teach one idea
+    // Coral Cove — concrete goals that each teach one idea, and the first shaped reefs
     [[0, 1, 2, 3], {}, [{ t: 'color', col: 1, n: 20 }]],
     [[0, 1, 2, 3], {}, [{ t: 'special', n: 2 }]],
     [[0, 1, 2, 3], {}, [{ t: 'color', col: 0, n: 30 }, { t: 'color', col: 2, n: 30 }]],
-    [[0, 1, 2, 3], {}, [{ t: 'score', n: 5000 }]],
-    [[0, 1, 2, 3], {}, [{ t: 'special', n: 5 }]],
-    [[0, 1, 2, 3], {}, [{ t: 'color', col: 3, n: 40 }, { t: 'color', col: 1, n: 40 }]],
-    [[0, 1, 2, 3], {}, [{ t: 'score', n: 8000 }]],
-    [[0, 1, 2, 3], {}, [{ t: 'color', col: 0, n: 35 }, { t: 'color', col: 1, n: 35 }, { t: 'color', col: 2, n: 35 }]],
-    [[0, 1, 2, 3], {}, [{ t: 'color', col: 3, n: 45 }, { t: 'special', n: 4 }]],
-    [[0, 1, 2, 3], {}, [{ t: 'score', n: 10000 }, { t: 'special', n: 6 }]],
+    [[0, 1, 2, 3], { p: 2 }, [], null, { twist: 'Pearls ride the tide. Aim it at an edge to wash them out.' }],
+    [[0, 1, 2, 3], {}, [{ t: 'special', n: 4 }], null, { shape: 'notch', twist: 'A new shape of reef. Nothing lives in the gaps.' }],
+    [[0, 1, 2, 3], {}, [{ t: 'chain', n: 6 }, { t: 'color', col: 3, n: 30 }]],
+    [[0, 1, 2, 3], {}, [{ t: 'loop', n: 2 }]],
+    [[0, 1, 2, 3], {}, [{ t: 'color', col: 0, n: 35 }, { t: 'color', col: 1, n: 35 }, { t: 'color', col: 2, n: 35 }], null, { shape: 'pillars' }],
+    [[0, 1, 2, 3], {}, [{ t: 'color', col: 3, n: 45 }, { t: 'special', n: 4 }], null, { pace: 'hard' }],
+    [[0, 1, 2, 3], {}, [{ t: 'color', col: 0, n: 45 }, { t: 'chain', n: 7 }], null, { shape: 'round', boss: true }],
     // Jellyfish Gardens — bubbles, Inka the octopus joins
     [[0, 1, 3, 4], { b: 6 }, [], ['diamond']],
     [[0, 1, 3, 4], { b: 8 }, [{ t: 'color', col: 3, n: 20 }], ['x']],
-    [[0, 1, 3, 4], { b: 8 }, [{ t: 'color', col: 4, n: 25 }], ['ring']],
-    [[0, 1, 3, 4], { b: 10 }, [{ t: 'special', n: 2 }], ['corners']],
-    [[0, 1, 3, 4], { b: 12 }, [], ['checker']],
-    [P5, { b: 10 }, [{ t: 'color', col: 2, n: 25 }], ['band']],
+    [[0, 1, 3, 4], { b: 8 }, [], ['ring'], { shape: 'donut' }],
+    [[0, 1, 3, 4], { b: 10 }, [{ t: 'loop', n: 1 }], ['corners']],
+    [[0, 1, 3, 4], { b: 6 }, [{ t: 'chain', n: 7 }], ['checker'], { pace: 'easy' }],
+    [P5, { b: 10 }, [{ t: 'color', col: 2, n: 25 }], ['band'], { shape: 'islands' }],
     [P5, { b: 12 }, [{ t: 'special', n: 3 }], ['cols']],
-    [P5, { b: 14 }, [], ['ring']],
-    [P5, { b: 14 }, [{ t: 'score', n: 5000 }], ['rows']],
-    [P5, { b: 16 }, [{ t: 'color', col: 4, n: 25 }], ['checker']],
-    // The Forgotten Reef — rocks
+    [P5, { b: 14 }, [], ['ring'], { shape: 'pillars' }],
+    [P5, { b: 16 }, [{ t: 'color', col: 4, n: 25 }], ['rows'], { pace: 'hard' }],
+    [P5, { b: 14 }, [{ t: 'loop', n: 1 }], ['diamond'], { shape: 'jelly', boss: true }],
+    // The Forgotten Reef — rocks, then kelp that grows if you leave it
     [[0, 2, 3, 4], { r: 6 }, [], ['top']],
-    [[0, 2, 3, 4], { r: 8 }, [], ['diamond']],
+    [[0, 2, 3, 4], { r: 8 }, [], ['diamond'], { shape: 'notch' }],
     [[0, 2, 3, 4], { r: 6, b: 4 }, [], ['corners', 'diamond']],
-    [[0, 2, 3, 4], { R: 4, r: 4 }, [], ['diamond', 'ring']],
-    [P5, { r: 10 }, [], ['x']],
-    [P5, { R: 6 }, [], ['band']],
-    [P5, { r: 8, R: 2, b: 4 }, [], ['ring', 'diamond', 'corners']],
+    [[0, 2, 3, 4], { g: 2 }, [], ['diamond'], { twist: 'Kelp! Cut some with every move, or it creeps onto a neighbour.' }],
+    [P5, { R: 4, r: 4 }, [], ['diamond', 'ring'], { shape: 'arch' }],
+    [P5, { r: 6 }, [{ t: 'chain', n: 7 }], ['x'], { pace: 'easy' }],
+    [P5, { g: 3, r: 4 }, [], ['ring', 'corners'], { shape: 'cross' }],
     [P5, { R: 8 }, [{ t: 'color', col: 2, n: 25 }], ['checker']],
-    [P5, { r: 8, R: 4 }, [], ['cols', 'diamond']],
-    [P5, { R: 6, r: 6 }, [{ t: 'score', n: 6000 }], ['ring', 'band']],
+    [P5, { g: 4, R: 4 }, [], ['ring', 'diamond'], { pace: 'hard' }],
+    [P5, { K: 2, R: 4, g: 2 }, [], ['diamond', 'ring', 'corners'], { shape: 'shell', boss: true }],
     // Glacier Depths — frost, Coro joins
     [[1, 3, 4, 5], { f1: 9 }, [], [null, 'diamond']],
-    [[1, 3, 4, 5], { f1: 13 }, [], [null, 'x']],
+    [[1, 3, 4, 5], { f1: 12 }, [], [null, 'ring'], { shape: 'donut' }],
     [[1, 3, 4, 5], { f1: 12, f2: 4 }, [], [null, 'ring', 'diamond']],
-    [[1, 3, 4, 5], { f1: 16, b: 4 }, [], ['corners', 'band']],
-    [[0, 1, 3, 4, 5], { f1: 20 }, [], [null, 'checker']],
-    [[0, 1, 3, 4, 5], { f2: 9 }, [], [null, 'diamond']],
+    [[1, 3, 4, 5], { f1: 14, b: 4 }, [{ t: 'loop', n: 1 }], ['corners', 'band']],
+    [[0, 1, 3, 4, 5], { f1: 10 }, [{ t: 'special', n: 4 }], [null, 'checker'], { pace: 'easy' }],
+    [[0, 1, 3, 4, 5], { f2: 9 }, [], [null, 'diamond'], { shape: 'islands' }],
     [[0, 1, 3, 4, 5], { f1: 10, f2: 6, r: 4 }, [], ['top', 'ring', 'diamond']],
-    [[0, 1, 3, 4, 5], { f1: 25 }, [{ t: 'special', n: 3 }], [null, 'diamond']],
-    [[0, 1, 3, 4, 5], { f2: 14 }, [], [null, 'band']],
-    [[0, 1, 3, 4, 5], { f2: 20, r: 4 }, [], ['corners', 'x']],
-    // The Midnight Sea — pearls
+    [[0, 1, 3, 4, 5], { f1: 12, g: 3 }, [], ['corners', 'diamond']],
+    [[0, 1, 3, 4, 5], { f2: 14 }, [], [null, 'band'], { shape: 'pillars', pace: 'hard' }],
+    [[0, 1, 3, 4, 5], { f2: 16, r: 4 }, [], ['corners', 'x'], { shape: 'cross', boss: true }],
+    // The Midnight Sea — pearls: gaps to drop them through, and shores that only one tide reaches
     [[0, 1, 2, 4, 5], { p: 2 }, []],
-    [[0, 1, 2, 4, 5], { p: 3 }, []],
-    [[0, 1, 2, 4, 5], { p: 3, b: 6 }, [], ['ring']],
-    [[0, 1, 2, 4, 5], { p: 4 }, [{ t: 'color', col: 5, n: 20 }]],
-    [[0, 1, 2, 4, 5], { p: 4, f1: 8 }, [], [null, 'band']],
-    [[0, 1, 2, 4, 5], { p: 5, r: 4 }, [], ['corners']],
-    [[0, 1, 2, 4, 5], { p: 4, R: 4 }, [{ t: 'special', n: 3 }], ['top']],
-    [[0, 1, 2, 4, 5], { p: 5, b: 8 }, [], ['checker']],
-    [[0, 1, 2, 4, 5], { p: 6 }, [{ t: 'score', n: 6000 }]],
-    [[0, 1, 2, 4, 5], { p: 6, f1: 12 }, [], [null, 'ring']],
-    // Leviathan's Kingdom — mixed and deeper
-    [[0, 1, 2, 3, 5], { R: 6, f1: 8 }, [], ['ring', 'diamond']],
-    [[0, 1, 2, 3, 5], { K: 2, r: 6 }, [], ['diamond', 'corners']],
-    [[0, 1, 2, 3, 5], { f2: 10, b: 6 }, [], ['corners', 'diamond']],
-    [[0, 1, 2, 3, 5], { p: 4, r: 6 }, [], ['top']],
-    [[0, 1, 2, 3, 5], {}, [{ t: 'score', n: 9000 }, { t: 'special', n: 6 }]],
-    [[0, 1, 2, 3, 5], { K: 4, f1: 12 }, [], ['x', 'band']],
-    [[0, 1, 2, 3, 5], { b: 14, p: 3 }, [], ['checker']],
-    [[0, 1, 2, 3, 5], { R: 8, f1: 10 }, [], ['ring', 'diamond']],
-    [[0, 1, 2, 3, 5], { K: 3, R: 4, b: 6 }, [], ['diamond', 'ring', 'corners']],
-    [[0, 1, 2, 3, 5], { f2: 16, p: 4, r: 4 }, [], ['corners', 'diamond']],
+    [[0, 1, 2, 4, 5], { p: 3 }, [], null, { shape: 'arch', twist: 'A pearl resting on a gap in the reef drops right through it.' }],
+    [[0, 1, 2, 4, 5], { p: 3 }, [], null, { shore: 'left', twist: 'Only the sandy shore takes pearls here. Aim the tide at it.' }],
+    [[0, 1, 2, 4, 5], { p: 4, b: 6 }, [], ['ring'], { shape: 'donut' }],
+    [[0, 1, 2, 4, 5], { p: 3 }, [{ t: 'chain', n: 7 }], null, { pace: 'easy' }],
+    [[0, 1, 2, 4, 5], { p: 4, f1: 8 }, [], [null, 'band'], { shore: 'right' }],
+    [[0, 1, 2, 4, 5], { p: 5, r: 4 }, [], ['corners'], { shape: 'islands' }],
+    [[0, 1, 2, 4, 5], { p: 4, R: 4 }, [{ t: 'special', n: 3 }], ['top'], { shore: 'up' }],
+    [[0, 1, 2, 4, 5], { p: 5, g: 3 }, [], ['ring'], { shore: 'down', pace: 'hard' }],
+    [[0, 1, 2, 4, 5], { p: 6, f1: 10 }, [], [null, 'ring'], { shape: 'star', boss: true }],
+    // Leviathan's Kingdom — everything, deeper
+    [[0, 1, 2, 3, 5], { R: 6, f1: 8 }, [], ['ring', 'diamond'], { shape: 'notch' }],
+    [[0, 1, 2, 3, 5], { K: 2, r: 4, g: 3 }, [], ['diamond', 'corners']],
+    [[0, 1, 2, 3, 5], { f2: 10, b: 6 }, [], ['corners', 'diamond'], { shape: 'donut' }],
+    [[0, 1, 2, 3, 5], { p: 4, r: 6 }, [], ['top'], { shore: 'left' }],
+    [[0, 1, 2, 3, 5], {}, [{ t: 'color', col: 0, n: 40 }, { t: 'chain', n: 7 }], null, { pace: 'easy' }],
+    [[0, 1, 2, 3, 5], { K: 4, f1: 12 }, [], ['x', 'band'], { shape: 'pillars' }],
+    [[0, 1, 2, 3, 5], { b: 14, p: 3 }, [], ['checker'], { shape: 'arch' }],
+    [[0, 1, 2, 3, 5], { g: 5, R: 6 }, [], ['ring', 'diamond']],
+    [[0, 1, 2, 3, 5], { K: 3, R: 4, b: 6 }, [], ['diamond', 'ring', 'corners'], { shape: 'cross', pace: 'hard' }],
+    [[0, 1, 2, 3, 5], { f2: 14, K: 3, p: 3 }, [], ['corners', 'diamond'], { shape: 'donut', boss: true }],
     // The Lost Ocean — the final tide
-    [[0, 1, 2, 3, 4, 5], { b: 12, f1: 12 }, [], ['ring', 'diamond']],
-    [P5, { R: 8, p: 4 }, [], ['band']],
-    [[0, 1, 2, 3, 4, 5], {}, [{ t: 'score', n: 5500 }]],
-    [P5, { K: 4, b: 8, f1: 8 }, [], ['diamond', 'corners', 'band']],
-    [[0, 1, 2, 3, 4, 5], { p: 6, f2: 12 }, [], [null, 'ring']],
-    [[0, 1, 2, 4, 5], { r: 6 }, [{ t: 'color', col: 4, n: 35 }, { t: 'color', col: 5, n: 35 }], ['x']],
-    [P5, { f2: 20, r: 6 }, [], ['corners', 'diamond']],
-    [[0, 1, 2, 3, 4, 5], { b: 16, p: 4 }, [], ['checker']],
-    [P5, { K: 5, R: 4, f1: 10 }, [], ['diamond', 'ring', 'x']],
-    [P5, { f2: 24, R: 6, p: 4, b: 6 }, [], ['corners', 'x', 'band']],
+    [ALL6, { b: 12, f1: 12 }, [], ['ring', 'diamond'], { shape: 'islands' }],
+    [P5, { R: 8, p: 4 }, [], ['band'], { shore: 'right' }],
+    [ALL6, {}, [{ t: 'loop', n: 1 }, { t: 'special', n: 6 }], null, { pace: 'easy' }],
+    [P5, { K: 4, b: 8, f1: 8 }, [], ['diamond', 'corners', 'band'], { shape: 'notch' }],
+    [ALL6, { p: 6, f2: 12 }, [], [null, 'ring'], { shape: 'arch' }],
+    [[0, 1, 2, 4, 5], { g: 6 }, [{ t: 'color', col: 4, n: 35 }, { t: 'color', col: 5, n: 35 }], ['x']],
+    [P5, { f2: 20, r: 6 }, [], ['corners', 'diamond'], { shape: 'pillars' }],
+    [ALL6, { b: 16, p: 4 }, [], ['checker'], { shore: 'up', shape: 'arch' }],
+    [P5, { K: 5, R: 4, f1: 10, g: 3 }, [], ['diamond', 'ring', 'x'], { pace: 'hard' }],
+    [P5, { f2: 20, R: 6, p: 4, b: 6 }, [], ['corners', 'x', 'band'], { shape: 'heart', boss: true }],
   ];
 
   /* Calibrated [moves, twoStar, threeStar] per level — written by tools/calibrate.js */
-  const CAL = /*CAL*/[[15,5000,6500],[15,4700,5900],[12,7700,10000],[12,7100,7800],[12,6200,7700],[12,8400,11100],[12,9900,12500],[12,8500,12300],[12,7800,11000],[12,11600,12600],[14,3300,3800],[14,6100,8000],[14,7000,9000],[14,5200,7100],[14,4500,5900],[20,6000,7600],[14,4900,5400],[14,3000,3400],[16,6400,7300],[14,5000,5800],[15,5700,5800],[15,3900,4200],[15,5700,6600],[15,4800,5300],[15,5600,6200],[15,5000,6400],[15,4100,4600],[17,6500,8000],[15,5300,7800],[17,7800,8300],[15,4100,5200],[15,7000,8300],[15,8100,10600],[15,7700,9200],[17,6400,7000],[15,6000,7000],[15,7500,8900],[15,6300,9200],[15,7400,8300],[28,10600,12600],[19,3500,5000],[24,4900,5200],[16,4900,5200],[18,6300,6800],[19,6200,7300],[22,6300,6700],[26,7100,7800],[24,6800,6900],[16,7600,8200],[26,7300,9500],[16,4900,6100],[16,4100,5000],[34,9000,9700],[22,6000,6100],[18,10500,11400],[16,5500,7300],[20,5400,5600],[16,5200,6100],[16,4400,5600],[18,9800,11200],[30,4800,5600],[34,5800,7500],[29,7100,7400],[28,6300,7000],[39,8300,9000],[18,7400,8100],[18,8400,9900],[30,5400,5500],[18,6100,7600],[33,12300,13800]]/*END*/;
+  const CAL = /*CAL*/[[12,5200,6500],[12,4100,5200],[12,6900,9500],[12,4500,6600],[12,4600,5800],[12,7000,8800],[12,3900,4900],[19,5700,7100],[10,8200,11200],[16,8800,11200],[14,3600,4800],[14,6200,7800],[14,2600,3300],[14,6300,7900],[17,3500,4400],[22,4400,5500],[14,5000,6300],[14,3200,4000],[12,4700,5900],[17,3100,3900],[15,5800,7300],[15,3000,3800],[15,5800,7300],[15,3800,4800],[15,2600,3300],[18,4600,5800],[15,2300,2900],[15,6700,8400],[13,5000,6300],[15,3300,4100],[15,4600,6100],[15,3300,4300],[15,7800,9800],[15,7300,9100],[18,5300,6600],[15,4400,5500],[15,6900,8600],[15,5300,6600],[15,4900,6100],[16,5400,6800],[16,3300,4100],[16,2600,3300],[16,3700,4800],[16,2900,3600],[19,6500,8200],[16,8100,10100],[16,3800,4800],[20,8100,10100],[16,7900,9900],[16,4900,6100],[16,3600,4500],[16,4000,5200],[31,4300,5400],[21,6400,9000],[19,7800,9800],[22,4500,5600],[16,4300,5400],[16,5100,6400],[14,3700,4600],[33,6700,8400],[18,3700,4600],[29,9400,11800],[21,5900,7400],[18,4300,5400],[22,6300,7900],[18,7300,9100],[21,6800,8500],[28,5100,6400],[16,7200,9000],[19,8700,10900]]/*END*/;
 
   const LEVEL_COUNT = RECIPES.length;
   const SURGE_FROM = 8;     // level 9 introduces the Tide Surge meter
   const LOOP_LESSON = 6;    // level 7 teaches Whirlpools and opens with a square to close
 
   function buildLevel(i) {
-    const [palette, items, extra, pats] = RECIPES[i];
+    const [palette, items, extra, pats, opt] = RECIPES[i];
+    const o = opt || {};
     const rng = new RNG(hashString('tidebloom-layout-' + i));
     const lay = blank(), fro = blank();
+    const shape = o.shape ? SHAPES[o.shape] : null;
+    if (shape) for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) if (shape[r][c] === '#') { lay[r][c] = '#'; fro[r][c] = '#'; }
     const p = (pats || []).filter(x => x !== null);
     let pi = 0;
     const nextPat = () => p[pi++] || 'diamond';
     const goals = [];
-    // pattern order: rocks, then frost, then bubbles
+    // pattern order: rocks, then frost, then kelp, then bubbles
     if (items.r || items.R || items.K) {
       const pat = nextPat();
       if (items.K) place(lay, items.K, 'K', pat, rng);
@@ -266,28 +289,32 @@
       if (items.f1) place(fro, items.f1, '1', pat, rng);
       hasFrost = true;
     }
+    if (items.g) place(lay, items.g, 'g', nextPat(), rng);
     if (items.b) place(lay, items.b, 'b', nextPat(), rng);
     let pearlsOnBoard = 0;
     if (items.p) pearlsOnBoard = place(lay, Math.min(2, items.p), 'p', 'diamond', rng, true);
     const rocks = count(lay, 'rRK');
     if (rocks) goals.push({ t: 'rock', n: rocks });
+    const kelp = count(lay, 'g');
+    if (kelp) goals.push({ t: 'kelp', n: kelp });
     const bubbles = count(lay, 'b');
     if (bubbles) goals.push({ t: 'bubble', n: bubbles });
     if (hasFrost) { let n = 0; for (const row of fro) for (const ch of row) n += ch === '2' ? 2 : ch === '1' ? 1 : 0; goals.push({ t: 'frost', n }); }
-    if (items.p) goals.push({ t: 'pearl', n: items.p });
+    if (items.p) goals.push(o.shore ? { t: 'pearl', n: items.p, shore: o.shore } : { t: 'pearl', n: items.p });
     for (const g of extra) goals.push(Object.assign({}, g));
     const cal = CAL && CAL[i];
     return {
       index: i, number: i + 1, world: Math.floor(i / 10), seed: hashString('tidebloom-level-' + i),
       palette: palette.slice(), goals, layout: str(lay), frostLayout: hasFrost ? str(fro) : null,
       moves: cal ? cal[0] : 40, stars: cal ? [cal[1], cal[2]] : [3000, 6000], pearlsOnBoard,
+      shape: o.shape || null, shore: o.shore || null, pace: o.pace || null, boss: !!o.boss, twist: o.twist || null,
     };
   }
 
   function engineFor(level, override) {
     return new root.Tide.TideEngine(Object.assign({
       seed: level.seed, palette: level.palette, goals: level.goals, layout: level.layout,
-      frostLayout: level.frostLayout, moves: level.moves, pearlsMax: 2, richStart: true,
+      frostLayout: level.frostLayout, moves: level.moves, pearlsMax: 2, richStart: true, shore: level.shore,
       surge: level.index >= SURGE_FROM, square: level.index === LOOP_LESSON,
     }, override || {}));
   }
@@ -594,7 +621,7 @@
 
   // identifies this set of One Move boards, so progress saved against an older set is not shown on new boards
   const ONE_MOVE_SET = 'om' + hashString(ONE_MOVE.map(p => p.seed).join(',')).toString(36);
-  root.TideContent = { OM_TIERS, omAllMoves, omScoreAll, omCandidate, omLayout, omJudge, OMD_EPOCH, omdNumber, omdTier, omdTry, dailyOneMove, warmDailyOneMove, TWISTS, WEEKLY_MOVES, weekNumber, weeklyConfig, weeklyEngine, masteryFor, masteryMet, weekKey, weekDays, dailyPearls, PEARL_DAYS, ONE_MOVE_SET, BLOOMLINGS, CAST, CLASSIC, castKeys, setCast, WORLDS, GUARDIANS, SPECIALS, RECIPES, LEVEL_COUNT, SURGE_FROM, LOOP_LESSON, buildLevel, engineFor, dailyConfig, localDateKey, ENDLESS, endlessDepth, endlessTune, ONE_MOVE, ONE_MOVE_TIERS, oneMoveEngine, setCal: c => { for (let i = 0; i < c.length; i++) (CAL_OVERRIDE[i] = c[i]); } };
+  root.TideContent = { OM_TIERS, omAllMoves, omScoreAll, omCandidate, omLayout, omJudge, OMD_EPOCH, omdNumber, omdTier, omdTry, dailyOneMove, warmDailyOneMove, TWISTS, WEEKLY_MOVES, weekNumber, weeklyConfig, weeklyEngine, masteryFor, masteryMet, weekKey, weekDays, dailyPearls, PEARL_DAYS, ONE_MOVE_SET, BLOOMLINGS, CAST, CLASSIC, castKeys, setCast, WORLDS, GUARDIANS, SPECIALS, RECIPES, SHAPES, LEVEL_COUNT, SURGE_FROM, LOOP_LESSON, buildLevel, engineFor, dailyConfig, localDateKey, ENDLESS, endlessDepth, endlessTune, ONE_MOVE, ONE_MOVE_TIERS, oneMoveEngine, setCal: c => { for (let i = 0; i < c.length; i++) (CAL_OVERRIDE[i] = c[i]); } };
   const CAL_OVERRIDE = [];
   // allow tools to inject calibration without editing the file
   const _build = buildLevel;

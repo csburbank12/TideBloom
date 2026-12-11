@@ -618,7 +618,7 @@ const HUD = {
       haves.forEach((have, i) => {
         const o = this.goalEls[i]; if (!o) return;
         const left = Math.max(0, o.goal.n - have);
-        const txt = o.goal.t === 'score' ? fmt(left) : String(left);
+        const txt = o.goal.t === 'score' ? fmt(left) : o.goal.t === 'chain' ? (left ? String(o.goal.n) : '0') : String(left);
         if (o.cnt.textContent !== txt && !instant) { o.chip.classList.remove('bump'); void o.chip.offsetWidth; o.chip.classList.add('bump'); }
         o.cnt.textContent = txt;
         o.chip.classList.toggle('done', left === 0);
@@ -705,6 +705,10 @@ const LEVEL_TIPS = {
   5: 'Link 6 for a <b>Prism</b>',
   6: 'Close a loop for a <b>Whirlpool</b>',
   8: 'Meter full? Tap <b>≋</b>, then pick a side',
+  13: 'Drag back into your first Bloomling to close a <b>Whirlpool</b>',
+  23: '<b>Kelp</b>: cut some every move, or it grows',
+  41: 'A pearl resting on a <b>gap</b> drops right through',
+  42: 'Aim the tide at the <b>sand</b> to wash pearls up',
 };
 // animated coach cards shown the first time a level needs a new idea
 const LEVEL_COACH = { 1: ['ripple', 'fire'], 2: ['pulse'], 3: ['aim'], 4: ['combo'], 5: ['prism'], 6: ['loop'], 8: ['surge'] };
@@ -713,7 +717,10 @@ const OBSTACLE_TIPS = {
   bubble: '<b>Bubble</b>: match beside it to pop',
   rock: '<b>Rock</b>: match beside it or blast it',
   pearl: '<b>Pearl</b>: tide it to an edge',
+  shore: '<b>Pearl</b>: tide it onto the <b>sand</b>',
+  kelp: '<b>Kelp</b>: cut some every move, or it grows',
 };
+const SHORE_ARROW = { left: '←', right: '→', up: '↑', down: '↓' };
 
 /* ---------------- sessions ---------------- */
 class Session {
@@ -852,10 +859,15 @@ class Session {
     bn.appendChild(gl);
     const firstOfWorld = L.index % 10 === 0 && L.index > 0;
     if (firstOfWorld) bn.appendChild(el('div', 'note', w.blurb));
+    if (L.boss) {
+      const G = C.GUARDIANS[L.world], note = el('div', 'note guardian');
+      note.append(Art.portrait(G, 44), el('span', null, `Guardian tide: ${G.name} is waiting at the heart of this reef.`));
+      bn.appendChild(note);
+    } else if (L.twist) bn.appendChild(el('div', 'note', L.twist));
     if (this.opt.challenge) bn.appendChild(el('div', 'note', `Beat ${Challenge.who(this.opt.challenge)}: ${fmt(this.opt.challenge.p)}`));
     else if (this.banks && L.index > 0) bn.appendChild(masteryChip(C.masteryFor(L), !!Save.data.mastery[L.index], false));
     void bn.offsetWidth;
-    bn.classList.add('show'); if (firstOfWorld) bn.classList.add('long');
+    bn.classList.add('show'); if (firstOfWorld || L.boss || L.twist) bn.classList.add('long');
     for (const b of L.palette.map(c => C.BLOOMLINGS[c]).filter(b => !Save.data.seen.includes(b.key))) {
       Save.data.seen.push(b.key);
       setTimeout(() => toast('New friend', `${b.name} the ${b.kind} joins the reef`, Art.portrait(b, 40)), 900);
@@ -1760,13 +1772,15 @@ function moveSummary(s, res) {
   if (s.mode === 'adventure') { const open = e.goals.filter(g => g.have < g.n); if (open.length) t += ' ' + open.map(g => `${goalShort(g)}: ${g.n - g.have} to go`).join(', ') + '.'; }
   return t;
 }
-function goalShort(g) { return g.t === 'color' ? C.BLOOMLINGS[g.col].name : g.t === 'score' ? 'Points' : g.t === 'special' ? 'Specials' : g.t[0].toUpperCase() + g.t.slice(1) + 's'; }
+const GOAL_SHORT = { score: 'Points', special: 'Specials', kelp: 'Kelp', loop: 'Whirlpools', combo: 'Combos', chain: 'Longest chain' };
+function goalShort(g) { return g.t === 'color' ? C.BLOOMLINGS[g.col].name : GOAL_SHORT[g.t] || g.t[0].toUpperCase() + g.t.slice(1) + 's'; }
 const COLOR_WORD = ['pink', 'yellow', 'green', 'blue', 'purple', 'orange'];
 const shapeWord = col => C.BLOOMLINGS[col].kind.replace(' Bloomling', '').toLowerCase();
 function describeCell(r, c) {
   const e = App.cur && App.cur.engine; if (!e) return '';
   const x = e.grid[r][c], pos = `Row ${r + 1}, column ${c + 1}: `;
-  if (!x) return pos + 'empty';
+  if (!x) return pos + (e.isVoid && e.isVoid(r, c) ? 'a gap in the reef' : 'empty');
+  if (x.k === 'kelp') return pos + 'kelp, grows if a move cuts none';
   if (x.k === 'rock') return pos + `reef rock, ${x.hp} hit${x.hp > 1 ? 's' : ''} left`;
   if (x.k === 'pearl') return pos + 'pearl';
   const name = x.sp === 'prism' ? 'Prism, matches any colour' : `${C.BLOOMLINGS[x.col].name}, ${COLOR_WORD[x.col]} ${shapeWord(x.col)}` + (x.sp ? ', ' + SP_NAME[x.sp] : '');
@@ -1784,8 +1798,12 @@ function goalText(g) {
     case 'bubble': return `Pop ${g.n} bubbles`;
     case 'rock': return `Break ${g.n} rocks`;
     case 'frost': return `Thaw ${g.n} frost`;
-    case 'pearl': return `Rescue ${g.n} pearls`;
+    case 'pearl': return g.shore ? `Wash ${g.n} pearls ashore ${SHORE_ARROW[g.shore]}` : `Rescue ${g.n} pearls`;
     case 'special': return `Unleash ${g.n} specials`;
+    case 'kelp': return `Cut all the kelp (${g.n})`;
+    case 'loop': return `Close ${g.n} Whirlpool${g.n > 1 ? 's' : ''}`;
+    case 'combo': return `Fire ${g.n} combo${g.n > 1 ? 's' : ''}`;
+    case 'chain': return `Link ${g.n} in one swipe`;
   }
   return '';
 }
@@ -2361,11 +2379,12 @@ view.cb = {
     toast('Tip', 'To send the tide back the way you came, start your swipe from the other end.');
   },
   onTapCell: (x, kb) => {
-    if (kb && x) Speak.say(x.k === 'rock' ? 'A rock can’t be linked.' : x.k === 'pearl' ? 'A pearl can’t be linked.' : x.bub ? 'Asleep in a bubble. Clear a match next to it.' : 'Can’t start here.');
+    if (kb && x) Speak.say(x.k === 'rock' ? 'A rock can’t be linked.' : x.k === 'kelp' ? 'Kelp can’t be linked. Match beside it to cut it.' : x.k === 'pearl' ? 'A pearl can’t be linked.' : x.bub ? 'Asleep in a bubble. Clear a match next to it.' : 'Can’t start here.');
     if (!x) return;
     if (x.k === 'c' && x.bub) HUD.tip(OBSTACLE_TIPS.bubble);
     else if (x.k === 'rock') HUD.tip(OBSTACLE_TIPS.rock + (x.hp > 1 ? ` This one needs <b>${x.hp}</b> hits.` : ''));
-    else if (x.k === 'pearl') HUD.tip(OBSTACLE_TIPS.pearl);
+    else if (x.k === 'kelp') HUD.tip(OBSTACLE_TIPS.kelp);
+    else if (x.k === 'pearl') HUD.tip(App.cur && App.cur.engine.shore ? OBSTACLE_TIPS.shore : OBSTACLE_TIPS.pearl);
   },
   onGuideMiss: (kind, aim) => App.cur && App.cur.onGuideMiss && App.cur.onGuideMiss(kind, aim),
   onCombo: name => { const s = C.SPECIALS.find(q => q.key === name); announce(s ? s.name + '!' : name, null, COMBO_COLOR[name]); if (name === 'legendary') Haptic.tap([60, 40, 90]); Spectacle.onCombo(name); },

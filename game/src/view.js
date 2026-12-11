@@ -369,6 +369,18 @@ class BoardView {
     if (s.spawns.length) this.gate = { dir: s.dir, t0: now, t1: now + maxT + 120 };
     return maxT + 20;
   }
+  s_grow(s) {
+    for (const g of s.cells) {
+      const sp = this.sprites.get(g.id), x = this.cx(g.c), y = this.cy(g.r);
+      if (sp) { sp.d = Object.assign({}, s.snap.g[g.r][g.c]); sp.born = this.now; sp.rare = null; }
+      // a tendril reaches over from the strand that grew
+      this.rings.push({ x, y, t0: this.now, dur: 420, r0: this.T * 0.15, r1: this.T * 0.55, color: '#58d98c', w: 4 });
+      this.burst(x, y, '#58d98c', 10, 0.9, 'dot');
+      this.texts.push({ x, y: y - this.T * 0.45, text: 'Kelp grows', t0: this.now, dur: 900, size: this.T * 0.3, color: '#a6ffcf' });
+    }
+    Sound.thaw();
+    return 420;
+  }
   s_collect(s) {
     for (const p of s.cells) {
       const sp = this.sprites.get(p.id);
@@ -417,7 +429,7 @@ class BoardView {
     const x = this.cx(c.c), y = this.cy(c.r);
     if (sp) {
       this.sprites.delete(c.id);
-      this.ghosts.push({ d: sp.d, x, y, t0: this.now, dur: c.k === 'rock' ? 320 : sp.rare ? 520 : 240, kind: c.k === 'rock' ? 'rock' : 'pop', look: this.lookOf(sp) });
+      this.ghosts.push({ d: sp.d, x, y, t0: this.now, dur: c.k === 'rock' || c.k === 'kelp' ? 320 : sp.rare ? 520 : 240, kind: c.k === 'rock' || c.k === 'kelp' ? c.k : 'pop', look: this.lookOf(sp) });
       if (sp.rare) {
         // a rare one is rescued: it rises in a ring of gold and swims home
         this.burst(x, y, '#ffe58a', 22, 1.6, 'spark');
@@ -428,6 +440,7 @@ class BoardView {
       }
     }
     if (c.k === 'rock') { this.burst(x, y, '#9fb0cc', 14, 1.3, 'shard'); Sound.crack(); return; }
+    if (c.k === 'kelp') { this.burst(x, y, '#58d98c', 14, 1.2, 'dot'); this.rings.push({ x, y, t0: this.now, dur: 320, r0: this.T * 0.2, r1: this.T * 0.6, color: '#7ee6a2', w: 3 }); Sound.crack(); return; }
     const col = this.colorOf(c.col);
     this.burst(x, y, col, c.why === 'path' ? 12 : 9, 1.1);
     this.rings.push({ x, y, t0: this.now, dur: 320, r0: this.T * 0.2, r1: this.T * 0.62, color: col, w: 3 });
@@ -865,7 +878,9 @@ class BoardView {
     ctx.restore();
     this.drawGates(ctx, t);
     // cells
+    const E = this.engine, gapAt = (r, c) => !!(E && E.voids && E.voids[r][c]);
     for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
+      if (gapAt(r, c)) continue;
       this.roundRect(M + c * T + 2, M + r * T + 2, T - 4, T - 4, T * 0.2);
       ctx.fillStyle = (r + c) % 2 ? 'rgba(130,225,220,0.06)' : 'rgba(130,225,220,0.11)';
       ctx.fill();
@@ -878,9 +893,16 @@ class BoardView {
       ctx.drawImage(spr, M + c * T, M + r * T, T, T);
     }
     this.drawCurrent(ctx, t);
-    // sprites, clipped to the board so new arrivals slide in from the edge
+    if (E && E.voids) this.drawGaps(ctx, E.voids);
+    if (E && E.shore) this.drawShore(ctx, E.shore, t);
+    // sprites, clipped to the board so new arrivals slide in from the edge (and, on a shaped reef, rise out of its gaps)
     ctx.save();
-    this.roundRect(M - 2, M - 2, S + 4, S + 4, T * 0.3); ctx.clip();
+    if (E && E.voids) {
+      ctx.beginPath();
+      const o = T * 0.08;
+      for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) if (!gapAt(r, c)) ctx.rect(M + c * T - o, M + r * T - o, T + o * 2, T + o * 2);
+      ctx.clip();
+    } else { this.roundRect(M - 2, M - 2, S + 4, S + 4, T * 0.3); ctx.clip(); }
     const pc = this.dragging && this.path.length ? this.engine.pathColor(this.path) : null;
     const gaze = DIRV[(this.dragging && this.aim) ? this.aim : this.gravity];
     const gscale = this.dragging && this.aim ? 1 : 0.6;
@@ -893,6 +915,9 @@ class BoardView {
       if (g.kind === 'pearl') {
         const spr = Art.pearl(Math.round(T * this.dpr)), s = spr.width / this.dpr * (1 + p * 0.6);
         ctx.globalAlpha = 1 - p; ctx.drawImage(spr, g.x - s / 2, g.y - s / 2 - p * T, s, s); ctx.globalAlpha = 1;
+      } else if (g.kind === 'kelp') {
+        const spr = Art.kelp(Math.round(T * this.dpr)), s = spr.width / this.dpr * (1 - p * 0.4);
+        ctx.globalAlpha = 1 - p; ctx.drawImage(spr, g.x - s / 2, g.y - s / 2 + p * T * 0.3, s, s); ctx.globalAlpha = 1;
       } else if (g.kind === 'rock') {
         const spr = Art.rock(1, Math.round(T * this.dpr)), s = spr.width / this.dpr * (1 + p * 0.3);
         ctx.globalAlpha = 1 - p; ctx.drawImage(spr, g.x - s / 2, g.y - s / 2, s, s); ctx.globalAlpha = 1;
@@ -911,6 +936,46 @@ class BoardView {
     if (this.guide && !this.dragging && !this.locked) this.drawGuide(ctx, t);
     if (this.surgeArmed && !this.locked) this.drawSurgeAim(ctx, t);
     if (this.flash > 0.01) { ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.globalAlpha = this.flash; ctx.fillStyle = this.flashColor; ctx.fillRect(0, 0, full, full); ctx.globalAlpha = 1; }
+  }
+  // gaps in the reef: the paper rim folds in over them, with an ink line wherever they meet water
+  drawGaps(ctx, V) {
+    const M = this.M, T = this.T, gap = (r, c) => r >= 0 && c >= 0 && r < 7 && c < 7 && V[r][c];
+    ctx.save();
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
+      if (!V[r][c]) continue;
+      const x = M + c * T, y = M + r * T;
+      ctx.fillStyle = '#eef8f2'; ctx.fillRect(x - 0.5, y - 0.5, T + 1, T + 1);
+      // a little sand and a pebble so a gap reads as reef, not as a hole in the screen
+      ctx.fillStyle = 'rgba(23,48,51,0.12)';
+      const k = (r * 7 + c) * 7;
+      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(x + T * (0.25 + ((k + i * 13) % 50) / 100), y + T * (0.3 + ((k + i * 29) % 45) / 100), T * 0.035, 0, 6.28); ctx.fill(); }
+    }
+    ctx.strokeStyle = '#173033'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
+      if (!V[r][c]) continue;
+      const x = M + c * T, y = M + r * T;
+      if (r > 0 && !gap(r - 1, c)) { ctx.moveTo(x, y); ctx.lineTo(x + T, y); }
+      if (r < 6 && !gap(r + 1, c)) { ctx.moveTo(x, y + T); ctx.lineTo(x + T, y + T); }
+      if (c > 0 && !gap(r, c - 1)) { ctx.moveTo(x, y); ctx.lineTo(x, y + T); }
+      if (c < 6 && !gap(r, c + 1)) { ctx.moveTo(x + T, y); ctx.lineTo(x + T, y + T); }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  // the shore: a strip of sand along the one side where pearls wash up
+  drawShore(ctx, side, t) {
+    const M = this.M, S = this.S, T = this.T, w = Math.max(10, T * 0.3);
+    const [dx, dy] = DIRV[side];
+    const x = dx > 0 ? M + S - w * 0.5 : dx < 0 ? M - w * 0.5 : M + T * 0.2, y = dy > 0 ? M + S - w * 0.5 : dy < 0 ? M - w * 0.5 : M + T * 0.2;
+    const ww = dx ? w : S - T * 0.4, hh = dy ? w : S - T * 0.4;
+    ctx.save();
+    this.roundRect(x, y, ww, hh, w * 0.5);
+    ctx.fillStyle = '#f2c45a'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#173033'; ctx.stroke();
+    ctx.fillStyle = 'rgba(160,110,30,0.45)';
+    const n = 9;
+    for (let i = 0; i < n; i++) { const f = (i + 0.5) / n; ctx.beginPath(); ctx.arc(dx ? x + ww / 2 + (i % 2 ? 2 : -2) : x + ww * f, dy ? y + hh / 2 + (i % 2 ? 2 : -2) : y + hh * f, 1.6, 0, 6.28); ctx.fill(); }
+    ctx.restore();
   }
   cutRect(x, y, w, h, r) {
     const c = this.ctx, k = [1.08, 0.82, 1.15, 0.9].map(f => r * f);
@@ -931,8 +996,9 @@ class BoardView {
     const active = aiming ? this.aim : this.gravity;
     const col = aiming && this.path.length >= 3 ? this.colorOf(this.engine.pathColor(this.path)) : '#5ff6ff';
     const cx = M + S / 2, cy = M + S / 2, off = S / 2 + M * 0.52, sz = Math.min(M * 0.36, T * 0.24);
+    const shore = this.engine && this.engine.shore;
     for (const dir of ['up', 'down', 'left', 'right']) {
-      const [dx, dy] = DIRV[dir], on = dir === active;
+      const [dx, dy] = DIRV[dir], on = dir === active || dir === shore;
       ctx.save();
       ctx.translate(cx + dx * off, cy + dy * off); ctx.rotate(Math.atan2(dy, dx));
       ctx.globalAlpha = on ? 0.8 + 0.2 * Math.sin(t * 6) : 0.16;
@@ -1039,6 +1105,10 @@ class BoardView {
     } else if (d.k === 'rock') {
       const spr = Art.rock(Math.max(1, d.hp), Math.round(T * this.dpr)), s = spr.width / this.dpr * scale;
       ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.scale(sx, sy); ctx.drawImage(spr, -s / 2, -s / 2, s, s); ctx.restore();
+    } else if (d.k === 'kelp') {
+      const spr = Art.kelp(Math.round(T * this.dpr)), s = spr.width / this.dpr * scale;
+      const sway = this.reduced ? 0 : Math.sin(t * 1.4 + sp.phase) * 0.06;
+      ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y + T * 0.3); ctx.rotate(sway); ctx.scale(sx, sy); ctx.drawImage(spr, -s / 2, -s / 2 - T * 0.3, s, s); ctx.restore();
     } else if (d.k === 'pearl') {
       const spr = Art.pearl(Math.round(T * this.dpr)), s = spr.width / this.dpr * scale;
       ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y + bob * 1.5); ctx.scale(sx, sy); ctx.drawImage(spr, -s / 2, -s / 2, s, s); ctx.restore();

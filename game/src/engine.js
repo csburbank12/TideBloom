@@ -71,10 +71,15 @@
       this.contrary = !!o.contrary;               // Weekly Twist 'Contrary Current': the board turns every aim around (read by the view)
       this.surgeOn = !!o.surge;           // Tide Surge meter (levels past the opening, open modes)
       this.surgeCharge = 0; this.surgeNeed = SURGE_NEED;
-      this.stats = { cleared: [0, 0, 0, 0, 0, 0], bubbles: 0, rocks: 0, frost: 0, pearls: 0, made: 0, used: 0, bestChain: 0, bestCascade: 0, loops: 0, stars: 0, surges: 0 };
+      this.stats = { cleared: [0, 0, 0, 0, 0, 0], bubbles: 0, rocks: 0, kelp: 0, grown: 0, frost: 0, pearls: 0, made: 0, used: 0, bestChain: 0, bestCascade: 0, loops: 0, stars: 0, surges: 0 };
       this.recent = new Set();
       this.grid = []; this.frost = [];
       for (let r = 0; r < N; r++) { this.grid.push(new Array(N).fill(null)); this.frost.push(new Array(N).fill(0)); }
+      // gaps in the reef ('#' in a layout): no Bloomling ever sits there, and each stretch of a line between gaps falls and refills on its own
+      this.voids = null;
+      if (o.layout && o.layout.some(row => row.indexOf('#') >= 0)) this.voids = o.layout.map(row => Array.from({ length: N }, (_, c) => row[c] === '#'));
+      this.shore = DIRS[o.shore] ? o.shore : null;   // pearls wash up only on this side of the pool
+      this.kelpCut = 0;
       this.setup(o.layout || null, o.frostLayout || null, o.specials || null);
       this.syncScoreGoal();
     }
@@ -109,7 +114,9 @@
         for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
           const ch = layout ? (layout[r][c] || '.') : '.';
           let x = null;
-          if (ch === 'r') x = this.mk('rock', -1, { hp: 1 });
+          if (ch === '#') x = null;
+          else if (ch === 'g') x = this.mk('kelp', -1, { hp: 1 });
+          else if (ch === 'r') x = this.mk('rock', -1, { hp: 1 });
           else if (ch === 'R') x = this.mk('rock', -1, { hp: 2 });
           else if (ch === 'K') x = this.mk('rock', -1, { hp: 3 });
           else if (ch === 'p') x = this.mk('pearl', -1);
@@ -139,6 +146,7 @@
     }
 
     /* ---------- queries ---------- */
+    isVoid(r, c) { return !!(this.voids && this.voids[r][c]); }
     count(fn) { let n = 0; for (const row of this.grid) for (const x of row) if (x && fn(x)) n++; return n; }
     frostLeft() { let n = 0; for (const row of this.frost) for (const v of row) n += v; return n; }
 
@@ -375,8 +383,9 @@
         pts += 15;
         if (x.hp <= 0) {
           this.grid[r][c] = null;
-          step.cleared.push({ id: x.id, r, c, why: info.why, dist: info.dist, from: info.from, k: 'rock', col: -1 });
-          this.stats.rocks++; this.bump('rock', 1); pts += 50;
+          step.cleared.push({ id: x.id, r, c, why: info.why, dist: info.dist, from: info.from, k: x.k, col: -1 });
+          if (x.k === 'kelp') { this.stats.kelp++; this.kelpCut++; this.bump('kelp', 1); pts += 40; }
+          else { this.stats.rocks++; this.bump('rock', 1); pts += 50; }
         } else step.damaged.push({ id: x.id, r, c, hp: x.hp });
       };
       for (const [k, info] of S.clear) {
@@ -391,7 +400,7 @@
           if (x.bub) { this.stats.bubbles++; this.bump('bubble', 1); pts += 30; }
           if (info.why === 'blast') pts += 15;
           if (x.sp) { this.stats.used++; res.triggered.push(x.sp); }
-        } else if (x.k === 'rock') hitRock(x, r, c, info);
+        } else if (x.k === 'rock' || x.k === 'kelp') hitRock(x, r, c, info);
       }
       for (const k of S.adj) {
         const r = (k / N) | 0, c = k % N;
@@ -402,7 +411,7 @@
           const y = this.grid[nr][nc];
           if (!y) continue;
           if (y.k === 'c' && y.bub) { y.bub = 0; step.popped.push({ id: y.id, r: nr, c: nc }); this.stats.bubbles++; this.bump('bubble', 1); pts += 30; }
-          else if (y.k === 'rock') hitRock(y, nr, nc, { why: 'adj', dist: 0 });
+          else if (y.k === 'rock' || y.k === 'kelp') hitRock(y, nr, nc, { why: 'adj', dist: 0 });
         }
       }
       for (const b of S.blasts) if (!b.sub) pts += BLAST_BONUS[b.type] || 0;
@@ -435,27 +444,40 @@
       return this.mk('c', this.pickColor(r, c, false));
     }
     fall() {
-      const g = this.grid;
+      const g = this.grid, V = this.voids;
       let holes = 0;
-      for (const row of g) for (const x of row) if (!x) holes++;
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!g[r][c] && !(V && V[r][c])) holes++;
       if (!holes) return null;
       const dir = this.gravity;
       const pos = (i, d) => dir === 'down' ? [N - 1 - d, i] : dir === 'up' ? [d, i] : dir === 'right' ? [i, N - 1 - d] : [i, d];
+      const gap = (i, d) => { if (!V) return false; const [r, c] = pos(i, d); return V[r][c]; };
       const ng = []; for (let r = 0; r < N; r++) ng.push(new Array(N).fill(null));
       const moves = [], spawns = [], slots = [];
       this.recent = new Set();
       for (let i = 0; i < N; i++) {
-        let w = 0;
-        for (let d = 0; d < N; d++) {
-          const [r, c] = pos(i, d), x = g[r][c];
-          if (!x) continue;
-          const [tr, tc] = pos(i, w);
-          ng[tr][tc] = x;
-          if (tr !== r || tc !== c) { moves.push({ id: x.id, fr: r, fc: c, tr, tc }); this.recent.add(x.id); }
-          w++;
+        // each stretch between gaps settles toward the tide and refills from its far end
+        let d0 = 0;
+        while (d0 < N) {
+          if (gap(i, d0)) { d0++; continue; }
+          let d1 = d0; while (d1 < N && !gap(i, d1)) d1++;
+          let w = d0;
+          for (let d = d0; d < d1; d++) {
+            const [r, c] = pos(i, d), x = g[r][c];
+            if (!x) continue;
+            const [tr, tc] = pos(i, w);
+            ng[tr][tc] = x;
+            if (tr !== r || tc !== c) { moves.push({ id: x.id, fr: r, fc: c, tr, tc }); this.recent.add(x.id); }
+            w++;
+          }
+          const empty = d1 - w;
+          for (let d = w; d < d1; d++) {
+            const [tr, tc] = pos(i, d);
+            // off the board edge as before; behind a gap, new arrivals rise out of the gap itself
+            const [fr, fc] = d1 >= N ? pos(i, d + empty) : pos(i, d1);
+            slots.push({ d: d - d0, tr, tc, fr, fc });
+          }
+          d0 = d1;
         }
-        const empty = N - w;
-        for (let d = w; d < N; d++) { const [tr, tc] = pos(i, d), [fr, fc] = pos(i, d + empty); slots.push({ d, tr, tc, fr, fc }); }
       }
       this.grid = ng;
       if (this.noRefill) return moves.length ? { t: 'fall', dir, moves, spawns: [], snap: this.snapshot() } : null;
@@ -470,10 +492,14 @@
     }
     collect(res) {
       const dir = this.gravity, cells = [];
+      if (this.shore && dir !== this.shore) return null;   // only the tide toward the shore washes pearls up
+      const [dr, dc] = DIRS[dir];
       for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
         const x = this.grid[r][c];
         if (!x || x.k !== 'pearl') continue;
-        const edge = dir === 'down' ? r === N - 1 : dir === 'up' ? r === 0 : dir === 'left' ? c === 0 : c === N - 1;
+        const nr = r + dr, nc = c + dc;
+        // a pearl leaves at the pool's edge, or drops through a gap in the reef (not on a shore level: there only the sand counts)
+        const edge = !inB(nr, nc) || (!this.shore && this.isVoid(nr, nc));
         if (edge) cells.push({ id: x.id, r, c });
       }
       if (!cells.length) return null;
@@ -569,6 +595,7 @@
       this.gravity = dir;
       if (this.movesLeft !== Infinity) this.movesLeft--;
       this.movesUsed++;
+      this.kelpCut = 0;
       const loop = isLoop(path);
       const cells = loop ? path.slice(0, -1) : path;
       const n = cells.length, col = this.pathColor(cells), last = path[path.length - 1];
@@ -618,6 +645,10 @@
         res.whirl = box; this.stats.loops++;
       }
       res.combo = S.combo;
+      // goals about how you play: Whirlpools, combos and one long chain
+      if (loop) this.bump('loop', 1);
+      if (S.combo) this.bump('combo', 1);
+      for (const g of this.goals) if (g.t === 'chain') g.have = Math.max(g.have, Math.min(g.n, n));
       this.chain(S);
       const sp = loop ? null : TideEngine.specialFor(n, dir);
       if (sp && (col >= 0 || sp === 'prism')) S.make.push({ r: cr, c: cc, sp, col: sp === 'prism' ? -1 : col });
@@ -625,8 +656,28 @@
       this.commit(S, res);
       if (res.surgeFull) { this.surgeCharge = this.surgeNeed; const st = res.steps[res.steps.length - 1]; st.surge = this.surgeCharge; }
       this.resolve(res);
+      if (!this.previewing && !this.kelpCut) { const gr = this.growKelp(); if (gr) { res.steps.push(gr); res.grew = true; } }
       this.finish(res);
       return res;
+    }
+
+    /* Kelp: a move that cuts no kelp lets one strand creep onto a Bloomling beside it. */
+    growKelp() {
+      const g = this.grid, kelp = [];
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (g[r][c] && g[r][c].k === 'kelp') kelp.push([r, c]);
+      if (!kelp.length) return null;
+      this.rng.shuffle(kelp);
+      for (const [r, c] of kelp) {
+        const opts = N4.map(([dr, dc]) => [r + dr, c + dc]).filter(([nr, nc]) => { if (!inB(nr, nc)) return false; const y = g[nr][nc]; return y && y.k === 'c' && !y.sp && !y.bub && y.col >= 0; });
+        if (!opts.length) continue;
+        const [nr, nc] = opts[this.rng.int(opts.length)], y = g[nr][nc];
+        const from = y.col;
+        y.k = 'kelp'; y.col = -1; y.hp = 1; y.sp = null;
+        for (const gl of this.goals) if (gl.t === 'kelp') gl.n++;
+        this.stats.grown++;
+        return { t: 'grow', cells: [{ id: y.id, r: nr, c: nc, fr: r, fc: c, col: from }], snap: this.snapshot(), total: this.score, goals: this.goals.map(x => x.have), need: this.goals.map(x => x.n) };
+      }
+      return null;
     }
 
     preview(path, dir) {

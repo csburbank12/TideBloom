@@ -657,6 +657,37 @@ const Art = (() => {
     return cv;
   }
 
+  /* Kelp: a tangle of fronds on a little holdfast stone. It creeps onto a neighbour after any move that cuts none. */
+  function kelp(px) {
+    const key = 'kelp|' + px;
+    if (cache.has(key)) return cache.get(key);
+    const S = Math.ceil(px * 1.2);
+    const cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const ctx = cv.getContext('2d'); ctx.translate(S / 2, S / 2);
+    const R = px * 0.44, ink = '#173033';
+    const fronds = [[-0.46, -0.45, '#3fcf7f'], [0.46, -0.5, '#3fcf7f'], [-0.16, -0.85, '#62e597'], [0.18, -0.8, '#7ef0ad'], [0, -0.4, '#a8f7c8']];
+    const frond = (bx, top, col, w) => {
+      ctx.beginPath();
+      ctx.moveTo(bx * R - w * R, R * 0.55);
+      ctx.bezierCurveTo(bx * R - w * R * 2.2, R * 0.1, bx * R + w * R * 1.6, top * R * 0.6, bx * R + w * R * 0.4, top * R - R * 0.35);
+      ctx.bezierCurveTo(bx * R + w * R * 2.4, top * R * 0.5, bx * R + w * R * 2.4, R * 0.15, bx * R + w * R, R * 0.55);
+      ctx.closePath();
+      ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = px * 0.045; ctx.strokeStyle = ink; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bx * R, R * 0.5); ctx.quadraticCurveTo(bx * R + w * R * 0.6, top * R * 0.3, bx * R + w * R * 0.5, top * R - R * 0.2);
+      ctx.lineWidth = px * 0.018; ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.stroke();
+    };
+    for (const [bx, top, col] of fronds) frond(bx, top, col, 0.2);
+    // holdfast stone
+    ctx.beginPath(); ctx.ellipse(0, R * 0.62, R * 0.62, R * 0.26, 0, 0, TAU);
+    ctx.fillStyle = '#5d6d8c'; ctx.fill(); ctx.lineWidth = px * 0.035; ctx.strokeStyle = ink; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(-R * 0.18, R * 0.54, R * 0.22, R * 0.07, -0.2, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fill();
+    // a few bubbles caught in the tangle
+    ctx.fillStyle = 'rgba(230,255,245,0.85)';
+    for (const [x, y, r] of [[-0.05, -0.35, 0.07], [0.3, 0.05, 0.05], [-0.3, 0.12, 0.045]]) { ctx.beginPath(); ctx.arc(x * R, y * R, r * R, 0, TAU); ctx.fill(); }
+    cache.set(key, cv);
+    return cv;
+  }
+
   /* Pearl resting in a half shell */
   function pearl(px) {
     const key = 'pearl|' + px;
@@ -733,6 +764,22 @@ const Art = (() => {
         case 'frost': { const spr = frost(2, Math.round(s * 0.9 * dpr)); ctx.drawImage(spr, s * 0.05, s * 0.05, s * 0.9, s * 0.9); break; }
         case 'pearl': { const spr = pearl(Math.round(s * dpr)); ctx.drawImage(spr, c - spr.width / dpr / 2, c - spr.height / dpr / 2, spr.width / dpr, spr.height / dpr); break; }
         case 'special': creature(ctx, c, c, s * 0.82, { col: 1, sp: 'pulse' }, { dpr, t: 0.3 }); break;
+        case 'kelp': { const spr = kelp(Math.round(s * dpr)); ctx.drawImage(spr, c - spr.width / dpr / 2, c - spr.height / dpr / 2, spr.width / dpr, spr.height / dpr); break; }
+        case 'loop': {
+          // a whirlpool spiral
+          ctx.save(); ctx.translate(c, c); ctx.beginPath();
+          for (let a = 0; a < TAU * 2.3; a += 0.15) { const r = s * 0.05 + a * s * 0.028; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+          ctx.lineCap = 'round'; ctx.lineWidth = s * 0.13; ctx.strokeStyle = '#173033'; ctx.stroke();
+          ctx.lineWidth = s * 0.07; ctx.strokeStyle = '#5ff6ff'; ctx.stroke(); ctx.restore(); break;
+        }
+        case 'combo': creature(ctx, c - s * 0.16, c + s * 0.06, s * 0.62, { col: 3, sp: 'rh' }, { dpr, t: 0.2 }); creature(ctx, c + s * 0.16, c - s * 0.06, s * 0.62, { col: 0, sp: 'pulse' }, { dpr, t: 0.5 }); break;
+        case 'chain': {
+          // three linked Bloomlings
+          ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = s * 0.09; ctx.strokeStyle = '#ffffff';
+          ctx.beginPath(); ctx.moveTo(s * 0.2, s * 0.72); ctx.lineTo(s * 0.5, s * 0.36); ctx.lineTo(s * 0.8, s * 0.7); ctx.stroke(); ctx.restore();
+          for (const [x, y] of [[0.2, 0.72], [0.5, 0.36], [0.8, 0.7]]) creature(ctx, s * x, s * y, s * 0.42, { col: 2 }, { dpr, t: x });
+          break;
+        }
         case 'score': starShape(ctx, c, c, s * 0.42, '#ffd84d', '#c27a00'); break;
       }
     });
@@ -766,6 +813,6 @@ const Art = (() => {
   }
   function clear() { cache.clear(); }
 
-  const api = { symbols: false, glowSpec, lookOver, bodyPath, body, face, creature, symbol, bubble, rock, pearl, frost, prism, overlay, crown, sparkle, starShape, goalIcon, portrait, silhouette, iconCanvas, clear };
+  const api = { symbols: false, glowSpec, lookOver, bodyPath, body, face, creature, symbol, bubble, rock, kelp, pearl, frost, prism, overlay, crown, sparkle, starShape, goalIcon, portrait, silhouette, iconCanvas, clear };
   return api;
 })();

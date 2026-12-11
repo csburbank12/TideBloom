@@ -342,6 +342,8 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 .banner .lv{font-size:15px;color:var(--ink2);font-weight:800}
 .banner h3{margin:0 0 4px;font-size:32px;font-weight:900;line-height:1.05}
 .banner .note{margin-top:10px;font-size:15px;line-height:1.3;color:var(--ink2)}
+.banner .note.guardian{display:flex;align-items:center;justify-content:center;gap:10px;font-weight:700;text-align:left}
+.banner .note.guardian canvas{flex:none;width:44px!important;height:44px!important}
 /* the Tide Surge is a pebble of deep water that fills with light */
 .surge{--p:0;position:relative;flex:none;width:60px;height:60px;border-radius:50%;display:grid;place-items:center;margin-left:auto;
   background:conic-gradient(#5cc7bf calc(var(--p)*1turn),var(--paper2) 0);border:3px solid var(--ink);box-shadow:var(--lift);transition:transform .15s}
@@ -757,10 +759,15 @@ video.clip{display:block;width:min(100%,250px);margin:8px auto 4px;background:va
       this.contrary = !!o.contrary;               // Weekly Twist 'Contrary Current': the board turns every aim around (read by the view)
       this.surgeOn = !!o.surge;           // Tide Surge meter (levels past the opening, open modes)
       this.surgeCharge = 0; this.surgeNeed = SURGE_NEED;
-      this.stats = { cleared: [0, 0, 0, 0, 0, 0], bubbles: 0, rocks: 0, frost: 0, pearls: 0, made: 0, used: 0, bestChain: 0, bestCascade: 0, loops: 0, stars: 0, surges: 0 };
+      this.stats = { cleared: [0, 0, 0, 0, 0, 0], bubbles: 0, rocks: 0, kelp: 0, grown: 0, frost: 0, pearls: 0, made: 0, used: 0, bestChain: 0, bestCascade: 0, loops: 0, stars: 0, surges: 0 };
       this.recent = new Set();
       this.grid = []; this.frost = [];
       for (let r = 0; r < N; r++) { this.grid.push(new Array(N).fill(null)); this.frost.push(new Array(N).fill(0)); }
+      // gaps in the reef ('#' in a layout): no Bloomling ever sits there, and each stretch of a line between gaps falls and refills on its own
+      this.voids = null;
+      if (o.layout && o.layout.some(row => row.indexOf('#') >= 0)) this.voids = o.layout.map(row => Array.from({ length: N }, (_, c) => row[c] === '#'));
+      this.shore = DIRS[o.shore] ? o.shore : null;   // pearls wash up only on this side of the pool
+      this.kelpCut = 0;
       this.setup(o.layout || null, o.frostLayout || null, o.specials || null);
       this.syncScoreGoal();
     }
@@ -795,7 +802,9 @@ video.clip{display:block;width:min(100%,250px);margin:8px auto 4px;background:va
         for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
           const ch = layout ? (layout[r][c] || '.') : '.';
           let x = null;
-          if (ch === 'r') x = this.mk('rock', -1, { hp: 1 });
+          if (ch === '#') x = null;
+          else if (ch === 'g') x = this.mk('kelp', -1, { hp: 1 });
+          else if (ch === 'r') x = this.mk('rock', -1, { hp: 1 });
           else if (ch === 'R') x = this.mk('rock', -1, { hp: 2 });
           else if (ch === 'K') x = this.mk('rock', -1, { hp: 3 });
           else if (ch === 'p') x = this.mk('pearl', -1);
@@ -825,6 +834,7 @@ video.clip{display:block;width:min(100%,250px);margin:8px auto 4px;background:va
     }
 
     /* ---------- queries ---------- */
+    isVoid(r, c) { return !!(this.voids && this.voids[r][c]); }
     count(fn) { let n = 0; for (const row of this.grid) for (const x of row) if (x && fn(x)) n++; return n; }
     frostLeft() { let n = 0; for (const row of this.frost) for (const v of row) n += v; return n; }
 
@@ -1061,8 +1071,9 @@ video.clip{display:block;width:min(100%,250px);margin:8px auto 4px;background:va
         pts += 15;
         if (x.hp <= 0) {
           this.grid[r][c] = null;
-          step.cleared.push({ id: x.id, r, c, why: info.why, dist: info.dist, from: info.from, k: 'rock', col: -1 });
-          this.stats.rocks++; this.bump('rock', 1); pts += 50;
+          step.cleared.push({ id: x.id, r, c, why: info.why, dist: info.dist, from: info.from, k: x.k, col: -1 });
+          if (x.k === 'kelp') { this.stats.kelp++; this.kelpCut++; this.bump('kelp', 1); pts += 40; }
+          else { this.stats.rocks++; this.bump('rock', 1); pts += 50; }
         } else step.damaged.push({ id: x.id, r, c, hp: x.hp });
       };
       for (const [k, info] of S.clear) {
@@ -1077,7 +1088,7 @@ video.clip{display:block;width:min(100%,250px);margin:8px auto 4px;background:va
           if (x.bub) { this.stats.bubbles++; this.bump('bubble', 1); pts += 30; }
           if (info.why === 'blast') pts += 15;
           if (x.sp) { this.stats.used++; res.triggered.push(x.sp); }
-        } else if (x.k === 'rock') hitRock(x, r, c, info);
+        } else if (x.k === 'rock' || x.k === 'kelp') hitRock(x, r, c, info);
       }
       for (const k of S.adj) {
         const r = (k / N) | 0, c = k % N;
@@ -1088,7 +1099,7 @@ video.clip{display:block;width:min(100%,250px);margin:8px auto 4px;background:va
           const y = this.grid[nr][nc];
           if (!y) continue;
           if (y.k === 'c' && y.bub) { y.bub = 0; step.popped.push({ id: y.id, r: nr, c: nc }); this.stats.bubbles++; this.bump('bubble', 1); pts += 30; }
-          else if (y.k === 'rock') hitRock(y, nr, nc, { why: 'adj', dist: 0 });
+          else if (y.k === 'rock' || y.k === 'kelp') hitRock(y, nr, nc, { why: 'adj', dist: 0 });
         }
       }
       for (const b of S.blasts) if (!b.sub) pts += BLAST_BONUS[b.type] || 0;
@@ -1121,27 +1132,40 @@ video.clip{display:block;width:min(100%,250px);margin:8px auto 4px;background:va
       return this.mk('c', this.pickColor(r, c, false));
     }
     fall() {
-      const g = this.grid;
+      const g = this.grid, V = this.voids;
       let holes = 0;
-      for (const row of g) for (const x of row) if (!x) holes++;
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!g[r][c] && !(V && V[r][c])) holes++;
       if (!holes) return null;
       const dir = this.gravity;
       const pos = (i, d) => dir === 'down' ? [N - 1 - d, i] : dir === 'up' ? [d, i] : dir === 'right' ? [i, N - 1 - d] : [i, d];
+      const gap = (i, d) => { if (!V) return false; const [r, c] = pos(i, d); return V[r][c]; };
       const ng = []; for (let r = 0; r < N; r++) ng.push(new Array(N).fill(null));
       const moves = [], spawns = [], slots = [];
       this.recent = new Set();
       for (let i = 0; i < N; i++) {
-        let w = 0;
-        for (let d = 0; d < N; d++) {
-          const [r, c] = pos(i, d), x = g[r][c];
-          if (!x) continue;
-          const [tr, tc] = pos(i, w);
-          ng[tr][tc] = x;
-          if (tr !== r || tc !== c) { moves.push({ id: x.id, fr: r, fc: c, tr, tc }); this.recent.add(x.id); }
-          w++;
+        // each stretch between gaps settles toward the tide and refills from its far end
+        let d0 = 0;
+        while (d0 < N) {
+          if (gap(i, d0)) { d0++; continue; }
+          let d1 = d0; while (d1 < N && !gap(i, d1)) d1++;
+          let w = d0;
+          for (let d = d0; d < d1; d++) {
+            const [r, c] = pos(i, d), x = g[r][c];
+            if (!x) continue;
+            const [tr, tc] = pos(i, w);
+            ng[tr][tc] = x;
+            if (tr !== r || tc !== c) { moves.push({ id: x.id, fr: r, fc: c, tr, tc }); this.recent.add(x.id); }
+            w++;
+          }
+          const empty = d1 - w;
+          for (let d = w; d < d1; d++) {
+            const [tr, tc] = pos(i, d);
+            // off the board edge as before; behind a gap, new arrivals rise out of the gap itself
+            const [fr, fc] = d1 >= N ? pos(i, d + empty) : pos(i, d1);
+            slots.push({ d: d - d0, tr, tc, fr, fc });
+          }
+          d0 = d1;
         }
-        const empty = N - w;
-        for (let d = w; d < N; d++) { const [tr, tc] = pos(i, d), [fr, fc] = pos(i, d + empty); slots.push({ d, tr, tc, fr, fc }); }
       }
       this.grid = ng;
       if (this.noRefill) return moves.length ? { t: 'fall', dir, moves, spawns: [], snap: this.snapshot() } : null;
@@ -1156,10 +1180,14 @@ video.clip{display:block;width:min(100%,250px);margin:8px auto 4px;background:va
     }
     collect(res) {
       const dir = this.gravity, cells = [];
+      if (this.shore && dir !== this.shore) return null;   // only the tide toward the shore washes pearls up
+      const [dr, dc] = DIRS[dir];
       for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
         const x = this.grid[r][c];
         if (!x || x.k !== 'pearl') continue;
-        const edge = dir === 'down' ? r === N - 1 : dir === 'up' ? r === 0 : dir === 'left' ? c === 0 : c === N - 1;
+        const nr = r + dr, nc = c + dc;
+        // a pearl leaves at the pool's edge, or drops through a gap in the reef (not on a shore level: there only the sand counts)
+        const edge = !inB(nr, nc) || (!this.shore && this.isVoid(nr, nc));
         if (edge) cells.push({ id: x.id, r, c });
       }
       if (!cells.length) return null;
@@ -1255,6 +1283,7 @@ video.clip{display:block;width:min(100%,250px);margin:8px auto 4px;background:va
       this.gravity = dir;
       if (this.movesLeft !== Infinity) this.movesLeft--;
       this.movesUsed++;
+      this.kelpCut = 0;
       const loop = isLoop(path);
       const cells = loop ? path.slice(0, -1) : path;
       const n = cells.length, col = this.pathColor(cells), last = path[path.length - 1];
@@ -1304,6 +1333,10 @@ video.clip{display:block;width:min(100%,250px);margin:8px auto 4px;background:va
         res.whirl = box; this.stats.loops++;
       }
       res.combo = S.combo;
+      // goals about how you play: Whirlpools, combos and one long chain
+      if (loop) this.bump('loop', 1);
+      if (S.combo) this.bump('combo', 1);
+      for (const g of this.goals) if (g.t === 'chain') g.have = Math.max(g.have, Math.min(g.n, n));
       this.chain(S);
       const sp = loop ? null : TideEngine.specialFor(n, dir);
       if (sp && (col >= 0 || sp === 'prism')) S.make.push({ r: cr, c: cc, sp, col: sp === 'prism' ? -1 : col });
@@ -1311,8 +1344,28 @@ video.clip{display:block;width:min(100%,250px);margin:8px auto 4px;background:va
       this.commit(S, res);
       if (res.surgeFull) { this.surgeCharge = this.surgeNeed; const st = res.steps[res.steps.length - 1]; st.surge = this.surgeCharge; }
       this.resolve(res);
+      if (!this.previewing && !this.kelpCut) { const gr = this.growKelp(); if (gr) { res.steps.push(gr); res.grew = true; } }
       this.finish(res);
       return res;
+    }
+
+    /* Kelp: a move that cuts no kelp lets one strand creep onto a Bloomling beside it. */
+    growKelp() {
+      const g = this.grid, kelp = [];
+      for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (g[r][c] && g[r][c].k === 'kelp') kelp.push([r, c]);
+      if (!kelp.length) return null;
+      this.rng.shuffle(kelp);
+      for (const [r, c] of kelp) {
+        const opts = N4.map(([dr, dc]) => [r + dr, c + dc]).filter(([nr, nc]) => { if (!inB(nr, nc)) return false; const y = g[nr][nc]; return y && y.k === 'c' && !y.sp && !y.bub && y.col >= 0; });
+        if (!opts.length) continue;
+        const [nr, nc] = opts[this.rng.int(opts.length)], y = g[nr][nc];
+        const from = y.col;
+        y.k = 'kelp'; y.col = -1; y.hp = 1; y.sp = null;
+        for (const gl of this.goals) if (gl.t === 'kelp') gl.n++;
+        this.stats.grown++;
+        return { t: 'grow', cells: [{ id: y.id, r: nr, c: nc, fr: r, fc: c, col: from }], snap: this.snapshot(), total: this.score, goals: this.goals.map(x => x.have), need: this.goals.map(x => x.n) };
+      }
+      return null;
     }
 
     preview(path, dir) {
@@ -1661,105 +1714,128 @@ video.clip{display:block;width:min(100%,250px);margin:8px auto 4px;background:va
   function count(lay, chs) { let n = 0; for (const row of lay) for (const ch of row) if (chs.indexOf(ch) >= 0) n++; return n; }
   function str(lay) { return lay.map(r => r.join('')); }
 
-  const P5 = [0, 1, 2, 3, 4];
-  /* Per-level recipe: [palette, items, extraGoals, patterns]
-     items: b=bubbles r=rock R=rock(2) K=rock(3) p=pearls(goal) f1=frost f2=frost(2 layers) */
+  const P5 = [0, 1, 2, 3, 4], ALL6 = [0, 1, 2, 3, 4, 5];
+  /* Reef shapes: '#' is a gap no Bloomling can sit in. Each stretch of a line between gaps falls and refills on its own,
+     and (except on shore levels) a pearl resting on a gap drops through it. */
+  const SHAPES = {
+    notch:   ['##...##', '#.....#', '.......', '.......', '.......', '#.....#', '##...##'],
+    pillars: ['.......', '.......', '..#.#..', '.......', '..#.#..', '.......', '.......'],
+    donut:   ['.......', '.......', '..###..', '..###..', '..###..', '.......', '.......'],
+    islands: ['...#...', '...#...', '...#...', '.......', '...#...', '...#...', '...#...'],
+    cross:   ['##...##', '##...##', '.......', '.......', '.......', '##...##', '##...##'],
+    arch:    ['.......', '.......', '.......', '.......', '..###..', '..###..', '..###..'],
+    // the guardians' reefs
+    round:   ['##...##', '#.....#', '.......', '.......', '.......', '#.....#', '##...##'],
+    jelly:   ['##...##', '#.....#', '.......', '.......', '.#.#.#.', '.#.#.#.', '.#.#.#.'],
+    shell:   ['.......', '.......', '.......', '#.....#', '#.....#', '##...##', '###.###'],
+    star:    ['###.###', '##...##', '.......', '.......', '.......', '##...##', '###.###'],
+    heart:   ['#..#..#', '.......', '.......', '.......', '#.....#', '##...##', '###.###'],
+  };
+  /* Per-level recipe: [palette, items, extraGoals, patterns, options]
+     items: b=bubbles r=rock R=rock(2) K=rock(3) g=kelp p=pearls(goal) f1=frost f2=frost(2 layers)
+     options: shape (SHAPES key), shore (the one side pearls wash up on), pace ('easy' breather or 'hard' spike),
+              boss (the world's guardian level), twist (a line on the level banner when something new turns up)
+     Each world: an easy opener, something new by the middle, a breather around level 5, a spike near the end,
+     and a guardian level on its own reef shape to finish. */
   const RECIPES = [
-    // Coral Cove — concrete goals that each teach one idea
+    // Coral Cove — concrete goals that each teach one idea, and the first shaped reefs
     [[0, 1, 2, 3], {}, [{ t: 'color', col: 1, n: 20 }]],
     [[0, 1, 2, 3], {}, [{ t: 'special', n: 2 }]],
     [[0, 1, 2, 3], {}, [{ t: 'color', col: 0, n: 30 }, { t: 'color', col: 2, n: 30 }]],
-    [[0, 1, 2, 3], {}, [{ t: 'score', n: 5000 }]],
-    [[0, 1, 2, 3], {}, [{ t: 'special', n: 5 }]],
-    [[0, 1, 2, 3], {}, [{ t: 'color', col: 3, n: 40 }, { t: 'color', col: 1, n: 40 }]],
-    [[0, 1, 2, 3], {}, [{ t: 'score', n: 8000 }]],
-    [[0, 1, 2, 3], {}, [{ t: 'color', col: 0, n: 35 }, { t: 'color', col: 1, n: 35 }, { t: 'color', col: 2, n: 35 }]],
-    [[0, 1, 2, 3], {}, [{ t: 'color', col: 3, n: 45 }, { t: 'special', n: 4 }]],
-    [[0, 1, 2, 3], {}, [{ t: 'score', n: 10000 }, { t: 'special', n: 6 }]],
+    [[0, 1, 2, 3], { p: 2 }, [], null, { twist: 'Pearls ride the tide. Aim it at an edge to wash them out.' }],
+    [[0, 1, 2, 3], {}, [{ t: 'special', n: 4 }], null, { shape: 'notch', twist: 'A new shape of reef. Nothing lives in the gaps.' }],
+    [[0, 1, 2, 3], {}, [{ t: 'chain', n: 6 }, { t: 'color', col: 3, n: 30 }]],
+    [[0, 1, 2, 3], {}, [{ t: 'loop', n: 2 }]],
+    [[0, 1, 2, 3], {}, [{ t: 'color', col: 0, n: 35 }, { t: 'color', col: 1, n: 35 }, { t: 'color', col: 2, n: 35 }], null, { shape: 'pillars' }],
+    [[0, 1, 2, 3], {}, [{ t: 'color', col: 3, n: 45 }, { t: 'special', n: 4 }], null, { pace: 'hard' }],
+    [[0, 1, 2, 3], {}, [{ t: 'color', col: 0, n: 45 }, { t: 'chain', n: 7 }], null, { shape: 'round', boss: true }],
     // Jellyfish Gardens — bubbles, Inka the octopus joins
     [[0, 1, 3, 4], { b: 6 }, [], ['diamond']],
     [[0, 1, 3, 4], { b: 8 }, [{ t: 'color', col: 3, n: 20 }], ['x']],
-    [[0, 1, 3, 4], { b: 8 }, [{ t: 'color', col: 4, n: 25 }], ['ring']],
-    [[0, 1, 3, 4], { b: 10 }, [{ t: 'special', n: 2 }], ['corners']],
-    [[0, 1, 3, 4], { b: 12 }, [], ['checker']],
-    [P5, { b: 10 }, [{ t: 'color', col: 2, n: 25 }], ['band']],
+    [[0, 1, 3, 4], { b: 8 }, [], ['ring'], { shape: 'donut' }],
+    [[0, 1, 3, 4], { b: 10 }, [{ t: 'loop', n: 1 }], ['corners']],
+    [[0, 1, 3, 4], { b: 6 }, [{ t: 'chain', n: 7 }], ['checker'], { pace: 'easy' }],
+    [P5, { b: 10 }, [{ t: 'color', col: 2, n: 25 }], ['band'], { shape: 'islands' }],
     [P5, { b: 12 }, [{ t: 'special', n: 3 }], ['cols']],
-    [P5, { b: 14 }, [], ['ring']],
-    [P5, { b: 14 }, [{ t: 'score', n: 5000 }], ['rows']],
-    [P5, { b: 16 }, [{ t: 'color', col: 4, n: 25 }], ['checker']],
-    // The Forgotten Reef — rocks
+    [P5, { b: 14 }, [], ['ring'], { shape: 'pillars' }],
+    [P5, { b: 16 }, [{ t: 'color', col: 4, n: 25 }], ['rows'], { pace: 'hard' }],
+    [P5, { b: 14 }, [{ t: 'loop', n: 1 }], ['diamond'], { shape: 'jelly', boss: true }],
+    // The Forgotten Reef — rocks, then kelp that grows if you leave it
     [[0, 2, 3, 4], { r: 6 }, [], ['top']],
-    [[0, 2, 3, 4], { r: 8 }, [], ['diamond']],
+    [[0, 2, 3, 4], { r: 8 }, [], ['diamond'], { shape: 'notch' }],
     [[0, 2, 3, 4], { r: 6, b: 4 }, [], ['corners', 'diamond']],
-    [[0, 2, 3, 4], { R: 4, r: 4 }, [], ['diamond', 'ring']],
-    [P5, { r: 10 }, [], ['x']],
-    [P5, { R: 6 }, [], ['band']],
-    [P5, { r: 8, R: 2, b: 4 }, [], ['ring', 'diamond', 'corners']],
+    [[0, 2, 3, 4], { g: 2 }, [], ['diamond'], { twist: 'Kelp! Cut some with every move, or it creeps onto a neighbour.' }],
+    [P5, { R: 4, r: 4 }, [], ['diamond', 'ring'], { shape: 'arch' }],
+    [P5, { r: 6 }, [{ t: 'chain', n: 7 }], ['x'], { pace: 'easy' }],
+    [P5, { g: 3, r: 4 }, [], ['ring', 'corners'], { shape: 'cross' }],
     [P5, { R: 8 }, [{ t: 'color', col: 2, n: 25 }], ['checker']],
-    [P5, { r: 8, R: 4 }, [], ['cols', 'diamond']],
-    [P5, { R: 6, r: 6 }, [{ t: 'score', n: 6000 }], ['ring', 'band']],
+    [P5, { g: 4, R: 4 }, [], ['ring', 'diamond'], { pace: 'hard' }],
+    [P5, { K: 2, R: 4, g: 2 }, [], ['diamond', 'ring', 'corners'], { shape: 'shell', boss: true }],
     // Glacier Depths — frost, Coro joins
     [[1, 3, 4, 5], { f1: 9 }, [], [null, 'diamond']],
-    [[1, 3, 4, 5], { f1: 13 }, [], [null, 'x']],
+    [[1, 3, 4, 5], { f1: 12 }, [], [null, 'ring'], { shape: 'donut' }],
     [[1, 3, 4, 5], { f1: 12, f2: 4 }, [], [null, 'ring', 'diamond']],
-    [[1, 3, 4, 5], { f1: 16, b: 4 }, [], ['corners', 'band']],
-    [[0, 1, 3, 4, 5], { f1: 20 }, [], [null, 'checker']],
-    [[0, 1, 3, 4, 5], { f2: 9 }, [], [null, 'diamond']],
+    [[1, 3, 4, 5], { f1: 14, b: 4 }, [{ t: 'loop', n: 1 }], ['corners', 'band']],
+    [[0, 1, 3, 4, 5], { f1: 10 }, [{ t: 'special', n: 4 }], [null, 'checker'], { pace: 'easy' }],
+    [[0, 1, 3, 4, 5], { f2: 9 }, [], [null, 'diamond'], { shape: 'islands' }],
     [[0, 1, 3, 4, 5], { f1: 10, f2: 6, r: 4 }, [], ['top', 'ring', 'diamond']],
-    [[0, 1, 3, 4, 5], { f1: 25 }, [{ t: 'special', n: 3 }], [null, 'diamond']],
-    [[0, 1, 3, 4, 5], { f2: 14 }, [], [null, 'band']],
-    [[0, 1, 3, 4, 5], { f2: 20, r: 4 }, [], ['corners', 'x']],
-    // The Midnight Sea — pearls
+    [[0, 1, 3, 4, 5], { f1: 12, g: 3 }, [], ['corners', 'diamond']],
+    [[0, 1, 3, 4, 5], { f2: 14 }, [], [null, 'band'], { shape: 'pillars', pace: 'hard' }],
+    [[0, 1, 3, 4, 5], { f2: 16, r: 4 }, [], ['corners', 'x'], { shape: 'cross', boss: true }],
+    // The Midnight Sea — pearls: gaps to drop them through, and shores that only one tide reaches
     [[0, 1, 2, 4, 5], { p: 2 }, []],
-    [[0, 1, 2, 4, 5], { p: 3 }, []],
-    [[0, 1, 2, 4, 5], { p: 3, b: 6 }, [], ['ring']],
-    [[0, 1, 2, 4, 5], { p: 4 }, [{ t: 'color', col: 5, n: 20 }]],
-    [[0, 1, 2, 4, 5], { p: 4, f1: 8 }, [], [null, 'band']],
-    [[0, 1, 2, 4, 5], { p: 5, r: 4 }, [], ['corners']],
-    [[0, 1, 2, 4, 5], { p: 4, R: 4 }, [{ t: 'special', n: 3 }], ['top']],
-    [[0, 1, 2, 4, 5], { p: 5, b: 8 }, [], ['checker']],
-    [[0, 1, 2, 4, 5], { p: 6 }, [{ t: 'score', n: 6000 }]],
-    [[0, 1, 2, 4, 5], { p: 6, f1: 12 }, [], [null, 'ring']],
-    // Leviathan's Kingdom — mixed and deeper
-    [[0, 1, 2, 3, 5], { R: 6, f1: 8 }, [], ['ring', 'diamond']],
-    [[0, 1, 2, 3, 5], { K: 2, r: 6 }, [], ['diamond', 'corners']],
-    [[0, 1, 2, 3, 5], { f2: 10, b: 6 }, [], ['corners', 'diamond']],
-    [[0, 1, 2, 3, 5], { p: 4, r: 6 }, [], ['top']],
-    [[0, 1, 2, 3, 5], {}, [{ t: 'score', n: 9000 }, { t: 'special', n: 6 }]],
-    [[0, 1, 2, 3, 5], { K: 4, f1: 12 }, [], ['x', 'band']],
-    [[0, 1, 2, 3, 5], { b: 14, p: 3 }, [], ['checker']],
-    [[0, 1, 2, 3, 5], { R: 8, f1: 10 }, [], ['ring', 'diamond']],
-    [[0, 1, 2, 3, 5], { K: 3, R: 4, b: 6 }, [], ['diamond', 'ring', 'corners']],
-    [[0, 1, 2, 3, 5], { f2: 16, p: 4, r: 4 }, [], ['corners', 'diamond']],
+    [[0, 1, 2, 4, 5], { p: 3 }, [], null, { shape: 'arch', twist: 'A pearl resting on a gap in the reef drops right through it.' }],
+    [[0, 1, 2, 4, 5], { p: 3 }, [], null, { shore: 'left', twist: 'Only the sandy shore takes pearls here. Aim the tide at it.' }],
+    [[0, 1, 2, 4, 5], { p: 4, b: 6 }, [], ['ring'], { shape: 'donut' }],
+    [[0, 1, 2, 4, 5], { p: 3 }, [{ t: 'chain', n: 7 }], null, { pace: 'easy' }],
+    [[0, 1, 2, 4, 5], { p: 4, f1: 8 }, [], [null, 'band'], { shore: 'right' }],
+    [[0, 1, 2, 4, 5], { p: 5, r: 4 }, [], ['corners'], { shape: 'islands' }],
+    [[0, 1, 2, 4, 5], { p: 4, R: 4 }, [{ t: 'special', n: 3 }], ['top'], { shore: 'up' }],
+    [[0, 1, 2, 4, 5], { p: 5, g: 3 }, [], ['ring'], { shore: 'down', pace: 'hard' }],
+    [[0, 1, 2, 4, 5], { p: 6, f1: 10 }, [], [null, 'ring'], { shape: 'star', boss: true }],
+    // Leviathan's Kingdom — everything, deeper
+    [[0, 1, 2, 3, 5], { R: 6, f1: 8 }, [], ['ring', 'diamond'], { shape: 'notch' }],
+    [[0, 1, 2, 3, 5], { K: 2, r: 4, g: 3 }, [], ['diamond', 'corners']],
+    [[0, 1, 2, 3, 5], { f2: 10, b: 6 }, [], ['corners', 'diamond'], { shape: 'donut' }],
+    [[0, 1, 2, 3, 5], { p: 4, r: 6 }, [], ['top'], { shore: 'left' }],
+    [[0, 1, 2, 3, 5], {}, [{ t: 'color', col: 0, n: 40 }, { t: 'chain', n: 7 }], null, { pace: 'easy' }],
+    [[0, 1, 2, 3, 5], { K: 4, f1: 12 }, [], ['x', 'band'], { shape: 'pillars' }],
+    [[0, 1, 2, 3, 5], { b: 14, p: 3 }, [], ['checker'], { shape: 'arch' }],
+    [[0, 1, 2, 3, 5], { g: 5, R: 6 }, [], ['ring', 'diamond']],
+    [[0, 1, 2, 3, 5], { K: 3, R: 4, b: 6 }, [], ['diamond', 'ring', 'corners'], { shape: 'cross', pace: 'hard' }],
+    [[0, 1, 2, 3, 5], { f2: 14, K: 3, p: 3 }, [], ['corners', 'diamond'], { shape: 'donut', boss: true }],
     // The Lost Ocean — the final tide
-    [[0, 1, 2, 3, 4, 5], { b: 12, f1: 12 }, [], ['ring', 'diamond']],
-    [P5, { R: 8, p: 4 }, [], ['band']],
-    [[0, 1, 2, 3, 4, 5], {}, [{ t: 'score', n: 5500 }]],
-    [P5, { K: 4, b: 8, f1: 8 }, [], ['diamond', 'corners', 'band']],
-    [[0, 1, 2, 3, 4, 5], { p: 6, f2: 12 }, [], [null, 'ring']],
-    [[0, 1, 2, 4, 5], { r: 6 }, [{ t: 'color', col: 4, n: 35 }, { t: 'color', col: 5, n: 35 }], ['x']],
-    [P5, { f2: 20, r: 6 }, [], ['corners', 'diamond']],
-    [[0, 1, 2, 3, 4, 5], { b: 16, p: 4 }, [], ['checker']],
-    [P5, { K: 5, R: 4, f1: 10 }, [], ['diamond', 'ring', 'x']],
-    [P5, { f2: 24, R: 6, p: 4, b: 6 }, [], ['corners', 'x', 'band']],
+    [ALL6, { b: 12, f1: 12 }, [], ['ring', 'diamond'], { shape: 'islands' }],
+    [P5, { R: 8, p: 4 }, [], ['band'], { shore: 'right' }],
+    [ALL6, {}, [{ t: 'loop', n: 1 }, { t: 'special', n: 6 }], null, { pace: 'easy' }],
+    [P5, { K: 4, b: 8, f1: 8 }, [], ['diamond', 'corners', 'band'], { shape: 'notch' }],
+    [ALL6, { p: 6, f2: 12 }, [], [null, 'ring'], { shape: 'arch' }],
+    [[0, 1, 2, 4, 5], { g: 6 }, [{ t: 'color', col: 4, n: 35 }, { t: 'color', col: 5, n: 35 }], ['x']],
+    [P5, { f2: 20, r: 6 }, [], ['corners', 'diamond'], { shape: 'pillars' }],
+    [ALL6, { b: 16, p: 4 }, [], ['checker'], { shore: 'up', shape: 'arch' }],
+    [P5, { K: 5, R: 4, f1: 10, g: 3 }, [], ['diamond', 'ring', 'x'], { pace: 'hard' }],
+    [P5, { f2: 20, R: 6, p: 4, b: 6 }, [], ['corners', 'x', 'band'], { shape: 'heart', boss: true }],
   ];
 
   /* Calibrated [moves, twoStar, threeStar] per level — written by tools/calibrate.js */
-  const CAL = /*CAL*/[[15,5000,6500],[15,4700,5900],[12,7700,10000],[12,7100,7800],[12,6200,7700],[12,8400,11100],[12,9900,12500],[12,8500,12300],[12,7800,11000],[12,11600,12600],[14,3300,3800],[14,6100,8000],[14,7000,9000],[14,5200,7100],[14,4500,5900],[20,6000,7600],[14,4900,5400],[14,3000,3400],[16,6400,7300],[14,5000,5800],[15,5700,5800],[15,3900,4200],[15,5700,6600],[15,4800,5300],[15,5600,6200],[15,5000,6400],[15,4100,4600],[17,6500,8000],[15,5300,7800],[17,7800,8300],[15,4100,5200],[15,7000,8300],[15,8100,10600],[15,7700,9200],[17,6400,7000],[15,6000,7000],[15,7500,8900],[15,6300,9200],[15,7400,8300],[28,10600,12600],[19,3500,5000],[24,4900,5200],[16,4900,5200],[18,6300,6800],[19,6200,7300],[22,6300,6700],[26,7100,7800],[24,6800,6900],[16,7600,8200],[26,7300,9500],[16,4900,6100],[16,4100,5000],[34,9000,9700],[22,6000,6100],[18,10500,11400],[16,5500,7300],[20,5400,5600],[16,5200,6100],[16,4400,5600],[18,9800,11200],[30,4800,5600],[34,5800,7500],[29,7100,7400],[28,6300,7000],[39,8300,9000],[18,7400,8100],[18,8400,9900],[30,5400,5500],[18,6100,7600],[33,12300,13800]]/*END*/;
+  const CAL = /*CAL*/[[12,5200,6500],[12,4100,5200],[12,6900,9500],[12,4500,6600],[12,4600,5800],[12,7000,8800],[12,3900,4900],[19,5700,7100],[10,8200,11200],[16,8800,11200],[14,3600,4800],[14,6200,7800],[14,2600,3300],[14,6300,7900],[17,3500,4400],[22,4400,5500],[14,5000,6300],[14,3200,4000],[12,4700,5900],[17,3100,3900],[15,5800,7300],[15,3000,3800],[15,5800,7300],[15,3800,4800],[15,2600,3300],[18,4600,5800],[15,2300,2900],[15,6700,8400],[13,5000,6300],[15,3300,4100],[15,4600,6100],[15,3300,4300],[15,7800,9800],[15,7300,9100],[18,5300,6600],[15,4400,5500],[15,6900,8600],[15,5300,6600],[15,4900,6100],[16,5400,6800],[16,3300,4100],[16,2600,3300],[16,3700,4800],[16,2900,3600],[19,6500,8200],[16,8100,10100],[16,3800,4800],[20,8100,10100],[16,7900,9900],[16,4900,6100],[16,3600,4500],[16,4000,5200],[31,4300,5400],[21,6400,9000],[19,7800,9800],[22,4500,5600],[16,4300,5400],[16,5100,6400],[14,3700,4600],[33,6700,8400],[18,3700,4600],[29,9400,11800],[21,5900,7400],[18,4300,5400],[22,6300,7900],[18,7300,9100],[21,6800,8500],[28,5100,6400],[16,7200,9000],[19,8700,10900]]/*END*/;
 
   const LEVEL_COUNT = RECIPES.length;
   const SURGE_FROM = 8;     // level 9 introduces the Tide Surge meter
   const LOOP_LESSON = 6;    // level 7 teaches Whirlpools and opens with a square to close
 
   function buildLevel(i) {
-    const [palette, items, extra, pats] = RECIPES[i];
+    const [palette, items, extra, pats, opt] = RECIPES[i];
+    const o = opt || {};
     const rng = new RNG(hashString('tidebloom-layout-' + i));
     const lay = blank(), fro = blank();
+    const shape = o.shape ? SHAPES[o.shape] : null;
+    if (shape) for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) if (shape[r][c] === '#') { lay[r][c] = '#'; fro[r][c] = '#'; }
     const p = (pats || []).filter(x => x !== null);
     let pi = 0;
     const nextPat = () => p[pi++] || 'diamond';
     const goals = [];
-    // pattern order: rocks, then frost, then bubbles
+    // pattern order: rocks, then frost, then kelp, then bubbles
     if (items.r || items.R || items.K) {
       const pat = nextPat();
       if (items.K) place(lay, items.K, 'K', pat, rng);
@@ -1773,28 +1849,32 @@ video.clip{display:block;width:min(100%,250px);margin:8px auto 4px;background:va
       if (items.f1) place(fro, items.f1, '1', pat, rng);
       hasFrost = true;
     }
+    if (items.g) place(lay, items.g, 'g', nextPat(), rng);
     if (items.b) place(lay, items.b, 'b', nextPat(), rng);
     let pearlsOnBoard = 0;
     if (items.p) pearlsOnBoard = place(lay, Math.min(2, items.p), 'p', 'diamond', rng, true);
     const rocks = count(lay, 'rRK');
     if (rocks) goals.push({ t: 'rock', n: rocks });
+    const kelp = count(lay, 'g');
+    if (kelp) goals.push({ t: 'kelp', n: kelp });
     const bubbles = count(lay, 'b');
     if (bubbles) goals.push({ t: 'bubble', n: bubbles });
     if (hasFrost) { let n = 0; for (const row of fro) for (const ch of row) n += ch === '2' ? 2 : ch === '1' ? 1 : 0; goals.push({ t: 'frost', n }); }
-    if (items.p) goals.push({ t: 'pearl', n: items.p });
+    if (items.p) goals.push(o.shore ? { t: 'pearl', n: items.p, shore: o.shore } : { t: 'pearl', n: items.p });
     for (const g of extra) goals.push(Object.assign({}, g));
     const cal = CAL && CAL[i];
     return {
       index: i, number: i + 1, world: Math.floor(i / 10), seed: hashString('tidebloom-level-' + i),
       palette: palette.slice(), goals, layout: str(lay), frostLayout: hasFrost ? str(fro) : null,
       moves: cal ? cal[0] : 40, stars: cal ? [cal[1], cal[2]] : [3000, 6000], pearlsOnBoard,
+      shape: o.shape || null, shore: o.shore || null, pace: o.pace || null, boss: !!o.boss, twist: o.twist || null,
     };
   }
 
   function engineFor(level, override) {
     return new root.Tide.TideEngine(Object.assign({
       seed: level.seed, palette: level.palette, goals: level.goals, layout: level.layout,
-      frostLayout: level.frostLayout, moves: level.moves, pearlsMax: 2, richStart: true,
+      frostLayout: level.frostLayout, moves: level.moves, pearlsMax: 2, richStart: true, shore: level.shore,
       surge: level.index >= SURGE_FROM, square: level.index === LOOP_LESSON,
     }, override || {}));
   }
@@ -2101,7 +2181,7 @@ video.clip{display:block;width:min(100%,250px);margin:8px auto 4px;background:va
 
   // identifies this set of One Move boards, so progress saved against an older set is not shown on new boards
   const ONE_MOVE_SET = 'om' + hashString(ONE_MOVE.map(p => p.seed).join(',')).toString(36);
-  root.TideContent = { OM_TIERS, omAllMoves, omScoreAll, omCandidate, omLayout, omJudge, OMD_EPOCH, omdNumber, omdTier, omdTry, dailyOneMove, warmDailyOneMove, TWISTS, WEEKLY_MOVES, weekNumber, weeklyConfig, weeklyEngine, masteryFor, masteryMet, weekKey, weekDays, dailyPearls, PEARL_DAYS, ONE_MOVE_SET, BLOOMLINGS, CAST, CLASSIC, castKeys, setCast, WORLDS, GUARDIANS, SPECIALS, RECIPES, LEVEL_COUNT, SURGE_FROM, LOOP_LESSON, buildLevel, engineFor, dailyConfig, localDateKey, ENDLESS, endlessDepth, endlessTune, ONE_MOVE, ONE_MOVE_TIERS, oneMoveEngine, setCal: c => { for (let i = 0; i < c.length; i++) (CAL_OVERRIDE[i] = c[i]); } };
+  root.TideContent = { OM_TIERS, omAllMoves, omScoreAll, omCandidate, omLayout, omJudge, OMD_EPOCH, omdNumber, omdTier, omdTry, dailyOneMove, warmDailyOneMove, TWISTS, WEEKLY_MOVES, weekNumber, weeklyConfig, weeklyEngine, masteryFor, masteryMet, weekKey, weekDays, dailyPearls, PEARL_DAYS, ONE_MOVE_SET, BLOOMLINGS, CAST, CLASSIC, castKeys, setCast, WORLDS, GUARDIANS, SPECIALS, RECIPES, SHAPES, LEVEL_COUNT, SURGE_FROM, LOOP_LESSON, buildLevel, engineFor, dailyConfig, localDateKey, ENDLESS, endlessDepth, endlessTune, ONE_MOVE, ONE_MOVE_TIERS, oneMoveEngine, setCal: c => { for (let i = 0; i < c.length; i++) (CAL_OVERRIDE[i] = c[i]); } };
   const CAL_OVERRIDE = [];
   // allow tools to inject calibration without editing the file
   const _build = buildLevel;
@@ -2775,6 +2855,37 @@ const Art = (() => {
     return cv;
   }
 
+  /* Kelp: a tangle of fronds on a little holdfast stone. It creeps onto a neighbour after any move that cuts none. */
+  function kelp(px) {
+    const key = 'kelp|' + px;
+    if (cache.has(key)) return cache.get(key);
+    const S = Math.ceil(px * 1.2);
+    const cv = document.createElement('canvas'); cv.width = cv.height = S;
+    const ctx = cv.getContext('2d'); ctx.translate(S / 2, S / 2);
+    const R = px * 0.44, ink = '#173033';
+    const fronds = [[-0.46, -0.45, '#3fcf7f'], [0.46, -0.5, '#3fcf7f'], [-0.16, -0.85, '#62e597'], [0.18, -0.8, '#7ef0ad'], [0, -0.4, '#a8f7c8']];
+    const frond = (bx, top, col, w) => {
+      ctx.beginPath();
+      ctx.moveTo(bx * R - w * R, R * 0.55);
+      ctx.bezierCurveTo(bx * R - w * R * 2.2, R * 0.1, bx * R + w * R * 1.6, top * R * 0.6, bx * R + w * R * 0.4, top * R - R * 0.35);
+      ctx.bezierCurveTo(bx * R + w * R * 2.4, top * R * 0.5, bx * R + w * R * 2.4, R * 0.15, bx * R + w * R, R * 0.55);
+      ctx.closePath();
+      ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = px * 0.045; ctx.strokeStyle = ink; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bx * R, R * 0.5); ctx.quadraticCurveTo(bx * R + w * R * 0.6, top * R * 0.3, bx * R + w * R * 0.5, top * R - R * 0.2);
+      ctx.lineWidth = px * 0.018; ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.stroke();
+    };
+    for (const [bx, top, col] of fronds) frond(bx, top, col, 0.2);
+    // holdfast stone
+    ctx.beginPath(); ctx.ellipse(0, R * 0.62, R * 0.62, R * 0.26, 0, 0, TAU);
+    ctx.fillStyle = '#5d6d8c'; ctx.fill(); ctx.lineWidth = px * 0.035; ctx.strokeStyle = ink; ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(-R * 0.18, R * 0.54, R * 0.22, R * 0.07, -0.2, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fill();
+    // a few bubbles caught in the tangle
+    ctx.fillStyle = 'rgba(230,255,245,0.85)';
+    for (const [x, y, r] of [[-0.05, -0.35, 0.07], [0.3, 0.05, 0.05], [-0.3, 0.12, 0.045]]) { ctx.beginPath(); ctx.arc(x * R, y * R, r * R, 0, TAU); ctx.fill(); }
+    cache.set(key, cv);
+    return cv;
+  }
+
   /* Pearl resting in a half shell */
   function pearl(px) {
     const key = 'pearl|' + px;
@@ -2851,6 +2962,22 @@ const Art = (() => {
         case 'frost': { const spr = frost(2, Math.round(s * 0.9 * dpr)); ctx.drawImage(spr, s * 0.05, s * 0.05, s * 0.9, s * 0.9); break; }
         case 'pearl': { const spr = pearl(Math.round(s * dpr)); ctx.drawImage(spr, c - spr.width / dpr / 2, c - spr.height / dpr / 2, spr.width / dpr, spr.height / dpr); break; }
         case 'special': creature(ctx, c, c, s * 0.82, { col: 1, sp: 'pulse' }, { dpr, t: 0.3 }); break;
+        case 'kelp': { const spr = kelp(Math.round(s * dpr)); ctx.drawImage(spr, c - spr.width / dpr / 2, c - spr.height / dpr / 2, spr.width / dpr, spr.height / dpr); break; }
+        case 'loop': {
+          // a whirlpool spiral
+          ctx.save(); ctx.translate(c, c); ctx.beginPath();
+          for (let a = 0; a < TAU * 2.3; a += 0.15) { const r = s * 0.05 + a * s * 0.028; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+          ctx.lineCap = 'round'; ctx.lineWidth = s * 0.13; ctx.strokeStyle = '#173033'; ctx.stroke();
+          ctx.lineWidth = s * 0.07; ctx.strokeStyle = '#5ff6ff'; ctx.stroke(); ctx.restore(); break;
+        }
+        case 'combo': creature(ctx, c - s * 0.16, c + s * 0.06, s * 0.62, { col: 3, sp: 'rh' }, { dpr, t: 0.2 }); creature(ctx, c + s * 0.16, c - s * 0.06, s * 0.62, { col: 0, sp: 'pulse' }, { dpr, t: 0.5 }); break;
+        case 'chain': {
+          // three linked Bloomlings
+          ctx.save(); ctx.lineCap = 'round'; ctx.lineWidth = s * 0.09; ctx.strokeStyle = '#ffffff';
+          ctx.beginPath(); ctx.moveTo(s * 0.2, s * 0.72); ctx.lineTo(s * 0.5, s * 0.36); ctx.lineTo(s * 0.8, s * 0.7); ctx.stroke(); ctx.restore();
+          for (const [x, y] of [[0.2, 0.72], [0.5, 0.36], [0.8, 0.7]]) creature(ctx, s * x, s * y, s * 0.42, { col: 2 }, { dpr, t: x });
+          break;
+        }
         case 'score': starShape(ctx, c, c, s * 0.42, '#ffd84d', '#c27a00'); break;
       }
     });
@@ -2884,7 +3011,7 @@ const Art = (() => {
   }
   function clear() { cache.clear(); }
 
-  const api = { symbols: false, glowSpec, lookOver, bodyPath, body, face, creature, symbol, bubble, rock, pearl, frost, prism, overlay, crown, sparkle, starShape, goalIcon, portrait, silhouette, iconCanvas, clear };
+  const api = { symbols: false, glowSpec, lookOver, bodyPath, body, face, creature, symbol, bubble, rock, kelp, pearl, frost, prism, overlay, crown, sparkle, starShape, goalIcon, portrait, silhouette, iconCanvas, clear };
   return api;
 })();
 
@@ -3698,6 +3825,18 @@ class BoardView {
     if (s.spawns.length) this.gate = { dir: s.dir, t0: now, t1: now + maxT + 120 };
     return maxT + 20;
   }
+  s_grow(s) {
+    for (const g of s.cells) {
+      const sp = this.sprites.get(g.id), x = this.cx(g.c), y = this.cy(g.r);
+      if (sp) { sp.d = Object.assign({}, s.snap.g[g.r][g.c]); sp.born = this.now; sp.rare = null; }
+      // a tendril reaches over from the strand that grew
+      this.rings.push({ x, y, t0: this.now, dur: 420, r0: this.T * 0.15, r1: this.T * 0.55, color: '#58d98c', w: 4 });
+      this.burst(x, y, '#58d98c', 10, 0.9, 'dot');
+      this.texts.push({ x, y: y - this.T * 0.45, text: 'Kelp grows', t0: this.now, dur: 900, size: this.T * 0.3, color: '#a6ffcf' });
+    }
+    Sound.thaw();
+    return 420;
+  }
   s_collect(s) {
     for (const p of s.cells) {
       const sp = this.sprites.get(p.id);
@@ -3746,7 +3885,7 @@ class BoardView {
     const x = this.cx(c.c), y = this.cy(c.r);
     if (sp) {
       this.sprites.delete(c.id);
-      this.ghosts.push({ d: sp.d, x, y, t0: this.now, dur: c.k === 'rock' ? 320 : sp.rare ? 520 : 240, kind: c.k === 'rock' ? 'rock' : 'pop', look: this.lookOf(sp) });
+      this.ghosts.push({ d: sp.d, x, y, t0: this.now, dur: c.k === 'rock' || c.k === 'kelp' ? 320 : sp.rare ? 520 : 240, kind: c.k === 'rock' || c.k === 'kelp' ? c.k : 'pop', look: this.lookOf(sp) });
       if (sp.rare) {
         // a rare one is rescued: it rises in a ring of gold and swims home
         this.burst(x, y, '#ffe58a', 22, 1.6, 'spark');
@@ -3757,6 +3896,7 @@ class BoardView {
       }
     }
     if (c.k === 'rock') { this.burst(x, y, '#9fb0cc', 14, 1.3, 'shard'); Sound.crack(); return; }
+    if (c.k === 'kelp') { this.burst(x, y, '#58d98c', 14, 1.2, 'dot'); this.rings.push({ x, y, t0: this.now, dur: 320, r0: this.T * 0.2, r1: this.T * 0.6, color: '#7ee6a2', w: 3 }); Sound.crack(); return; }
     const col = this.colorOf(c.col);
     this.burst(x, y, col, c.why === 'path' ? 12 : 9, 1.1);
     this.rings.push({ x, y, t0: this.now, dur: 320, r0: this.T * 0.2, r1: this.T * 0.62, color: col, w: 3 });
@@ -4194,7 +4334,9 @@ class BoardView {
     ctx.restore();
     this.drawGates(ctx, t);
     // cells
+    const E = this.engine, gapAt = (r, c) => !!(E && E.voids && E.voids[r][c]);
     for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
+      if (gapAt(r, c)) continue;
       this.roundRect(M + c * T + 2, M + r * T + 2, T - 4, T - 4, T * 0.2);
       ctx.fillStyle = (r + c) % 2 ? 'rgba(130,225,220,0.06)' : 'rgba(130,225,220,0.11)';
       ctx.fill();
@@ -4207,9 +4349,16 @@ class BoardView {
       ctx.drawImage(spr, M + c * T, M + r * T, T, T);
     }
     this.drawCurrent(ctx, t);
-    // sprites, clipped to the board so new arrivals slide in from the edge
+    if (E && E.voids) this.drawGaps(ctx, E.voids);
+    if (E && E.shore) this.drawShore(ctx, E.shore, t);
+    // sprites, clipped to the board so new arrivals slide in from the edge (and, on a shaped reef, rise out of its gaps)
     ctx.save();
-    this.roundRect(M - 2, M - 2, S + 4, S + 4, T * 0.3); ctx.clip();
+    if (E && E.voids) {
+      ctx.beginPath();
+      const o = T * 0.08;
+      for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) if (!gapAt(r, c)) ctx.rect(M + c * T - o, M + r * T - o, T + o * 2, T + o * 2);
+      ctx.clip();
+    } else { this.roundRect(M - 2, M - 2, S + 4, S + 4, T * 0.3); ctx.clip(); }
     const pc = this.dragging && this.path.length ? this.engine.pathColor(this.path) : null;
     const gaze = DIRV[(this.dragging && this.aim) ? this.aim : this.gravity];
     const gscale = this.dragging && this.aim ? 1 : 0.6;
@@ -4222,6 +4371,9 @@ class BoardView {
       if (g.kind === 'pearl') {
         const spr = Art.pearl(Math.round(T * this.dpr)), s = spr.width / this.dpr * (1 + p * 0.6);
         ctx.globalAlpha = 1 - p; ctx.drawImage(spr, g.x - s / 2, g.y - s / 2 - p * T, s, s); ctx.globalAlpha = 1;
+      } else if (g.kind === 'kelp') {
+        const spr = Art.kelp(Math.round(T * this.dpr)), s = spr.width / this.dpr * (1 - p * 0.4);
+        ctx.globalAlpha = 1 - p; ctx.drawImage(spr, g.x - s / 2, g.y - s / 2 + p * T * 0.3, s, s); ctx.globalAlpha = 1;
       } else if (g.kind === 'rock') {
         const spr = Art.rock(1, Math.round(T * this.dpr)), s = spr.width / this.dpr * (1 + p * 0.3);
         ctx.globalAlpha = 1 - p; ctx.drawImage(spr, g.x - s / 2, g.y - s / 2, s, s); ctx.globalAlpha = 1;
@@ -4240,6 +4392,46 @@ class BoardView {
     if (this.guide && !this.dragging && !this.locked) this.drawGuide(ctx, t);
     if (this.surgeArmed && !this.locked) this.drawSurgeAim(ctx, t);
     if (this.flash > 0.01) { ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.globalAlpha = this.flash; ctx.fillStyle = this.flashColor; ctx.fillRect(0, 0, full, full); ctx.globalAlpha = 1; }
+  }
+  // gaps in the reef: the paper rim folds in over them, with an ink line wherever they meet water
+  drawGaps(ctx, V) {
+    const M = this.M, T = this.T, gap = (r, c) => r >= 0 && c >= 0 && r < 7 && c < 7 && V[r][c];
+    ctx.save();
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
+      if (!V[r][c]) continue;
+      const x = M + c * T, y = M + r * T;
+      ctx.fillStyle = '#eef8f2'; ctx.fillRect(x - 0.5, y - 0.5, T + 1, T + 1);
+      // a little sand and a pebble so a gap reads as reef, not as a hole in the screen
+      ctx.fillStyle = 'rgba(23,48,51,0.12)';
+      const k = (r * 7 + c) * 7;
+      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(x + T * (0.25 + ((k + i * 13) % 50) / 100), y + T * (0.3 + ((k + i * 29) % 45) / 100), T * 0.035, 0, 6.28); ctx.fill(); }
+    }
+    ctx.strokeStyle = '#173033'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
+      if (!V[r][c]) continue;
+      const x = M + c * T, y = M + r * T;
+      if (r > 0 && !gap(r - 1, c)) { ctx.moveTo(x, y); ctx.lineTo(x + T, y); }
+      if (r < 6 && !gap(r + 1, c)) { ctx.moveTo(x, y + T); ctx.lineTo(x + T, y + T); }
+      if (c > 0 && !gap(r, c - 1)) { ctx.moveTo(x, y); ctx.lineTo(x, y + T); }
+      if (c < 6 && !gap(r, c + 1)) { ctx.moveTo(x + T, y); ctx.lineTo(x + T, y + T); }
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+  // the shore: a strip of sand along the one side where pearls wash up
+  drawShore(ctx, side, t) {
+    const M = this.M, S = this.S, T = this.T, w = Math.max(10, T * 0.3);
+    const [dx, dy] = DIRV[side];
+    const x = dx > 0 ? M + S - w * 0.5 : dx < 0 ? M - w * 0.5 : M + T * 0.2, y = dy > 0 ? M + S - w * 0.5 : dy < 0 ? M - w * 0.5 : M + T * 0.2;
+    const ww = dx ? w : S - T * 0.4, hh = dy ? w : S - T * 0.4;
+    ctx.save();
+    this.roundRect(x, y, ww, hh, w * 0.5);
+    ctx.fillStyle = '#f2c45a'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#173033'; ctx.stroke();
+    ctx.fillStyle = 'rgba(160,110,30,0.45)';
+    const n = 9;
+    for (let i = 0; i < n; i++) { const f = (i + 0.5) / n; ctx.beginPath(); ctx.arc(dx ? x + ww / 2 + (i % 2 ? 2 : -2) : x + ww * f, dy ? y + hh / 2 + (i % 2 ? 2 : -2) : y + hh * f, 1.6, 0, 6.28); ctx.fill(); }
+    ctx.restore();
   }
   cutRect(x, y, w, h, r) {
     const c = this.ctx, k = [1.08, 0.82, 1.15, 0.9].map(f => r * f);
@@ -4260,8 +4452,9 @@ class BoardView {
     const active = aiming ? this.aim : this.gravity;
     const col = aiming && this.path.length >= 3 ? this.colorOf(this.engine.pathColor(this.path)) : '#5ff6ff';
     const cx = M + S / 2, cy = M + S / 2, off = S / 2 + M * 0.52, sz = Math.min(M * 0.36, T * 0.24);
+    const shore = this.engine && this.engine.shore;
     for (const dir of ['up', 'down', 'left', 'right']) {
-      const [dx, dy] = DIRV[dir], on = dir === active;
+      const [dx, dy] = DIRV[dir], on = dir === active || dir === shore;
       ctx.save();
       ctx.translate(cx + dx * off, cy + dy * off); ctx.rotate(Math.atan2(dy, dx));
       ctx.globalAlpha = on ? 0.8 + 0.2 * Math.sin(t * 6) : 0.16;
@@ -4368,6 +4561,10 @@ class BoardView {
     } else if (d.k === 'rock') {
       const spr = Art.rock(Math.max(1, d.hp), Math.round(T * this.dpr)), s = spr.width / this.dpr * scale;
       ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y); ctx.scale(sx, sy); ctx.drawImage(spr, -s / 2, -s / 2, s, s); ctx.restore();
+    } else if (d.k === 'kelp') {
+      const spr = Art.kelp(Math.round(T * this.dpr)), s = spr.width / this.dpr * scale;
+      const sway = this.reduced ? 0 : Math.sin(t * 1.4 + sp.phase) * 0.06;
+      ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y + T * 0.3); ctx.rotate(sway); ctx.scale(sx, sy); ctx.drawImage(spr, -s / 2, -s / 2 - T * 0.3, s, s); ctx.restore();
     } else if (d.k === 'pearl') {
       const spr = Art.pearl(Math.round(T * this.dpr)), s = spr.width / this.dpr * scale;
       ctx.save(); ctx.globalAlpha = alpha; ctx.translate(x, y + bob * 1.5); ctx.scale(sx, sy); ctx.drawImage(spr, -s / 2, -s / 2, s, s); ctx.restore();
@@ -4979,7 +5176,7 @@ const Speak = {
 
 /* ---------------- telemetry: local-first funnel events ---------------- */
 const Telemetry = {
-  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261211-13628ba',
+  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261211-9341242',
   init() {
     try { const raw = localStorage.getItem(this.key); this.events = raw ? JSON.parse(raw) : []; } catch (e) { this.events = []; }
     if (!Array.isArray(this.events)) this.events = [];
@@ -7281,7 +7478,7 @@ const HUD = {
       haves.forEach((have, i) => {
         const o = this.goalEls[i]; if (!o) return;
         const left = Math.max(0, o.goal.n - have);
-        const txt = o.goal.t === 'score' ? fmt(left) : String(left);
+        const txt = o.goal.t === 'score' ? fmt(left) : o.goal.t === 'chain' ? (left ? String(o.goal.n) : '0') : String(left);
         if (o.cnt.textContent !== txt && !instant) { o.chip.classList.remove('bump'); void o.chip.offsetWidth; o.chip.classList.add('bump'); }
         o.cnt.textContent = txt;
         o.chip.classList.toggle('done', left === 0);
@@ -7368,6 +7565,10 @@ const LEVEL_TIPS = {
   5: 'Link 6 for a <b>Prism</b>',
   6: 'Close a loop for a <b>Whirlpool</b>',
   8: 'Meter full? Tap <b>≋</b>, then pick a side',
+  13: 'Drag back into your first Bloomling to close a <b>Whirlpool</b>',
+  23: '<b>Kelp</b>: cut some every move, or it grows',
+  41: 'A pearl resting on a <b>gap</b> drops right through',
+  42: 'Aim the tide at the <b>sand</b> to wash pearls up',
 };
 // animated coach cards shown the first time a level needs a new idea
 const LEVEL_COACH = { 1: ['ripple', 'fire'], 2: ['pulse'], 3: ['aim'], 4: ['combo'], 5: ['prism'], 6: ['loop'], 8: ['surge'] };
@@ -7376,7 +7577,10 @@ const OBSTACLE_TIPS = {
   bubble: '<b>Bubble</b>: match beside it to pop',
   rock: '<b>Rock</b>: match beside it or blast it',
   pearl: '<b>Pearl</b>: tide it to an edge',
+  shore: '<b>Pearl</b>: tide it onto the <b>sand</b>',
+  kelp: '<b>Kelp</b>: cut some every move, or it grows',
 };
+const SHORE_ARROW = { left: '←', right: '→', up: '↑', down: '↓' };
 
 /* ---------------- sessions ---------------- */
 class Session {
@@ -7515,10 +7719,15 @@ class Session {
     bn.appendChild(gl);
     const firstOfWorld = L.index % 10 === 0 && L.index > 0;
     if (firstOfWorld) bn.appendChild(el('div', 'note', w.blurb));
+    if (L.boss) {
+      const G = C.GUARDIANS[L.world], note = el('div', 'note guardian');
+      note.append(Art.portrait(G, 44), el('span', null, `Guardian tide: ${G.name} is waiting at the heart of this reef.`));
+      bn.appendChild(note);
+    } else if (L.twist) bn.appendChild(el('div', 'note', L.twist));
     if (this.opt.challenge) bn.appendChild(el('div', 'note', `Beat ${Challenge.who(this.opt.challenge)}: ${fmt(this.opt.challenge.p)}`));
     else if (this.banks && L.index > 0) bn.appendChild(masteryChip(C.masteryFor(L), !!Save.data.mastery[L.index], false));
     void bn.offsetWidth;
-    bn.classList.add('show'); if (firstOfWorld) bn.classList.add('long');
+    bn.classList.add('show'); if (firstOfWorld || L.boss || L.twist) bn.classList.add('long');
     for (const b of L.palette.map(c => C.BLOOMLINGS[c]).filter(b => !Save.data.seen.includes(b.key))) {
       Save.data.seen.push(b.key);
       setTimeout(() => toast('New friend', `${b.name} the ${b.kind} joins the reef`, Art.portrait(b, 40)), 900);
@@ -8423,13 +8632,15 @@ function moveSummary(s, res) {
   if (s.mode === 'adventure') { const open = e.goals.filter(g => g.have < g.n); if (open.length) t += ' ' + open.map(g => `${goalShort(g)}: ${g.n - g.have} to go`).join(', ') + '.'; }
   return t;
 }
-function goalShort(g) { return g.t === 'color' ? C.BLOOMLINGS[g.col].name : g.t === 'score' ? 'Points' : g.t === 'special' ? 'Specials' : g.t[0].toUpperCase() + g.t.slice(1) + 's'; }
+const GOAL_SHORT = { score: 'Points', special: 'Specials', kelp: 'Kelp', loop: 'Whirlpools', combo: 'Combos', chain: 'Longest chain' };
+function goalShort(g) { return g.t === 'color' ? C.BLOOMLINGS[g.col].name : GOAL_SHORT[g.t] || g.t[0].toUpperCase() + g.t.slice(1) + 's'; }
 const COLOR_WORD = ['pink', 'yellow', 'green', 'blue', 'purple', 'orange'];
 const shapeWord = col => C.BLOOMLINGS[col].kind.replace(' Bloomling', '').toLowerCase();
 function describeCell(r, c) {
   const e = App.cur && App.cur.engine; if (!e) return '';
   const x = e.grid[r][c], pos = `Row ${r + 1}, column ${c + 1}: `;
-  if (!x) return pos + 'empty';
+  if (!x) return pos + (e.isVoid && e.isVoid(r, c) ? 'a gap in the reef' : 'empty');
+  if (x.k === 'kelp') return pos + 'kelp, grows if a move cuts none';
   if (x.k === 'rock') return pos + `reef rock, ${x.hp} hit${x.hp > 1 ? 's' : ''} left`;
   if (x.k === 'pearl') return pos + 'pearl';
   const name = x.sp === 'prism' ? 'Prism, matches any colour' : `${C.BLOOMLINGS[x.col].name}, ${COLOR_WORD[x.col]} ${shapeWord(x.col)}` + (x.sp ? ', ' + SP_NAME[x.sp] : '');
@@ -8447,8 +8658,12 @@ function goalText(g) {
     case 'bubble': return `Pop ${g.n} bubbles`;
     case 'rock': return `Break ${g.n} rocks`;
     case 'frost': return `Thaw ${g.n} frost`;
-    case 'pearl': return `Rescue ${g.n} pearls`;
+    case 'pearl': return g.shore ? `Wash ${g.n} pearls ashore ${SHORE_ARROW[g.shore]}` : `Rescue ${g.n} pearls`;
     case 'special': return `Unleash ${g.n} specials`;
+    case 'kelp': return `Cut all the kelp (${g.n})`;
+    case 'loop': return `Close ${g.n} Whirlpool${g.n > 1 ? 's' : ''}`;
+    case 'combo': return `Fire ${g.n} combo${g.n > 1 ? 's' : ''}`;
+    case 'chain': return `Link ${g.n} in one swipe`;
   }
   return '';
 }
@@ -9024,11 +9239,12 @@ view.cb = {
     toast('Tip', 'To send the tide back the way you came, start your swipe from the other end.');
   },
   onTapCell: (x, kb) => {
-    if (kb && x) Speak.say(x.k === 'rock' ? 'A rock can’t be linked.' : x.k === 'pearl' ? 'A pearl can’t be linked.' : x.bub ? 'Asleep in a bubble. Clear a match next to it.' : 'Can’t start here.');
+    if (kb && x) Speak.say(x.k === 'rock' ? 'A rock can’t be linked.' : x.k === 'kelp' ? 'Kelp can’t be linked. Match beside it to cut it.' : x.k === 'pearl' ? 'A pearl can’t be linked.' : x.bub ? 'Asleep in a bubble. Clear a match next to it.' : 'Can’t start here.');
     if (!x) return;
     if (x.k === 'c' && x.bub) HUD.tip(OBSTACLE_TIPS.bubble);
     else if (x.k === 'rock') HUD.tip(OBSTACLE_TIPS.rock + (x.hp > 1 ? ` This one needs <b>${x.hp}</b> hits.` : ''));
-    else if (x.k === 'pearl') HUD.tip(OBSTACLE_TIPS.pearl);
+    else if (x.k === 'kelp') HUD.tip(OBSTACLE_TIPS.kelp);
+    else if (x.k === 'pearl') HUD.tip(App.cur && App.cur.engine.shore ? OBSTACLE_TIPS.shore : OBSTACLE_TIPS.pearl);
   },
   onGuideMiss: (kind, aim) => App.cur && App.cur.onGuideMiss && App.cur.onGuideMiss(kind, aim),
   onCombo: name => { const s = C.SPECIALS.find(q => q.key === name); announce(s ? s.name + '!' : name, null, COMBO_COLOR[name]); if (name === 'legendary') Haptic.tap([60, 40, 90]); Spectacle.onCombo(name); },
