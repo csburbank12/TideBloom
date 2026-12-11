@@ -182,7 +182,20 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 .restore{flex:1;height:12px;border-radius:6px;background:var(--paper2);border:2px solid var(--ink);overflow:hidden}
 .restore i{display:block;height:100%;background:var(--kelp)}
 .w-lock{position:relative;display:inline-block;margin-top:12px;padding:6px 10px;font-weight:800;font-size:15px;background:var(--paper);border:3px solid var(--ink);border-radius:var(--cut2)}
-.nodes{position:relative;height:var(--h);margin-top:6px}
+.nodes{position:relative;height:var(--h);margin-top:6px;border:3px solid var(--ink);border-radius:var(--cut3);box-shadow:var(--lift)}
+.nodes.dim .prop{filter:saturate(.3) brightness(.75)}
+/* scenery beside each world's trail, so no two worlds' maps look alike */
+.nodes .prop{position:absolute;margin:-22px 0 0 -22px;pointer-events:none;opacity:.92}
+.nodes .prop svg{width:100%;height:100%;overflow:visible}
+/* a pebble's mark: what that level brings (bubbles, rocks, kelp, frost, pearls, a shaped reef or its goal) */
+.node .mk{position:absolute;top:-10px;left:-10px;width:26px;height:26px;border-radius:50%;background:var(--paper);border:2.5px solid var(--ink);display:grid;place-items:center}
+.node .mk svg{width:20px;height:20px}
+.node.locked .mk{opacity:.55}
+/* each world's last level is its guardian's: a bigger pebble in the guardian's colour, with a crown */
+.nodes .node.boss{width:80px;height:80px;margin:-40px 0 0 -40px;font-size:26px;background-color:var(--gc);color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill}
+.nodes .node.boss.locked{background-color:var(--paper2);color:rgba(23,48,51,.4);-webkit-text-stroke:0}
+.node.boss .crown{position:absolute;top:-20px;left:50%;width:40px;height:24px;translate:-50% 0}
+.node.boss .crown svg{width:100%;height:100%}
 .nodes svg.trail{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 /* levels are pebbles on a dotted path: paper if open, sand once you have stars, coral for the next one */
 .node{position:absolute;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:var(--pebble);font-size:22px;font-weight:900;display:grid;place-items:center;color:var(--ink);background:var(--paper) var(--grain);border:3px solid var(--ink);box-shadow:var(--lift)}
@@ -1724,6 +1737,14 @@ video.clip{display:block;width:min(100%,250px);margin:8px auto 4px;background:va
     islands: ['...#...', '...#...', '...#...', '.......', '...#...', '...#...', '...#...'],
     cross:   ['##...##', '##...##', '.......', '.......', '.......', '##...##', '##...##'],
     arch:    ['.......', '.......', '.......', '.......', '..###..', '..###..', '..###..'],
+    hourglass: ['.......', '.......', '#.....#', '##...##', '#.....#', '.......', '.......'],
+    cove:    ['#.....#', '.......', '.......', '.......', '.......', '.......', '#.....#'],
+    field:   ['.......', '.#...#.', '.......', '...#...', '.......', '.#...#.', '.......'],
+    tunnel:  ['.#...#.', '.#...#.', '.......', '.......', '.......', '.#...#.', '.#...#.'],
+    slant:   ['......#', '.....##', '.......', '.......', '.......', '##.....', '#......'],
+    eye:     ['##...##', '.......', '.......', '...#...', '.......', '.......', '##...##'],
+    teeth:   ['.#.#.#.', '.......', '.......', '.......', '.......', '.......', '.#.#.#.'],
+    zigzag:  ['.......', '##.....', '.......', '.......', '.......', '.....##', '.......'],
     // the guardians' reefs
     round:   ['##...##', '#.....#', '.......', '.......', '.......', '#.....#', '##...##'],
     jelly:   ['##...##', '#.....#', '.......', '.......', '.#.#.#.', '.#.#.#.', '.#.#.#.'],
@@ -1744,42 +1765,42 @@ video.clip{display:block;width:min(100%,250px);margin:8px auto 4px;background:va
     [[0, 1, 2, 3], {}, [{ t: 'color', col: 0, n: 30 }, { t: 'color', col: 2, n: 30 }]],
     [[0, 1, 2, 3], { p: 2 }, [], null, { twist: 'Pearls ride the tide. Aim it at an edge to wash them out.' }],
     [[0, 1, 2, 3], {}, [{ t: 'special', n: 4 }], null, { shape: 'notch', twist: 'A new shape of reef. Nothing lives in the gaps.' }],
-    [[0, 1, 2, 3], {}, [{ t: 'chain', n: 6 }, { t: 'color', col: 3, n: 30 }]],
+    [[0, 1, 2, 3], {}, [{ t: 'chain', n: 6 }, { t: 'color', col: 3, n: 30 }], null, { shape: 'hourglass' }],
     [[0, 1, 2, 3], {}, [{ t: 'loop', n: 2 }]],
     [[0, 1, 2, 3], {}, [{ t: 'color', col: 0, n: 35 }, { t: 'color', col: 1, n: 35 }, { t: 'color', col: 2, n: 35 }], null, { shape: 'pillars' }],
-    [[0, 1, 2, 3], {}, [{ t: 'color', col: 3, n: 45 }, { t: 'special', n: 4 }], null, { pace: 'hard' }],
+    [[0, 1, 2, 3], {}, [{ t: 'color', col: 3, n: 45 }, { t: 'special', n: 4 }], null, { shape: 'tunnel', pace: 'hard' }],
     [[0, 1, 2, 3], {}, [{ t: 'color', col: 0, n: 45 }, { t: 'chain', n: 7 }], null, { shape: 'round', boss: true }],
     // Jellyfish Gardens — bubbles, Inka the octopus joins
     [[0, 1, 3, 4], { b: 6 }, [], ['diamond']],
-    [[0, 1, 3, 4], { b: 8 }, [{ t: 'color', col: 3, n: 20 }], ['x']],
+    [[0, 1, 3, 4], { b: 8 }, [{ t: 'color', col: 3, n: 20 }], ['x'], { shape: 'field' }],
     [[0, 1, 3, 4], { b: 8 }, [], ['ring'], { shape: 'donut' }],
     [[0, 1, 3, 4], { b: 10 }, [{ t: 'loop', n: 1 }], ['corners']],
-    [[0, 1, 3, 4], { b: 6 }, [{ t: 'chain', n: 7 }], ['checker'], { pace: 'easy' }],
+    [[0, 1, 3, 4], { b: 6 }, [{ t: 'chain', n: 7 }], ['checker'], { shape: 'eye', pace: 'easy' }],
     [P5, { b: 10 }, [{ t: 'color', col: 2, n: 25 }], ['band'], { shape: 'islands' }],
-    [P5, { b: 12 }, [{ t: 'special', n: 3 }], ['cols']],
+    [P5, { b: 12 }, [{ t: 'special', n: 3 }], ['cols'], { shape: 'eye' }],
     [P5, { b: 14 }, [], ['ring'], { shape: 'pillars' }],
-    [P5, { b: 16 }, [{ t: 'color', col: 4, n: 25 }], ['rows'], { pace: 'hard' }],
+    [P5, { b: 16 }, [{ t: 'color', col: 4, n: 25 }], ['rows'], { shape: 'slant', pace: 'hard' }],
     [P5, { b: 14 }, [{ t: 'loop', n: 1 }], ['diamond'], { shape: 'jelly', boss: true }],
     // The Forgotten Reef — rocks, then kelp that grows if you leave it
     [[0, 2, 3, 4], { r: 6 }, [], ['top']],
     [[0, 2, 3, 4], { r: 8 }, [], ['diamond'], { shape: 'notch' }],
-    [[0, 2, 3, 4], { r: 6, b: 4 }, [], ['corners', 'diamond']],
+    [[0, 2, 3, 4], { r: 6, b: 4 }, [], ['corners', 'diamond'], { shape: 'teeth' }],
     [[0, 2, 3, 4], { g: 2 }, [], ['diamond'], { twist: 'Kelp! Cut some with every move, or it creeps onto a neighbour.' }],
     [P5, { R: 4, r: 4 }, [], ['diamond', 'ring'], { shape: 'arch' }],
-    [P5, { r: 6 }, [{ t: 'chain', n: 7 }], ['x'], { pace: 'easy' }],
+    [P5, { r: 6 }, [{ t: 'chain', n: 7 }], ['x'], { shape: 'cove', pace: 'easy' }],
     [P5, { g: 3, r: 4 }, [], ['ring', 'corners'], { shape: 'cross' }],
-    [P5, { R: 8 }, [{ t: 'color', col: 2, n: 25 }], ['checker']],
-    [P5, { g: 4, R: 4 }, [], ['ring', 'diamond'], { pace: 'hard' }],
+    [P5, { R: 8 }, [{ t: 'color', col: 2, n: 25 }], ['checker'], { shape: 'zigzag' }],
+    [P5, { g: 4, R: 4 }, [], ['ring', 'diamond'], { shape: 'hourglass', pace: 'hard' }],
     [P5, { K: 2, R: 4, g: 2 }, [], ['diamond', 'ring', 'corners'], { shape: 'shell', boss: true }],
     // Glacier Depths — frost, Coro joins
     [[1, 3, 4, 5], { f1: 9 }, [], [null, 'diamond']],
     [[1, 3, 4, 5], { f1: 12 }, [], [null, 'ring'], { shape: 'donut' }],
-    [[1, 3, 4, 5], { f1: 12, f2: 4 }, [], [null, 'ring', 'diamond']],
+    [[1, 3, 4, 5], { f1: 12, f2: 4 }, [], [null, 'ring', 'diamond'], { shape: 'field' }],
     [[1, 3, 4, 5], { f1: 14, b: 4 }, [{ t: 'loop', n: 1 }], ['corners', 'band']],
-    [[0, 1, 3, 4, 5], { f1: 10 }, [{ t: 'special', n: 4 }], [null, 'checker'], { pace: 'easy' }],
+    [[0, 1, 3, 4, 5], { f1: 10 }, [{ t: 'special', n: 4 }], [null, 'checker'], { shape: 'teeth', pace: 'easy' }],
     [[0, 1, 3, 4, 5], { f2: 9 }, [], [null, 'diamond'], { shape: 'islands' }],
-    [[0, 1, 3, 4, 5], { f1: 10, f2: 6, r: 4 }, [], ['top', 'ring', 'diamond']],
-    [[0, 1, 3, 4, 5], { f1: 12, g: 3 }, [], ['corners', 'diamond']],
+    [[0, 1, 3, 4, 5], { f1: 10, f2: 6, r: 4 }, [], ['top', 'ring', 'diamond'], { shape: 'zigzag' }],
+    [[0, 1, 3, 4, 5], { f1: 12, g: 3 }, [], ['corners', 'diamond'], { shape: 'cove' }],
     [[0, 1, 3, 4, 5], { f2: 14 }, [], [null, 'band'], { shape: 'pillars', pace: 'hard' }],
     [[0, 1, 3, 4, 5], { f2: 16, r: 4 }, [], ['corners', 'x'], { shape: 'cross', boss: true }],
     // The Midnight Sea — pearls: gaps to drop them through, and shores that only one tide reaches
@@ -1787,7 +1808,7 @@ video.clip{display:block;width:min(100%,250px);margin:8px auto 4px;background:va
     [[0, 1, 2, 4, 5], { p: 3 }, [], null, { shape: 'arch', twist: 'A pearl resting on a gap in the reef drops right through it.' }],
     [[0, 1, 2, 4, 5], { p: 3 }, [], null, { shore: 'left', twist: 'Only the sandy shore takes pearls here. Aim the tide at it.' }],
     [[0, 1, 2, 4, 5], { p: 4, b: 6 }, [], ['ring'], { shape: 'donut' }],
-    [[0, 1, 2, 4, 5], { p: 3 }, [{ t: 'chain', n: 7 }], null, { pace: 'easy' }],
+    [[0, 1, 2, 4, 5], { p: 3 }, [{ t: 'chain', n: 7 }], null, { shape: 'cove', pace: 'easy' }],
     [[0, 1, 2, 4, 5], { p: 4, f1: 8 }, [], [null, 'band'], { shore: 'right' }],
     [[0, 1, 2, 4, 5], { p: 5, r: 4 }, [], ['corners'], { shape: 'islands' }],
     [[0, 1, 2, 4, 5], { p: 4, R: 4 }, [{ t: 'special', n: 3 }], ['top'], { shore: 'up' }],
@@ -1795,13 +1816,13 @@ video.clip{display:block;width:min(100%,250px);margin:8px auto 4px;background:va
     [[0, 1, 2, 4, 5], { p: 6, f1: 10 }, [], [null, 'ring'], { shape: 'star', boss: true }],
     // Leviathan's Kingdom — everything, deeper
     [[0, 1, 2, 3, 5], { R: 6, f1: 8 }, [], ['ring', 'diamond'], { shape: 'notch' }],
-    [[0, 1, 2, 3, 5], { K: 2, r: 4, g: 3 }, [], ['diamond', 'corners']],
+    [[0, 1, 2, 3, 5], { K: 2, r: 4, g: 3 }, [], ['diamond', 'corners'], { shape: 'teeth' }],
     [[0, 1, 2, 3, 5], { f2: 10, b: 6 }, [], ['corners', 'diamond'], { shape: 'donut' }],
     [[0, 1, 2, 3, 5], { p: 4, r: 6 }, [], ['top'], { shore: 'left' }],
-    [[0, 1, 2, 3, 5], {}, [{ t: 'color', col: 0, n: 40 }, { t: 'chain', n: 7 }], null, { pace: 'easy' }],
+    [[0, 1, 2, 3, 5], {}, [{ t: 'color', col: 0, n: 40 }, { t: 'chain', n: 7 }], null, { shape: 'teeth', pace: 'easy' }],
     [[0, 1, 2, 3, 5], { K: 4, f1: 12 }, [], ['x', 'band'], { shape: 'pillars' }],
     [[0, 1, 2, 3, 5], { b: 14, p: 3 }, [], ['checker'], { shape: 'arch' }],
-    [[0, 1, 2, 3, 5], { g: 5, R: 6 }, [], ['ring', 'diamond']],
+    [[0, 1, 2, 3, 5], { g: 5, R: 6 }, [], ['ring', 'diamond'], { shape: 'slant' }],
     [[0, 1, 2, 3, 5], { K: 3, R: 4, b: 6 }, [], ['diamond', 'ring', 'corners'], { shape: 'cross', pace: 'hard' }],
     [[0, 1, 2, 3, 5], { f2: 14, K: 3, p: 3 }, [], ['corners', 'diamond'], { shape: 'donut', boss: true }],
     // The Lost Ocean — the final tide
@@ -1810,15 +1831,15 @@ video.clip{display:block;width:min(100%,250px);margin:8px auto 4px;background:va
     [ALL6, {}, [{ t: 'loop', n: 1 }, { t: 'special', n: 6 }], null, { pace: 'easy' }],
     [P5, { K: 4, b: 8, f1: 8 }, [], ['diamond', 'corners', 'band'], { shape: 'notch' }],
     [ALL6, { p: 6, f2: 12 }, [], [null, 'ring'], { shape: 'arch' }],
-    [[0, 1, 2, 4, 5], { g: 6 }, [{ t: 'color', col: 4, n: 35 }, { t: 'color', col: 5, n: 35 }], ['x']],
+    [[0, 1, 2, 4, 5], { g: 6 }, [{ t: 'color', col: 4, n: 35 }, { t: 'color', col: 5, n: 35 }], ['x'], { shape: 'zigzag' }],
     [P5, { f2: 20, r: 6 }, [], ['corners', 'diamond'], { shape: 'pillars' }],
     [ALL6, { b: 16, p: 4 }, [], ['checker'], { shore: 'up', shape: 'arch' }],
-    [P5, { K: 5, R: 4, f1: 10, g: 3 }, [], ['diamond', 'ring', 'x'], { pace: 'hard' }],
+    [P5, { K: 5, R: 4, f1: 10, g: 3 }, [], ['diamond', 'ring', 'x'], { shape: 'tunnel', pace: 'hard' }],
     [P5, { f2: 20, R: 6, p: 4, b: 6 }, [], ['corners', 'x', 'band'], { shape: 'heart', boss: true }],
   ];
 
   /* Calibrated [moves, twoStar, threeStar] per level — written by tools/calibrate.js */
-  const CAL = /*CAL*/[[12,5200,6500],[12,4100,5200],[12,6900,9500],[12,4500,6600],[12,4600,5800],[12,7000,8800],[12,3900,4900],[19,5700,7100],[10,8200,11200],[16,8800,11200],[14,3600,4800],[14,6200,7800],[14,2600,3300],[14,6300,7900],[17,3500,4400],[22,4400,5500],[14,5000,6300],[14,3200,4000],[12,4700,5900],[17,3100,3900],[15,5800,7300],[15,3000,3800],[15,5800,7300],[15,3800,4800],[15,2600,3300],[18,4600,5800],[15,2300,2900],[15,6700,8400],[13,5000,6300],[15,3300,4100],[15,4600,6100],[15,3300,4300],[15,7800,9800],[15,7300,9100],[18,5300,6600],[15,4400,5500],[15,6900,8600],[15,5300,6600],[15,4900,6100],[16,5400,6800],[16,3300,4100],[16,2600,3300],[16,3700,4800],[16,2900,3600],[19,6500,8200],[16,8100,10100],[16,3800,4800],[20,8100,10100],[16,7900,9900],[16,4900,6100],[16,3600,4500],[16,4000,5200],[31,4300,5400],[21,6400,9000],[19,7800,9800],[22,4500,5600],[16,4300,5400],[16,5100,6400],[14,3700,4600],[33,6700,8400],[18,3700,4600],[29,9400,11800],[21,5900,7400],[18,4300,5400],[22,6300,7900],[18,7300,9100],[21,6800,8500],[28,5100,6400],[16,7200,9000],[19,8700,10900]]/*END*/;
+  const CAL = /*CAL*/[[12,5200,6500],[12,4100,5200],[12,6900,9500],[12,4500,6600],[12,4600,5800],[13,5800,7300],[12,3900,4900],[19,5700,7100],[13,7700,9700],[16,8800,11200],[14,3600,4800],[14,4600,5800],[14,2600,3300],[14,6300,7900],[17,2900,3600],[22,4400,5500],[17,3700,5200],[14,3200,4000],[13,4200,5500],[17,3100,3900],[15,5800,7300],[15,3000,3800],[15,5300,6600],[15,3800,4800],[15,2600,3300],[18,3100,3900],[15,2300,2900],[16,6200,7800],[13,3400,4400],[15,3300,4100],[15,4600,6100],[15,3300,4300],[15,5000,6300],[15,7300,9100],[18,4800,6000],[15,4400,5500],[17,6200,7800],[17,6100,7600],[15,4900,6100],[16,5400,6800],[16,3300,4100],[16,2600,3300],[16,3700,4800],[16,2900,3600],[19,6000,9700],[16,8100,10100],[16,3800,4800],[20,8100,10100],[16,7900,9900],[16,4900,6100],[16,3600,4500],[17,4700,5900],[31,4300,5400],[21,6400,9000],[19,7700,9600],[22,4500,5600],[16,4300,5400],[16,4600,5800],[14,3700,4600],[33,6700,8400],[18,3700,4600],[29,9400,11800],[21,5900,7400],[18,4300,5400],[22,6300,7900],[20,7400,9300],[21,6800,8500],[28,5100,6400],[20,6000,7800],[19,8700,10900]]/*END*/;
 
   const LEVEL_COUNT = RECIPES.length;
   const SURGE_FROM = 8;     // level 9 introduces the Tide Surge meter
@@ -3482,6 +3503,18 @@ const PAPER = {
   kingdom: ['#8c4a5b', '#b7737f', '#7c404f', '#6a3543', '#562a36'],
   lost: ['#2f6e86', '#5d9db2', '#296177', '#225367', '#1b4555'],
 };
+/* what lives behind each world's pool (SeaFX keys in style.js), so no two worlds share a scene */
+const WORLD_FX = { coral: 'shallows', jelly: 'jellies', reef: 'ruins', glacier: 'ice', midnight: 'night', kingdom: 'castle', lost: 'vortex' };
+/* each world's water inside the pool (top, bottom) and the tint of its cells */
+const WATER = {
+  coral: ['#08303b', '#0c4250', '130,225,220'],
+  jelly: ['#1c1545', '#2a1f5c', '205,175,255'],
+  reef: ['#0a3127', '#114535', '150,235,185'],
+  glacier: ['#0b3350', '#16506f', '195,238,255'],
+  midnight: ['#090d2b', '#131b45', '255,228,150'],
+  kingdom: ['#2a0f1b', '#3d1727', '255,190,140'],
+  lost: ['#04292f', '#0a4046', '120,255,225'],
+};
 class Backdrop {
   constructor(cv) {
     this.cv = cv; this.ctx = cv.getContext('2d');
@@ -3501,16 +3534,21 @@ class Backdrop {
     this.paper = null;
   }
   // a sea you've chosen (Journal, Style) replaces each world's paper everywhere except Adventure levels (seaSkip)
-  setWorld(w) {
-    this.world = w;
+  /* lv (an Adventure level) gives every level its own scene inside its world: the reef, kelp and scenery are laid out
+     from the level's own seed, the water gets a little deeper level by level, and a guardian level glows in its world's colour */
+  setWorld(w, lv) {
+    this.world = w; this.lv = lv || null;
     const sea = this.sea && !this.seaSkip ? this.sea : null;
-    const to = sea ? sea.pal : (PAPER[w.key] || PAPER.coral), fx = sea ? sea.fx || null : null;
-    if (fx !== this.fx) { this.fx = fx; this.paper = null; this.fxState = {}; }
-    if (to === this.target || (!this.target && to.every((c, i) => c === this.pal[i]))) return;
+    let to = sea ? sea.pal : (PAPER[w.key] || PAPER.coral);
+    const fx = sea ? sea.fx || null : (WORLD_FX[w.key] || null);
+    const seed = !sea && lv ? 7 + (lv.index + 1) * 7919 : 7, glow = !sea && lv && lv.boss ? w.glow : null;
+    if (!sea && lv) { const k = (lv.index % 10) * 0.032 + (lv.boss ? 0.06 : 0); to = to.map(c => this.mix(c, '#06161c', k)); }
+    if (fx !== this.fx || seed !== this.seed || glow !== this.glow) { this.fx = fx; this.seed = seed; this.glow = glow; this.paper = null; this.fxState = {}; }
+    if ((this.target && to.every((c, i) => c === this.target[i])) || (!this.target && to.every((c, i) => c === this.pal[i]))) return;
     if (this.reduced) { this.pal = to.slice(); this.target = null; this.paper = null; return; }
     this.from = this.pal.slice(); this.target = to; this.fade = 0;
   }
-  reapply() { if (this.world) { const w = this.world; this.target = null; this.setWorld(w); } }
+  reapply() { if (this.world) { const w = this.world; this.target = null; this.setWorld(w, this.lv); } }
   mix(a, b, t) {
     const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
     const ch = (p, s) => (p >> s) & 255;
@@ -3523,7 +3561,8 @@ class Backdrop {
     const cv = document.createElement('canvas'); cv.width = Math.round(W * d); cv.height = Math.round(H * d);
     const ctx = cv.getContext('2d'); ctx.scale(d, d);
     ctx.fillStyle = P[0]; ctx.fillRect(0, 0, W, H);
-    let s = 7; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+    let s = this.seed || 7; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < 3; i++) rnd();
     const torn = (y0, amp, freq, phase) => {
       // a wavy edge with small tears along it, like paper torn by hand
       ctx.beginPath(); ctx.moveTo(-10, H + 10); ctx.lineTo(-10, y0);
@@ -3543,7 +3582,9 @@ class Backdrop {
       }
     };
     ctx.save(); ctx.shadowColor = 'rgba(8,30,32,0.32)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = -2;
-    const layers = [[H * 0.6, 14, 0.011, 1.3, P[2]], [H * 0.72, 12, 0.014, 2.6, P[3]], [H * 0.85, 10, 0.017, 4.1, P[4]]];
+    // the torn reef layers sit a little higher or lower, and roll differently, on every level
+    const lift = (rnd() - 0.5) * 0.08, ph0 = rnd() * 6.28;
+    const layers = [[H * (0.6 + lift), 14 + rnd() * 10, 0.008 + rnd() * 0.006, 1.3 + ph0, P[2]], [H * (0.72 + lift * 0.6), 12 + rnd() * 8, 0.011 + rnd() * 0.006, 2.6 + ph0, P[3]], [H * (0.85 + lift * 0.3), 10 + rnd() * 6, 0.015 + rnd() * 0.005, 4.1 + ph0, P[4]]];
     layers.forEach(([y0, amp, f, ph, col], i) => {
       ctx.shadowColor = 'transparent'; kelp(y0 + 30, this.mix(col, '#0a1f22', 0.18), Math.ceil(W / (120 + i * 40)));
       if (i === 0 && this.fx && typeof SeaFX !== 'undefined') { ctx.save(); SeaFX.still(ctx, W, H, this.fx, rnd, P); ctx.restore(); }
@@ -3577,6 +3618,13 @@ class Backdrop {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(this.paper, 0, 0);
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    // a guardian waits behind its level: its world's light breathes behind the pool
+    if (this.glow) {
+      const k = this.reduced ? 0.5 : (Math.sin(t * 1.4) + 1) / 2, x = W / 2, y = H * 0.42, r = Math.max(W, H) * (0.42 + 0.04 * k);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r), [cr, cg, cb] = [1, 3, 5].map(i => parseInt(this.glow.slice(i, i + 2), 16));
+      g.addColorStop(0, `rgba(${cr},${cg},${cb},${0.26 + 0.12 * k})`); g.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
     // patches of light drifting over the pool floor
     if (!this.lite) {
       ctx.fillStyle = this.pal[1]; ctx.globalAlpha = 0.28;
@@ -4327,8 +4375,8 @@ class BoardView {
     this.cutRect(M - rim, M - rim, S + rim * 2, S + rim * 2, T * 0.36); ctx.fillStyle = '#eef8f2'; ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = '#173033'; ctx.stroke();
     this.roundRect(M - 3, M - 3, S + 6, S + 6, T * 0.26);
-    const pg = ctx.createLinearGradient(0, M, 0, M + S);
-    pg.addColorStop(0, '#08303b'); pg.addColorStop(1, '#0c4250');
+    const pg = ctx.createLinearGradient(0, M, 0, M + S), wat = WATER[this.waterKey] || WATER.coral;
+    pg.addColorStop(0, wat[0]); pg.addColorStop(1, wat[1]);
     ctx.fillStyle = pg; ctx.fill();
     ctx.lineWidth = 2.5; ctx.strokeStyle = '#173033'; ctx.stroke();
     ctx.restore();
@@ -4338,7 +4386,7 @@ class BoardView {
     for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
       if (gapAt(r, c)) continue;
       this.roundRect(M + c * T + 2, M + r * T + 2, T - 4, T - 4, T * 0.2);
-      ctx.fillStyle = (r + c) % 2 ? 'rgba(130,225,220,0.06)' : 'rgba(130,225,220,0.11)';
+      ctx.fillStyle = `rgba(${wat[2]},${(r + c) % 2 ? 0.06 : 0.11})`;
       ctx.fill();
     }
     // frost
@@ -5176,7 +5224,7 @@ const Speak = {
 
 /* ---------------- telemetry: local-first funnel events ---------------- */
 const Telemetry = {
-  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261211-9341242',
+  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261211-f055d14',
   init() {
     try { const raw = localStorage.getItem(this.key); this.events = raw ? JSON.parse(raw) : []; } catch (e) { this.events = []; }
     if (!Array.isArray(this.events)) this.events = [];
@@ -5556,11 +5604,87 @@ function seaSwatch(sea, size) {
   return s;
 }
 
-/* what lives in each sea: drawn once into the paper (still), and live on top of it (moving) */
+/* what lives in each sea: drawn once into the paper (still), and live on top of it (moving).
+   The seven worlds have scenes of their own (WORLD_FX in view.js); their still parts are laid out from each level's seed,
+   so the corals, ruins, icebergs and towers stand somewhere new on every level. */
+const WORLD_LIVE = { shallows: 'fish', jellies: 'jellies', ruins: 'motes', ice: 'snow', night: 'glow', castle: 'vents', vortex: 'heart' };
 const SeaFX = {
   still(ctx, W, H, fx, rnd, pal) {
-    const ink = 'rgba(23,48,51,0.55)';
-    if (fx === 'moon') {
+    const ink = 'rgba(23,48,51,0.55)', m = Math.min(W, H);
+    if (fx === 'shallows') {
+      // long summer light and fan corals in the back of the cove
+      this.still(ctx, W, H, 'sun', rnd, pal);
+      const n = 2 + Math.floor(rnd() * 3);
+      for (let i = 0; i < n; i++) {
+        const x = W * (0.06 + rnd() * 0.88), b = H * (0.66 + rnd() * 0.08), h = m * (0.16 + rnd() * 0.16);
+        ctx.strokeStyle = `rgba(${['120,30,60', '150,90,20', '30,80,90'][i % 3]},0.32)`; ctx.lineCap = 'round';
+        const arm = (x0, y0, a, len, w, d) => {
+          const x1 = x0 + Math.cos(a) * len, y1 = y0 + Math.sin(a) * len;
+          ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+          if (d < 3) { arm(x1, y1, a - 0.35 - rnd() * 0.25, len * 0.7, w * 0.7, d + 1); arm(x1, y1, a + 0.35 + rnd() * 0.25, len * 0.7, w * 0.7, d + 1); }
+        };
+        arm(x, b, -Math.PI / 2 + (rnd() - 0.5) * 0.4, h * 0.45, 9, 0);
+      }
+    } else if (fx === 'jellies') {
+      // great pale jellies hanging far back in the gardens
+      for (let i = 0; i < 3; i++) {
+        const x = W * (0.1 + rnd() * 0.8), y = H * (0.1 + rnd() * 0.4), r = m * (0.07 + rnd() * 0.07);
+        ctx.fillStyle = 'rgba(240,220,255,0.13)';
+        ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.8, 0, Math.PI, 0); ctx.quadraticCurveTo(x, y + r * 0.35, x - r, y); ctx.fill();
+        ctx.strokeStyle = 'rgba(240,220,255,0.12)'; ctx.lineWidth = 3;
+        for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(x + k * r * 0.35, y + r * 0.1); ctx.bezierCurveTo(x + k * r * 0.35 + 12, y + r * 1.2, x + k * r * 0.35 - 12, y + r * 1.8, x + k * r * 0.4, y + r * 2.6); ctx.stroke(); }
+      }
+    } else if (fx === 'ruins') {
+      // broken arches and columns of the old reef, and the kelp that grew over them
+      this.still(ctx, W, H, 'kelp', rnd, pal);
+      ctx.fillStyle = 'rgba(12,40,34,0.42)';
+      const n = 2 + Math.floor(rnd() * 2);
+      for (let i = 0; i < n; i++) {
+        const x = W * ((i + 0.2 + rnd() * 0.6) / n), b = H * (0.68 + rnd() * 0.06), s = m * (0.1 + rnd() * 0.08);
+        if (rnd() < 0.5) {
+          ctx.beginPath(); ctx.moveTo(x - s, b); ctx.lineTo(x - s, b - s * 1.3); ctx.arc(x, b - s * 1.3, s, Math.PI, 0); ctx.lineTo(x + s, b);
+          ctx.lineTo(x + s * 0.6, b); ctx.lineTo(x + s * 0.6, b - s * 1.3); ctx.arc(x, b - s * 1.3, s * 0.6, 0, Math.PI, true); ctx.lineTo(x - s * 0.6, b); ctx.closePath(); ctx.fill();
+        } else {
+          const h = s * (1.6 + rnd() * 1.4);
+          ctx.fillRect(x - s * 0.28, b - h, s * 0.56, h); ctx.fillRect(x - s * 0.45, b - h - s * 0.2, s * 0.9, s * 0.24);
+          ctx.beginPath(); ctx.moveTo(x - s * 0.28, b - h - s * 0.2); ctx.lineTo(x + s * 0.1, b - h - s * 0.55); ctx.lineTo(x + s * 0.28, b - h - s * 0.2); ctx.fill();
+        }
+      }
+    } else if (fx === 'ice') {
+      // the underside of the glacier hangs over the water, with a few drifting floes below
+      ctx.fillStyle = 'rgba(235,250,255,0.42)'; ctx.strokeStyle = 'rgba(23,48,51,0.35)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-10, -10); ctx.lineTo(-10, H * 0.05);
+      for (let x = -10; x < W + 30; x += 18 + rnd() * 30) ctx.lineTo(x, H * (0.03 + rnd() * (rnd() < 0.25 ? 0.16 : 0.06)));
+      ctx.lineTo(W + 10, -10); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(225,246,255,0.22)';
+      for (let i = 0; i < 3; i++) {
+        const x = W * (0.1 + rnd() * 0.8), y = H * (0.25 + rnd() * 0.3), s = m * (0.05 + rnd() * 0.06);
+        ctx.beginPath(); ctx.moveTo(x - s, y); ctx.lineTo(x - s * 0.4, y - s * 0.7); ctx.lineTo(x + s * 0.5, y - s * 0.5); ctx.lineTo(x + s, y); ctx.lineTo(x + s * 0.2, y + s * 1.2); ctx.closePath(); ctx.fill();
+      }
+    } else if (fx === 'night') {
+      // the moon moves around the sky from level to level
+      const x = W * (0.15 + rnd() * 0.7), y = H * (0.08 + rnd() * 0.1), r = m * (0.06 + rnd() * 0.03);
+      ctx.fillStyle = '#fff4cc'; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.28); ctx.fill();
+      ctx.fillStyle = pal[0]; ctx.beginPath(); ctx.arc(x + r * (rnd() < 0.5 ? 0.45 : -0.45), y - r * 0.25, r * 0.92, 0, 6.28); ctx.fill();
+      ctx.fillStyle = 'rgba(255,244,204,0.8)';
+      for (let i = 0; i < 34; i++) { ctx.beginPath(); ctx.arc(rnd() * W, rnd() * H * 0.5, 0.8 + rnd() * 1.8, 0, 6.28); ctx.fill(); }
+    } else if (fx === 'castle') {
+      // the Leviathan's towers on the horizon, and the vents that warm its halls
+      ctx.fillStyle = 'rgba(40,12,24,0.42)';
+      const n = 2 + Math.floor(rnd() * 3), b = H * 0.68;
+      for (let i = 0; i < n; i++) {
+        const x = W * (0.08 + rnd() * 0.84), w = m * (0.05 + rnd() * 0.05), h = m * (0.2 + rnd() * 0.25);
+        ctx.fillRect(x - w, b - h, w * 2, h + 30);
+        for (let k = 0; k < 3; k++) ctx.fillRect(x - w + k * w * 0.8, b - h - w * 0.35, w * 0.45, w * 0.4);
+        ctx.beginPath(); ctx.moveTo(x - w * 1.1, b - h - w * 0.3); ctx.lineTo(x, b - h - w * 1.9); ctx.lineTo(x + w * 1.1, b - h - w * 0.3); ctx.fill();
+      }
+      this.still(ctx, W, H, 'vents', rnd, pal);
+    } else if (fx === 'vortex') {
+      // the Lost Ocean turns around a great slow whirlpool
+      const x = W * (0.3 + rnd() * 0.4), y = H * (0.2 + rnd() * 0.15);
+      ctx.strokeStyle = 'rgba(200,255,244,0.16)'; ctx.lineCap = 'round';
+      for (let k = 0; k < 6; k++) { ctx.lineWidth = 7 - k * 0.7; ctx.beginPath(); ctx.arc(x, y, m * (0.05 + k * 0.06), k * 1.1, k * 1.1 + 4.2); ctx.stroke(); }
+    } else if (fx === 'moon') {
       ctx.fillStyle = '#fff4cc'; ctx.beginPath(); ctx.arc(W * 0.78, H * 0.14, Math.min(W, H) * 0.08, 0, 6.28); ctx.fill();
       ctx.fillStyle = pal[0]; ctx.beginPath(); ctx.arc(W * 0.78 + Math.min(W, H) * 0.035, H * 0.14 - Math.min(W, H) * 0.02, Math.min(W, H) * 0.075, 0, 6.28); ctx.fill();
       ctx.fillStyle = 'rgba(255,244,204,0.8)';
@@ -5596,8 +5720,9 @@ const SeaFX = {
   },
   // moving things; parts lives on the Backdrop so it survives redraws
   live(ctx, W, H, t, dt, fx, reduced, st) {
+    fx = WORLD_LIVE[fx] || fx;
     if (!fx || fx === 'kelp' || fx === 'ship' || fx === 'sun') return;
-    const n = { snow: 34, petals: 18, leaves: 14, glow: 40, vents: 24, moon: 0, heart: 0 }[fx] || 0;
+    const n = { snow: 34, petals: 18, leaves: 14, glow: 40, vents: 24, moon: 0, heart: 0, fish: 7, jellies: 6, motes: 26 }[fx] || 0;
     if (!st.parts || st.fx !== fx) {
       st.fx = fx; st.parts = [];
       for (let i = 0; i < n; i++) st.parts.push({ x: Math.random(), y: Math.random(), s: 0.6 + Math.random() * 0.8, ph: Math.random() * 6.28, v: 0.5 + Math.random() * 0.8, src: i % 3 });
@@ -5616,6 +5741,9 @@ const SeaFX = {
         else if (fx === 'petals' || fx === 'leaves') { p.y += 0.026 * p.v * dt; p.x += (0.012 + Math.sin(t + p.ph) * 0.01) * dt; }
         else if (fx === 'glow') { p.y -= 0.006 * p.v * dt; p.x += Math.sin(t * 0.4 + p.ph) * 0.0002; }
         else if (fx === 'vents') { p.y -= 0.06 * p.v * dt; p.x = [0.18, 0.56, 0.84][p.src] + Math.sin(t * 2 + p.ph) * 0.008; }
+        else if (fx === 'fish') { p.x += 0.03 * p.v * dt; p.y = (p.y0 == null ? (p.y0 = 0.12 + p.src * 0.14 + Math.random() * 0.06) : p.y0) + Math.sin(t * 0.8 + p.ph) * 0.01; }
+        else if (fx === 'jellies') { p.y -= 0.012 * p.v * dt; p.x += Math.sin(t * 0.3 + p.ph) * 0.0003; }
+        else if (fx === 'motes') { p.y += 0.004 * p.v * dt; p.x += Math.sin(t * 0.25 + p.ph) * 0.0003; }
         if (p.y > 1.05) { p.y = -0.05; p.x = Math.random(); }
         if (p.y < -0.05) { p.y = fx === 'vents' ? 0.86 - Math.random() * 0.04 : 1.05; if (fx !== 'vents') p.x = Math.random(); }
         if (p.x > 1.05) p.x = -0.05;
@@ -5626,6 +5754,15 @@ const SeaFX = {
       else if (fx === 'petals') { ctx.rotate(t * 0.8 * p.v + p.ph); ctx.fillStyle = '#ffd6e6'; ctx.strokeStyle = 'rgba(23,48,51,0.45)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(0, 0, 7 * s, 4 * s, 0, 0, 6.28); ctx.fill(); ctx.stroke(); }
       else if (fx === 'leaves') { ctx.rotate(t * 0.6 * p.v + p.ph); ctx.fillStyle = ['#e8a04a', '#d9783a', '#f0c06a'][p.src]; ctx.strokeStyle = 'rgba(23,48,51,0.5)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-9 * s, 0); ctx.quadraticCurveTo(0, -6 * s, 9 * s, 0); ctx.quadraticCurveTo(0, 6 * s, -9 * s, 0); ctx.fill(); ctx.stroke(); }
       else if (fx === 'glow') { const a = 0.35 + 0.35 * (reduced ? 0.5 : (Math.sin(t * 1.5 + p.ph) + 1) / 2); ctx.fillStyle = `rgba(150,255,240,${a})`; ctx.beginPath(); ctx.arc(0, 0, 2.2 * s, 0, 6.28); ctx.fill(); ctx.fillStyle = `rgba(150,255,240,${a * 0.25})`; ctx.beginPath(); ctx.arc(0, 0, 7 * s, 0, 6.28); ctx.fill(); }
+      else if (fx === 'fish') { ctx.scale(s, s); ctx.fillStyle = ['#ffcf33', '#ff8c3a', '#e8fbff'][p.src]; ctx.strokeStyle = 'rgba(23,48,51,0.55)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(0, 0, 9, 5, 0, 0, 6.28); ctx.moveTo(-8, 0); ctx.lineTo(-15, -5); ctx.lineTo(-15, 5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#173033'; ctx.beginPath(); ctx.arc(4, -1, 1.3, 0, 6.28); ctx.fill(); }
+      else if (fx === 'jellies') {
+        const pu = reduced ? 0 : Math.sin(t * 2 * p.v + p.ph) * 0.12, r = 11 * s;
+        ctx.fillStyle = 'rgba(236,205,255,0.55)'; ctx.strokeStyle = 'rgba(23,48,51,0.5)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(0, 0, r * (1 + pu), r * (0.8 - pu), 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = 'rgba(236,205,255,0.6)'; ctx.lineWidth = 1.6;
+        for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(k * r * 0.5, 0); ctx.quadraticCurveTo(k * r * 0.5 + Math.sin(t * 2 + k + p.ph) * 4, r, k * r * 0.4, r * 1.9); ctx.stroke(); }
+      }
+      else if (fx === 'motes') { ctx.fillStyle = 'rgba(220,255,230,0.35)'; ctx.beginPath(); ctx.arc(0, 0, 1.6 * s, 0, 6.28); ctx.fill(); }
       else if (fx === 'vents') { ctx.fillStyle = 'rgba(255,220,190,0.35)'; ctx.strokeStyle = 'rgba(23,48,51,0.4)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, 0, 3.5 * s, 0, 6.28); ctx.fill(); ctx.stroke(); }
       ctx.restore();
     }
@@ -7177,7 +7314,7 @@ const UI = {
     this.cur = id;
     if (id !== 'game') { Sound.setWorld(-1); Sound.setEnergy(0); Sound.setMood('game'); }
     if (id !== 'game' && typeof Coach !== 'undefined') Coach.cancel();
-    if (id !== 'game' && backdrop.seaSkip) { backdrop.seaSkip = false; backdrop.reapply(); }
+    if (id !== 'game' && backdrop.seaSkip) { backdrop.seaSkip = false; backdrop.lv = null; backdrop.reapply(); }
     if (id === 'title') refreshTitle();
     if (id === 'map') renderMap();
     if (id === 'puzzles') renderPuzzles();
@@ -7257,6 +7394,69 @@ const BANNER_ART = [
   // lost ocean: whirlpool
   (a) => `<g transform="translate(270 76)" fill="none" stroke="${a}" stroke-width="4" stroke-linecap="round" opacity=".8"><path d="M0 0 a8 8 0 0 1 16 0 a16 16 0 0 1 -32 0 a24 24 0 0 1 48 0 a32 32 0 0 1 -64 0 a40 40 0 0 1 80 0"/></g>`,
 ];
+/* every world's trail winds its own way (x in % of the width for the j-th level), and has its own scenery beside it */
+const MAP_PATHS = [
+  j => 50 + Math.sin(j * 1.05) * 30,                                   // Coral Cove: an easy S
+  j => (j % 2 ? 74 : 26) + Math.sin(j * 2.1) * 4,                      // Jellyfish Gardens: drifting side to side
+  j => (Math.floor(j / 2) % 2 ? 72 : 28) + (j % 2 ? 6 : -6),           // The Forgotten Reef: steps between the ruins
+  j => 22 + [0, 1, 2, 3, 2, 1][j % 6] * 19,                            // Glacier Depths: switchbacks down the ice
+  j => 50 + Math.sin(j * 0.8) * 32 + Math.cos(j * 1.6) * 6,            // The Midnight Sea: a wandering loop
+  j => [50, 24, 50, 76][j % 4],                                        // Leviathan's Kingdom: up through the halls
+  j => 50 + Math.sin(j * 0.75) * 34 * (1 - j / 16),                    // The Lost Ocean: a whirl closing in on its heart
+];
+const MAP_PROPS = [
+  // coral cove: branching coral, a fan, a little fish
+  [(a) => `<path d="M30 58V36M30 44l-10-12M30 38l10-14M20 32l-4-10M40 24l6-8" stroke="${a}" stroke-width="6" stroke-linecap="round" fill="none"/>`,
+   () => `<path d="M30 58V40M30 40C12 38 8 20 16 10c8 6 12 4 14-2 2 6 6 8 14 2 8 10 4 28-14 30z" fill="#ffcf33" stroke="#173033" stroke-width="3" stroke-linejoin="round"/>`,
+   () => `<path d="M10 30c8-10 24-10 32 0-8 10-24 10-32 0zM42 30l10-8v16z" fill="#ff8c3a" stroke="#173033" stroke-width="3" stroke-linejoin="round"/><circle cx="20" cy="28" r="2.5" fill="#173033"/>`],
+  // jellyfish gardens: jellies and bubbles
+  [(a) => `<path d="M12 30a18 16 0 0 1 36 0q-9 6-18 1-9 5-18-1z" fill="${a}" stroke="#173033" stroke-width="3"/><path d="M20 34q4 10-2 20M30 34q-4 12 2 22M40 34q4 10-2 20" stroke="${a}" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+   () => `<circle cx="22" cy="36" r="12" fill="rgba(230,250,255,.7)" stroke="#173033" stroke-width="3"/><circle cx="42" cy="18" r="7" fill="rgba(230,250,255,.7)" stroke="#173033" stroke-width="3"/><circle cx="18" cy="32" r="3" fill="#fff"/>`],
+  // forgotten reef: an arch, a column, a mossy rock
+  [() => `<path d="M8 58V30a22 22 0 0 1 44 0v28H42V32a12 12 0 0 0-24 0v26z" fill="#4c6b6a" stroke="#173033" stroke-width="3" stroke-linejoin="round"/>`,
+   (a) => `<path d="M22 58V16h16v42zM16 18h28v-6H16z" fill="#5f8078" stroke="#173033" stroke-width="3" stroke-linejoin="round"/><path d="M22 30c6 4 10 0 16 4" stroke="${a}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+   (a) => `<path d="M8 54c0-14 10-22 22-22s22 8 22 22z" fill="#6f8a86" stroke="#173033" stroke-width="3" stroke-linejoin="round"/><path d="M16 40c6-6 14-8 22-4" stroke="${a}" stroke-width="5" fill="none" stroke-linecap="round"/>`],
+  // glacier depths: icebergs and snowflakes
+  [() => `<path d="M6 56L22 18l10 14 8-20 14 44z" fill="#eefbff" stroke="#173033" stroke-width="3" stroke-linejoin="round"/><path d="M22 18l4 22 6-8z" fill="#a8f0ff"/>`,
+   (a) => `<path d="M30 8v44M11 19l38 22M11 41l38-22" stroke="#173033" stroke-width="7" stroke-linecap="round"/><path d="M30 8v44M11 19l38 22M11 41l38-22" stroke="${a}" stroke-width="3.5" stroke-linecap="round"/>`],
+  // midnight sea: stars and a lantern pearl
+  [(a) => `<path d="M30 6l6 16 17 1-13 11 5 17-15-10-15 10 5-17L7 23l17-1z" fill="${a}" stroke="#173033" stroke-width="3" stroke-linejoin="round"/>`,
+   () => `<circle cx="30" cy="34" r="14" fill="#fff8e6" stroke="#173033" stroke-width="3"/><circle cx="25" cy="29" r="4" fill="#fff"/><path d="M14 12l3 6M46 12l-3 6M30 6v6" stroke="#ffe08a" stroke-width="3" stroke-linecap="round"/>`],
+  // leviathan's kingdom: towers and a banner
+  [(a) => `<path d="M14 58V24l4-6 4 6v-8l8-10 8 10v8l4-6 4 6v34z" fill="#4a2030" stroke="#173033" stroke-width="3" stroke-linejoin="round"/><path d="M26 58V44a4 4 0 0 1 8 0v14z" fill="${a}"/>`,
+   (a) => `<path d="M18 58V6" stroke="#173033" stroke-width="4" stroke-linecap="round"/><path d="M20 8h26l-6 9 6 9H20z" fill="${a}" stroke="#173033" stroke-width="3" stroke-linejoin="round"/>`],
+  // lost ocean: whirls and a glowing heart shell
+  [(a) => `<path d="M30 30a4 4 0 0 1 8 0 10 10 0 0 1-20 0 16 16 0 0 1 32 0 22 22 0 0 1-44 0" stroke="${a}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+   (a) => `<path d="M30 54L8 28C4 18 14 8 22 12l8 8 8-8c8-4 18 6 14 16z" fill="${a}" stroke="#173033" stroke-width="3" stroke-linejoin="round"/>`],
+];
+/* a little mark on each pebble that says what the level brings: what's on its board, its reef's shape, or its goal */
+function levelMark(i) {
+  const [, it, extra, , o = {}] = C.RECIPES[i];
+  if (o.boss) return null;
+  if (it.p) return o.shore ? ['shore', 'Pearls to one shore'] : ['pearl', 'Pearls'];
+  if (it.f1 || it.f2) return ['frost', 'Frost'];
+  if (it.g) return ['kelp', 'Kelp'];
+  if (it.r || it.R || it.K) return ['rock', 'Reef rocks'];
+  if (it.b) return ['bubble', 'Bubbles'];
+  if (o.shape) return ['shape', 'A new reef shape'];
+  const g = (extra || [])[0] || {};
+  return g.t === 'color' ? ['color', 'Colours', ['#ff4f7a', '#ffcf33', '#43dd7a', '#3aa8ff', '#845aed', '#ff8c3a'][g.col]] : g.t === 'loop' ? ['loop', 'Whirlpools'] : g.t === 'chain' ? ['chain', 'Long chains'] : ['special', 'Specials'];
+}
+const MARK_SVG = {
+  bubble: '<circle cx="12" cy="12" r="8" fill="#d8f6ff" stroke="#173033" stroke-width="2.2"/><circle cx="9" cy="9" r="2.4" fill="#fff"/>',
+  rock: '<path d="M4 17c-1-6 3-11 8-11s9 4 8 11z" fill="#8fa3a8" stroke="#173033" stroke-width="2.2" stroke-linejoin="round"/>',
+  kelp: '<path d="M12 21C8 15 15 11 11 4" stroke="#173033" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M12 21C8 15 15 11 11 4" stroke="#43dd7a" stroke-width="2.6" fill="none" stroke-linecap="round"/>',
+  frost: '<path d="M12 3v18M4 7.5l16 9M4 16.5l16-9" stroke="#173033" stroke-width="4" stroke-linecap="round"/><path d="M12 3v18M4 7.5l16 9M4 16.5l16-9" stroke="#bff3ff" stroke-width="2" stroke-linecap="round"/>',
+  pearl: '<circle cx="12" cy="12" r="7.5" fill="#fff8e6" stroke="#173033" stroke-width="2.2"/><circle cx="9.5" cy="9.5" r="2" fill="#fff"/>',
+  shore: '<path d="M2 17c4-3 7 1 10-1s6-3 10 0v5H2z" fill="#f3d58a" stroke="#173033" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="9" r="5" fill="#fff8e6" stroke="#173033" stroke-width="2"/>',
+  shape: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7z" fill="#5ff6ff" stroke="#173033" stroke-width="2" stroke-linejoin="round"/><path d="M4 15l5 5M9 15l-5 5" stroke="#173033" stroke-width="2" stroke-linecap="round"/>',
+  loop: '<path d="M12 12a2 2 0 0 1 4 0 5 5 0 0 1-10 0 8 8 0 0 1 16 0" stroke="#173033" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M12 12a2 2 0 0 1 4 0 5 5 0 0 1-10 0 8 8 0 0 1 16 0" stroke="#3aa8ff" stroke-width="2" fill="none" stroke-linecap="round"/>',
+  chain: '<circle cx="5" cy="14" r="3.4" fill="#ff7eb0" stroke="#173033" stroke-width="2"/><circle cx="12" cy="9" r="3.4" fill="#ff7eb0" stroke="#173033" stroke-width="2"/><circle cx="19" cy="14" r="3.4" fill="#ff7eb0" stroke="#173033" stroke-width="2"/>',
+  special: '<path d="M12 2.5l2.6 6.3 6.8.5-5.2 4.4 1.6 6.6L12 16.7l-5.8 3.6 1.6-6.6L2.6 9.3l6.8-.5z" fill="#ffd84d" stroke="#173033" stroke-width="2" stroke-linejoin="round"/>',
+  color: '<circle cx="12" cy="12" r="7.5" fill="COL" stroke="#173033" stroke-width="2.2"/>',
+};
+const CROWN = '<svg viewBox="0 0 40 24" aria-hidden="true"><path d="M3 21L5 5l9 8 6-11 6 11 9-8 2 16z" fill="#ffd84d" stroke="#173033" stroke-width="2.6" stroke-linejoin="round"/></svg>';
+function hexA(h, a) { return `rgba(${[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',')},${a})`; }
 function renderMap() {
   const box = $('#map-scroll');
   box.innerHTML = '';
@@ -7288,10 +7488,22 @@ function renderMap() {
       ban.appendChild(pc);
     }
     sec.appendChild(ban);
-    const nodes = el('div', 'nodes');
+    const nodes = el('div', 'nodes w' + wi);
     const H = 10 * 82 + 30; nodes.style.setProperty('--h', H + 'px');
+    const pap = PAPER[w.key] || PAPER.coral;
+    nodes.style.background = `linear-gradient(180deg, ${hexA(pap[0], 0.55)}, ${hexA(pap[4], 0.55)})`;
+    if (!unlockedW) nodes.classList.add('dim');
     const pts = [];
-    for (let j = 0; j < 10; j++) pts.push([50 + Math.sin(j * 1.05 + wi) * 30, 40 + j * 82]);
+    for (let j = 0; j < 10; j++) pts.push([MAP_PATHS[wi](j), 40 + j * 82]);
+    // scenery between the pebbles, on the open side of the trail
+    let ss = 101 + wi * 977; const rnd = () => (ss = ss * 16807 % 2147483647) / 2147483647;
+    for (let j = 0; j < 10; j++) {
+      const x0 = pts[j][0], left = x0 > 50, art = MAP_PROPS[wi][Math.floor(rnd() * MAP_PROPS[wi].length)];
+      const pr = el('span', 'prop'), sz = 40 + Math.round(rnd() * 22);
+      pr.style.cssText = `left:${(left ? 6 + rnd() * 16 : 78 + rnd() * 14).toFixed(1)}%;top:${Math.round(40 + j * 82 + (rnd() - 0.5) * 40)}px;width:${sz}px;height:${sz}px;rotate:${Math.round((rnd() - 0.5) * 24)}deg`;
+      pr.innerHTML = `<svg viewBox="0 0 60 60" aria-hidden="true">${art(w.accent)}</svg>`;
+      nodes.appendChild(pr);
+    }
     const svgNS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(svgNS, 'svg'); svg.setAttribute('class', 'trail'); svg.setAttribute('viewBox', `0 0 100 ${H}`); svg.setAttribute('preserveAspectRatio', 'none');
     const pth = document.createElementNS(svgNS, 'path');
@@ -7301,9 +7513,12 @@ function renderMap() {
     for (let j = 0; j < 10; j++) {
       const i = wi * 10 + j, st = Save.data.stars[i] || 0, open = Save.unlocked(i);
       const ms = !!Save.data.mastery[i];
-      const b = el('button', 'node' + (st ? ' done' : '') + (ms ? ' mastered' : '') + (open ? '' : ' locked') + (i === next && open ? ' cur' : ''), String(i + 1));
+      const boss = j === 9, mk = levelMark(i);
+      const b = el('button', 'node' + (boss ? ' boss' : '') + (st ? ' done' : '') + (ms ? ' mastered' : '') + (open ? '' : ' locked') + (i === next && open ? ' cur' : ''), String(i + 1));
       b.style.left = pts[j][0] + '%'; b.style.top = pts[j][1] + 'px';
-      b.setAttribute('aria-label', `Level ${i + 1}${st ? `, ${st} stars` : ''}${ms ? ', mastered' : ''}${open ? '' : ', locked'}`);
+      if (boss) { const g = C.GUARDIANS[w.guardian]; b.style.setProperty('--gc', g.color); b.insertAdjacentHTML('afterbegin', `<span class="crown">${CROWN}</span>`); }
+      if (mk) { const m = el('span', 'mk'); m.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${MARK_SVG[mk[0]].replace('COL', mk[2] || '#fff')}</svg>`; b.appendChild(m); }
+      b.setAttribute('aria-label', `Level ${i + 1}${boss ? `, ${C.GUARDIANS[w.guardian].name}` : mk ? `, ${mk[1]}` : ''}${st ? `, ${st} stars` : ''}${ms ? ', mastered' : ''}${open ? '' : ', locked'}`);
       if (st) { const s = el('span', 'st'); s.innerHTML = STAR.repeat(st); b.appendChild(s); }
       b.addEventListener('click', () => {
         if (!open) { Sound.deny(); b.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 260 }); return; }
@@ -7647,7 +7862,8 @@ class Session {
     Coach.cancel();
     if (!Save.data.tutorial) { Save.data.tutorial = true; Save.save(); }
     backdrop.seaSkip = this.mode === 'adventure';
-    backdrop.setWorld(world);
+    backdrop.setWorld(world, this.mode === 'adventure' ? this.level : null);
+    view.waterKey = world.key;
     view.raresOn = !this.opt.guided;
     document.documentElement.style.setProperty('--accent', world.accent);
     const studyingDaily = this.mode === 'onemove' && this.opt.daily;
@@ -7823,7 +8039,7 @@ class Session {
       if (d > this.depth) {
         this.depth = d;
         const w = C.WORLDS[Math.min(6, d - 1)];
-        backdrop.setWorld(w);
+        backdrop.setWorld(w); view.waterKey = w.key;
         $('#hud-title').textContent = this.title();
         setTimeout(() => announce('Depth ' + d, w.name, w.glow), 400);
         if (d >= 5) unlock('deep5');

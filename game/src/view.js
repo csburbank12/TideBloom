@@ -26,6 +26,18 @@ const PAPER = {
   kingdom: ['#8c4a5b', '#b7737f', '#7c404f', '#6a3543', '#562a36'],
   lost: ['#2f6e86', '#5d9db2', '#296177', '#225367', '#1b4555'],
 };
+/* what lives behind each world's pool (SeaFX keys in style.js), so no two worlds share a scene */
+const WORLD_FX = { coral: 'shallows', jelly: 'jellies', reef: 'ruins', glacier: 'ice', midnight: 'night', kingdom: 'castle', lost: 'vortex' };
+/* each world's water inside the pool (top, bottom) and the tint of its cells */
+const WATER = {
+  coral: ['#08303b', '#0c4250', '130,225,220'],
+  jelly: ['#1c1545', '#2a1f5c', '205,175,255'],
+  reef: ['#0a3127', '#114535', '150,235,185'],
+  glacier: ['#0b3350', '#16506f', '195,238,255'],
+  midnight: ['#090d2b', '#131b45', '255,228,150'],
+  kingdom: ['#2a0f1b', '#3d1727', '255,190,140'],
+  lost: ['#04292f', '#0a4046', '120,255,225'],
+};
 class Backdrop {
   constructor(cv) {
     this.cv = cv; this.ctx = cv.getContext('2d');
@@ -45,16 +57,21 @@ class Backdrop {
     this.paper = null;
   }
   // a sea you've chosen (Journal, Style) replaces each world's paper everywhere except Adventure levels (seaSkip)
-  setWorld(w) {
-    this.world = w;
+  /* lv (an Adventure level) gives every level its own scene inside its world: the reef, kelp and scenery are laid out
+     from the level's own seed, the water gets a little deeper level by level, and a guardian level glows in its world's colour */
+  setWorld(w, lv) {
+    this.world = w; this.lv = lv || null;
     const sea = this.sea && !this.seaSkip ? this.sea : null;
-    const to = sea ? sea.pal : (PAPER[w.key] || PAPER.coral), fx = sea ? sea.fx || null : null;
-    if (fx !== this.fx) { this.fx = fx; this.paper = null; this.fxState = {}; }
-    if (to === this.target || (!this.target && to.every((c, i) => c === this.pal[i]))) return;
+    let to = sea ? sea.pal : (PAPER[w.key] || PAPER.coral);
+    const fx = sea ? sea.fx || null : (WORLD_FX[w.key] || null);
+    const seed = !sea && lv ? 7 + (lv.index + 1) * 7919 : 7, glow = !sea && lv && lv.boss ? w.glow : null;
+    if (!sea && lv) { const k = (lv.index % 10) * 0.032 + (lv.boss ? 0.06 : 0); to = to.map(c => this.mix(c, '#06161c', k)); }
+    if (fx !== this.fx || seed !== this.seed || glow !== this.glow) { this.fx = fx; this.seed = seed; this.glow = glow; this.paper = null; this.fxState = {}; }
+    if ((this.target && to.every((c, i) => c === this.target[i])) || (!this.target && to.every((c, i) => c === this.pal[i]))) return;
     if (this.reduced) { this.pal = to.slice(); this.target = null; this.paper = null; return; }
     this.from = this.pal.slice(); this.target = to; this.fade = 0;
   }
-  reapply() { if (this.world) { const w = this.world; this.target = null; this.setWorld(w); } }
+  reapply() { if (this.world) { const w = this.world; this.target = null; this.setWorld(w, this.lv); } }
   mix(a, b, t) {
     const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
     const ch = (p, s) => (p >> s) & 255;
@@ -67,7 +84,8 @@ class Backdrop {
     const cv = document.createElement('canvas'); cv.width = Math.round(W * d); cv.height = Math.round(H * d);
     const ctx = cv.getContext('2d'); ctx.scale(d, d);
     ctx.fillStyle = P[0]; ctx.fillRect(0, 0, W, H);
-    let s = 7; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+    let s = this.seed || 7; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < 3; i++) rnd();
     const torn = (y0, amp, freq, phase) => {
       // a wavy edge with small tears along it, like paper torn by hand
       ctx.beginPath(); ctx.moveTo(-10, H + 10); ctx.lineTo(-10, y0);
@@ -87,7 +105,9 @@ class Backdrop {
       }
     };
     ctx.save(); ctx.shadowColor = 'rgba(8,30,32,0.32)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = -2;
-    const layers = [[H * 0.6, 14, 0.011, 1.3, P[2]], [H * 0.72, 12, 0.014, 2.6, P[3]], [H * 0.85, 10, 0.017, 4.1, P[4]]];
+    // the torn reef layers sit a little higher or lower, and roll differently, on every level
+    const lift = (rnd() - 0.5) * 0.08, ph0 = rnd() * 6.28;
+    const layers = [[H * (0.6 + lift), 14 + rnd() * 10, 0.008 + rnd() * 0.006, 1.3 + ph0, P[2]], [H * (0.72 + lift * 0.6), 12 + rnd() * 8, 0.011 + rnd() * 0.006, 2.6 + ph0, P[3]], [H * (0.85 + lift * 0.3), 10 + rnd() * 6, 0.015 + rnd() * 0.005, 4.1 + ph0, P[4]]];
     layers.forEach(([y0, amp, f, ph, col], i) => {
       ctx.shadowColor = 'transparent'; kelp(y0 + 30, this.mix(col, '#0a1f22', 0.18), Math.ceil(W / (120 + i * 40)));
       if (i === 0 && this.fx && typeof SeaFX !== 'undefined') { ctx.save(); SeaFX.still(ctx, W, H, this.fx, rnd, P); ctx.restore(); }
@@ -121,6 +141,13 @@ class Backdrop {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.drawImage(this.paper, 0, 0);
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    // a guardian waits behind its level: its world's light breathes behind the pool
+    if (this.glow) {
+      const k = this.reduced ? 0.5 : (Math.sin(t * 1.4) + 1) / 2, x = W / 2, y = H * 0.42, r = Math.max(W, H) * (0.42 + 0.04 * k);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r), [cr, cg, cb] = [1, 3, 5].map(i => parseInt(this.glow.slice(i, i + 2), 16));
+      g.addColorStop(0, `rgba(${cr},${cg},${cb},${0.26 + 0.12 * k})`); g.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
     // patches of light drifting over the pool floor
     if (!this.lite) {
       ctx.fillStyle = this.pal[1]; ctx.globalAlpha = 0.28;
@@ -871,8 +898,8 @@ class BoardView {
     this.cutRect(M - rim, M - rim, S + rim * 2, S + rim * 2, T * 0.36); ctx.fillStyle = '#eef8f2'; ctx.fill();
     ctx.lineWidth = 3; ctx.strokeStyle = '#173033'; ctx.stroke();
     this.roundRect(M - 3, M - 3, S + 6, S + 6, T * 0.26);
-    const pg = ctx.createLinearGradient(0, M, 0, M + S);
-    pg.addColorStop(0, '#08303b'); pg.addColorStop(1, '#0c4250');
+    const pg = ctx.createLinearGradient(0, M, 0, M + S), wat = WATER[this.waterKey] || WATER.coral;
+    pg.addColorStop(0, wat[0]); pg.addColorStop(1, wat[1]);
     ctx.fillStyle = pg; ctx.fill();
     ctx.lineWidth = 2.5; ctx.strokeStyle = '#173033'; ctx.stroke();
     ctx.restore();
@@ -882,7 +909,7 @@ class BoardView {
     for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
       if (gapAt(r, c)) continue;
       this.roundRect(M + c * T + 2, M + r * T + 2, T - 4, T - 4, T * 0.2);
-      ctx.fillStyle = (r + c) % 2 ? 'rgba(130,225,220,0.06)' : 'rgba(130,225,220,0.11)';
+      ctx.fillStyle = `rgba(${wat[2]},${(r + c) % 2 ? 0.06 : 0.11})`;
       ctx.fill();
     }
     // frost

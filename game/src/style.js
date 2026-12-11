@@ -73,11 +73,87 @@ function seaSwatch(sea, size) {
   return s;
 }
 
-/* what lives in each sea: drawn once into the paper (still), and live on top of it (moving) */
+/* what lives in each sea: drawn once into the paper (still), and live on top of it (moving).
+   The seven worlds have scenes of their own (WORLD_FX in view.js); their still parts are laid out from each level's seed,
+   so the corals, ruins, icebergs and towers stand somewhere new on every level. */
+const WORLD_LIVE = { shallows: 'fish', jellies: 'jellies', ruins: 'motes', ice: 'snow', night: 'glow', castle: 'vents', vortex: 'heart' };
 const SeaFX = {
   still(ctx, W, H, fx, rnd, pal) {
-    const ink = 'rgba(23,48,51,0.55)';
-    if (fx === 'moon') {
+    const ink = 'rgba(23,48,51,0.55)', m = Math.min(W, H);
+    if (fx === 'shallows') {
+      // long summer light and fan corals in the back of the cove
+      this.still(ctx, W, H, 'sun', rnd, pal);
+      const n = 2 + Math.floor(rnd() * 3);
+      for (let i = 0; i < n; i++) {
+        const x = W * (0.06 + rnd() * 0.88), b = H * (0.66 + rnd() * 0.08), h = m * (0.16 + rnd() * 0.16);
+        ctx.strokeStyle = `rgba(${['120,30,60', '150,90,20', '30,80,90'][i % 3]},0.32)`; ctx.lineCap = 'round';
+        const arm = (x0, y0, a, len, w, d) => {
+          const x1 = x0 + Math.cos(a) * len, y1 = y0 + Math.sin(a) * len;
+          ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+          if (d < 3) { arm(x1, y1, a - 0.35 - rnd() * 0.25, len * 0.7, w * 0.7, d + 1); arm(x1, y1, a + 0.35 + rnd() * 0.25, len * 0.7, w * 0.7, d + 1); }
+        };
+        arm(x, b, -Math.PI / 2 + (rnd() - 0.5) * 0.4, h * 0.45, 9, 0);
+      }
+    } else if (fx === 'jellies') {
+      // great pale jellies hanging far back in the gardens
+      for (let i = 0; i < 3; i++) {
+        const x = W * (0.1 + rnd() * 0.8), y = H * (0.1 + rnd() * 0.4), r = m * (0.07 + rnd() * 0.07);
+        ctx.fillStyle = 'rgba(240,220,255,0.13)';
+        ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.8, 0, Math.PI, 0); ctx.quadraticCurveTo(x, y + r * 0.35, x - r, y); ctx.fill();
+        ctx.strokeStyle = 'rgba(240,220,255,0.12)'; ctx.lineWidth = 3;
+        for (let k = -2; k <= 2; k++) { ctx.beginPath(); ctx.moveTo(x + k * r * 0.35, y + r * 0.1); ctx.bezierCurveTo(x + k * r * 0.35 + 12, y + r * 1.2, x + k * r * 0.35 - 12, y + r * 1.8, x + k * r * 0.4, y + r * 2.6); ctx.stroke(); }
+      }
+    } else if (fx === 'ruins') {
+      // broken arches and columns of the old reef, and the kelp that grew over them
+      this.still(ctx, W, H, 'kelp', rnd, pal);
+      ctx.fillStyle = 'rgba(12,40,34,0.42)';
+      const n = 2 + Math.floor(rnd() * 2);
+      for (let i = 0; i < n; i++) {
+        const x = W * ((i + 0.2 + rnd() * 0.6) / n), b = H * (0.68 + rnd() * 0.06), s = m * (0.1 + rnd() * 0.08);
+        if (rnd() < 0.5) {
+          ctx.beginPath(); ctx.moveTo(x - s, b); ctx.lineTo(x - s, b - s * 1.3); ctx.arc(x, b - s * 1.3, s, Math.PI, 0); ctx.lineTo(x + s, b);
+          ctx.lineTo(x + s * 0.6, b); ctx.lineTo(x + s * 0.6, b - s * 1.3); ctx.arc(x, b - s * 1.3, s * 0.6, 0, Math.PI, true); ctx.lineTo(x - s * 0.6, b); ctx.closePath(); ctx.fill();
+        } else {
+          const h = s * (1.6 + rnd() * 1.4);
+          ctx.fillRect(x - s * 0.28, b - h, s * 0.56, h); ctx.fillRect(x - s * 0.45, b - h - s * 0.2, s * 0.9, s * 0.24);
+          ctx.beginPath(); ctx.moveTo(x - s * 0.28, b - h - s * 0.2); ctx.lineTo(x + s * 0.1, b - h - s * 0.55); ctx.lineTo(x + s * 0.28, b - h - s * 0.2); ctx.fill();
+        }
+      }
+    } else if (fx === 'ice') {
+      // the underside of the glacier hangs over the water, with a few drifting floes below
+      ctx.fillStyle = 'rgba(235,250,255,0.42)'; ctx.strokeStyle = 'rgba(23,48,51,0.35)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-10, -10); ctx.lineTo(-10, H * 0.05);
+      for (let x = -10; x < W + 30; x += 18 + rnd() * 30) ctx.lineTo(x, H * (0.03 + rnd() * (rnd() < 0.25 ? 0.16 : 0.06)));
+      ctx.lineTo(W + 10, -10); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(225,246,255,0.22)';
+      for (let i = 0; i < 3; i++) {
+        const x = W * (0.1 + rnd() * 0.8), y = H * (0.25 + rnd() * 0.3), s = m * (0.05 + rnd() * 0.06);
+        ctx.beginPath(); ctx.moveTo(x - s, y); ctx.lineTo(x - s * 0.4, y - s * 0.7); ctx.lineTo(x + s * 0.5, y - s * 0.5); ctx.lineTo(x + s, y); ctx.lineTo(x + s * 0.2, y + s * 1.2); ctx.closePath(); ctx.fill();
+      }
+    } else if (fx === 'night') {
+      // the moon moves around the sky from level to level
+      const x = W * (0.15 + rnd() * 0.7), y = H * (0.08 + rnd() * 0.1), r = m * (0.06 + rnd() * 0.03);
+      ctx.fillStyle = '#fff4cc'; ctx.beginPath(); ctx.arc(x, y, r, 0, 6.28); ctx.fill();
+      ctx.fillStyle = pal[0]; ctx.beginPath(); ctx.arc(x + r * (rnd() < 0.5 ? 0.45 : -0.45), y - r * 0.25, r * 0.92, 0, 6.28); ctx.fill();
+      ctx.fillStyle = 'rgba(255,244,204,0.8)';
+      for (let i = 0; i < 34; i++) { ctx.beginPath(); ctx.arc(rnd() * W, rnd() * H * 0.5, 0.8 + rnd() * 1.8, 0, 6.28); ctx.fill(); }
+    } else if (fx === 'castle') {
+      // the Leviathan's towers on the horizon, and the vents that warm its halls
+      ctx.fillStyle = 'rgba(40,12,24,0.42)';
+      const n = 2 + Math.floor(rnd() * 3), b = H * 0.68;
+      for (let i = 0; i < n; i++) {
+        const x = W * (0.08 + rnd() * 0.84), w = m * (0.05 + rnd() * 0.05), h = m * (0.2 + rnd() * 0.25);
+        ctx.fillRect(x - w, b - h, w * 2, h + 30);
+        for (let k = 0; k < 3; k++) ctx.fillRect(x - w + k * w * 0.8, b - h - w * 0.35, w * 0.45, w * 0.4);
+        ctx.beginPath(); ctx.moveTo(x - w * 1.1, b - h - w * 0.3); ctx.lineTo(x, b - h - w * 1.9); ctx.lineTo(x + w * 1.1, b - h - w * 0.3); ctx.fill();
+      }
+      this.still(ctx, W, H, 'vents', rnd, pal);
+    } else if (fx === 'vortex') {
+      // the Lost Ocean turns around a great slow whirlpool
+      const x = W * (0.3 + rnd() * 0.4), y = H * (0.2 + rnd() * 0.15);
+      ctx.strokeStyle = 'rgba(200,255,244,0.16)'; ctx.lineCap = 'round';
+      for (let k = 0; k < 6; k++) { ctx.lineWidth = 7 - k * 0.7; ctx.beginPath(); ctx.arc(x, y, m * (0.05 + k * 0.06), k * 1.1, k * 1.1 + 4.2); ctx.stroke(); }
+    } else if (fx === 'moon') {
       ctx.fillStyle = '#fff4cc'; ctx.beginPath(); ctx.arc(W * 0.78, H * 0.14, Math.min(W, H) * 0.08, 0, 6.28); ctx.fill();
       ctx.fillStyle = pal[0]; ctx.beginPath(); ctx.arc(W * 0.78 + Math.min(W, H) * 0.035, H * 0.14 - Math.min(W, H) * 0.02, Math.min(W, H) * 0.075, 0, 6.28); ctx.fill();
       ctx.fillStyle = 'rgba(255,244,204,0.8)';
@@ -113,8 +189,9 @@ const SeaFX = {
   },
   // moving things; parts lives on the Backdrop so it survives redraws
   live(ctx, W, H, t, dt, fx, reduced, st) {
+    fx = WORLD_LIVE[fx] || fx;
     if (!fx || fx === 'kelp' || fx === 'ship' || fx === 'sun') return;
-    const n = { snow: 34, petals: 18, leaves: 14, glow: 40, vents: 24, moon: 0, heart: 0 }[fx] || 0;
+    const n = { snow: 34, petals: 18, leaves: 14, glow: 40, vents: 24, moon: 0, heart: 0, fish: 7, jellies: 6, motes: 26 }[fx] || 0;
     if (!st.parts || st.fx !== fx) {
       st.fx = fx; st.parts = [];
       for (let i = 0; i < n; i++) st.parts.push({ x: Math.random(), y: Math.random(), s: 0.6 + Math.random() * 0.8, ph: Math.random() * 6.28, v: 0.5 + Math.random() * 0.8, src: i % 3 });
@@ -133,6 +210,9 @@ const SeaFX = {
         else if (fx === 'petals' || fx === 'leaves') { p.y += 0.026 * p.v * dt; p.x += (0.012 + Math.sin(t + p.ph) * 0.01) * dt; }
         else if (fx === 'glow') { p.y -= 0.006 * p.v * dt; p.x += Math.sin(t * 0.4 + p.ph) * 0.0002; }
         else if (fx === 'vents') { p.y -= 0.06 * p.v * dt; p.x = [0.18, 0.56, 0.84][p.src] + Math.sin(t * 2 + p.ph) * 0.008; }
+        else if (fx === 'fish') { p.x += 0.03 * p.v * dt; p.y = (p.y0 == null ? (p.y0 = 0.12 + p.src * 0.14 + Math.random() * 0.06) : p.y0) + Math.sin(t * 0.8 + p.ph) * 0.01; }
+        else if (fx === 'jellies') { p.y -= 0.012 * p.v * dt; p.x += Math.sin(t * 0.3 + p.ph) * 0.0003; }
+        else if (fx === 'motes') { p.y += 0.004 * p.v * dt; p.x += Math.sin(t * 0.25 + p.ph) * 0.0003; }
         if (p.y > 1.05) { p.y = -0.05; p.x = Math.random(); }
         if (p.y < -0.05) { p.y = fx === 'vents' ? 0.86 - Math.random() * 0.04 : 1.05; if (fx !== 'vents') p.x = Math.random(); }
         if (p.x > 1.05) p.x = -0.05;
@@ -143,6 +223,15 @@ const SeaFX = {
       else if (fx === 'petals') { ctx.rotate(t * 0.8 * p.v + p.ph); ctx.fillStyle = '#ffd6e6'; ctx.strokeStyle = 'rgba(23,48,51,0.45)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(0, 0, 7 * s, 4 * s, 0, 0, 6.28); ctx.fill(); ctx.stroke(); }
       else if (fx === 'leaves') { ctx.rotate(t * 0.6 * p.v + p.ph); ctx.fillStyle = ['#e8a04a', '#d9783a', '#f0c06a'][p.src]; ctx.strokeStyle = 'rgba(23,48,51,0.5)'; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(-9 * s, 0); ctx.quadraticCurveTo(0, -6 * s, 9 * s, 0); ctx.quadraticCurveTo(0, 6 * s, -9 * s, 0); ctx.fill(); ctx.stroke(); }
       else if (fx === 'glow') { const a = 0.35 + 0.35 * (reduced ? 0.5 : (Math.sin(t * 1.5 + p.ph) + 1) / 2); ctx.fillStyle = `rgba(150,255,240,${a})`; ctx.beginPath(); ctx.arc(0, 0, 2.2 * s, 0, 6.28); ctx.fill(); ctx.fillStyle = `rgba(150,255,240,${a * 0.25})`; ctx.beginPath(); ctx.arc(0, 0, 7 * s, 0, 6.28); ctx.fill(); }
+      else if (fx === 'fish') { ctx.scale(s, s); ctx.fillStyle = ['#ffcf33', '#ff8c3a', '#e8fbff'][p.src]; ctx.strokeStyle = 'rgba(23,48,51,0.55)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(0, 0, 9, 5, 0, 0, 6.28); ctx.moveTo(-8, 0); ctx.lineTo(-15, -5); ctx.lineTo(-15, 5); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#173033'; ctx.beginPath(); ctx.arc(4, -1, 1.3, 0, 6.28); ctx.fill(); }
+      else if (fx === 'jellies') {
+        const pu = reduced ? 0 : Math.sin(t * 2 * p.v + p.ph) * 0.12, r = 11 * s;
+        ctx.fillStyle = 'rgba(236,205,255,0.55)'; ctx.strokeStyle = 'rgba(23,48,51,0.5)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(0, 0, r * (1 + pu), r * (0.8 - pu), 0, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = 'rgba(236,205,255,0.6)'; ctx.lineWidth = 1.6;
+        for (let k = -1; k <= 1; k++) { ctx.beginPath(); ctx.moveTo(k * r * 0.5, 0); ctx.quadraticCurveTo(k * r * 0.5 + Math.sin(t * 2 + k + p.ph) * 4, r, k * r * 0.4, r * 1.9); ctx.stroke(); }
+      }
+      else if (fx === 'motes') { ctx.fillStyle = 'rgba(220,255,230,0.35)'; ctx.beginPath(); ctx.arc(0, 0, 1.6 * s, 0, 6.28); ctx.fill(); }
       else if (fx === 'vents') { ctx.fillStyle = 'rgba(255,220,190,0.35)'; ctx.strokeStyle = 'rgba(23,48,51,0.4)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(0, 0, 3.5 * s, 0, 6.28); ctx.fill(); ctx.stroke(); }
       ctx.restore();
     }

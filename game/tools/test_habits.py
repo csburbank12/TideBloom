@@ -60,12 +60,13 @@ with sync_playwright() as p:
     check('the chip opens the three goals', pg.evaluate("() => document.querySelectorAll('#mcard .tide-row').length") == 3)
     pg.click('#mcard .acts .btn'); pg.wait_for_timeout(200)
     check('and Close puts them away', pg.evaluate("() => !document.querySelector('#modal').classList.contains('on')"))
-    # real moves count: pin the goals to ones a few moves can finish
+    # real moves count: pin the goals to ones a few moves can finish (the Zen board is random, and about 1 in 14
+    # turns has no straight 3-chain, so the search steps diagonally too)
     pg.evaluate("() => { const Q = __tide.Quests.today(); Q.g = [{ row: 'play', i: 4, have: 22 }, { row: 'skill', i: 3, have: 5 }, { row: 'home', i: 2, have: 0 }]; __tide.Save.save(); new __tide.Session('zen').start(); }")
     pg.wait_for_timeout(900)
     before = pg.evaluate("() => ({ pts: __tide.Life.points(), bond: __tide.Life.bond(__tide.Quests.today().f) })")
     for _ in range(3):
-        pg.evaluate("""() => { const s = __tide.App.cur, e = s.engine, D = [[1,0],[0,1],[-1,0],[0,-1]];
+        pg.evaluate("""() => { const s = __tide.App.cur, e = s.engine, D = [[1,0],[0,1],[-1,0],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
           for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) { if (!e.canExtend([], r, c)) continue;
             const walk = p => { if (p.length >= 3) return p; const [a, b] = p[p.length - 1]; for (const [dr, dc] of D) if (e.canExtend(p, a + dr, b + dc)) { const q = walk(p.concat([[a + dr, b + dc]])); if (q) return q; } return null; };
             const p = walk([[r, c]]); if (p) { s.onMove(p, 'down'); return; } } }""")
