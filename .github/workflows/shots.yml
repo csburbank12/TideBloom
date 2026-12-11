@@ -2,7 +2,7 @@
 name: Shots
 on:
   push:
-    branches: [reefturn/ui-pass]
+    branches: [reefturn/fun-pass]
 permissions:
   contents: write
 jobs:
