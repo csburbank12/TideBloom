@@ -964,30 +964,59 @@ class BoardView {
     if (this.surgeArmed && !this.locked) this.drawSurgeAim(ctx, t);
     if (this.flash > 0.01) { ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); ctx.globalAlpha = this.flash; ctx.fillStyle = this.flashColor; ctx.fillRect(0, 0, full, full); ctx.globalAlpha = 1; }
   }
-  // gaps in the reef: the paper rim folds in over them, with an ink line wherever they meet water
+  // gaps in the reef: little sandbanks inside the rim, each with a shell, pebbles or a sprig of coral, and an ink
+  // line with a soft shadow wherever they meet the water, so a shaped board reads as an island, not a hole
   drawGaps(ctx, V) {
     const M = this.M, T = this.T, gap = (r, c) => r >= 0 && c >= 0 && r < 7 && c < 7 && V[r][c];
+    const acc = (WATER[this.waterKey] || WATER.coral)[2];
     ctx.save();
     for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
       if (!V[r][c]) continue;
-      const x = M + c * T, y = M + r * T;
-      ctx.fillStyle = '#eef8f2'; ctx.fillRect(x - 0.5, y - 0.5, T + 1, T + 1);
-      // a little sand and a pebble so a gap reads as reef, not as a hole in the screen
-      ctx.fillStyle = 'rgba(23,48,51,0.12)';
-      const k = (r * 7 + c) * 7;
-      for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(x + T * (0.25 + ((k + i * 13) % 50) / 100), y + T * (0.3 + ((k + i * 29) % 45) / 100), T * 0.035, 0, 6.28); ctx.fill(); }
+      const x = M + c * T, y = M + r * T, k = (r * 7 + c) * 7 + 3;
+      const sg = ctx.createLinearGradient(x, y, x, y + T);
+      sg.addColorStop(0, '#f6e4b2'); sg.addColorStop(1, '#ecd08e');
+      ctx.fillStyle = sg; ctx.fillRect(x - 0.5, y - 0.5, T + 1, T + 1);
+      // grains of sand
+      ctx.fillStyle = 'rgba(150,104,40,0.22)';
+      for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(x + T * (0.14 + ((k + i * 13) % 72) / 100), y + T * (0.14 + ((k + i * 29) % 70) / 100), T * 0.022, 0, 6.28); ctx.fill(); }
+      // one keepsake per sandbank, picked from its place so it never changes
+      const kind = (r * 3 + c * 5) % 4, cx = x + T * 0.5, cy = y + T * 0.56;
+      ctx.lineWidth = Math.max(1.5, T * 0.035); ctx.strokeStyle = '#173033'; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      if (kind === 0) {           // a scallop shell
+        const w = T * 0.2;
+        ctx.beginPath(); ctx.moveTo(cx, cy + w * 0.8); ctx.lineTo(cx - w, cy - w * 0.1); ctx.quadraticCurveTo(cx, cy - w * 1.3, cx + w, cy - w * 0.1); ctx.closePath();
+        ctx.fillStyle = '#ffd9c2'; ctx.fill(); ctx.stroke();
+        ctx.beginPath(); for (const d of [-0.5, 0, 0.5]) { ctx.moveTo(cx, cy + w * 0.8); ctx.lineTo(cx + d * w, cy - w * 0.55); } ctx.stroke();
+      } else if (kind === 1) {    // three pebbles
+        for (const [dx, dy, rr, col] of [[-0.12, 0.04, 0.09, '#9fb3b0'], [0.1, 0.07, 0.07, '#c7d3cf'], [0.0, -0.1, 0.06, '#8299a0']]) {
+          ctx.beginPath(); ctx.ellipse(cx + dx * T, cy + dy * T, rr * T * 1.2, rr * T, 0, 0, 6.28); ctx.fillStyle = col; ctx.fill(); ctx.stroke();
+        }
+      } else if (kind === 2) {    // a sprig of coral in the water's own colour
+        ctx.beginPath(); ctx.moveTo(cx, cy + T * 0.2); ctx.lineTo(cx, cy - T * 0.02); ctx.lineTo(cx - T * 0.12, cy - T * 0.16);
+        ctx.moveTo(cx, cy + T * 0.04); ctx.lineTo(cx + T * 0.13, cy - T * 0.12); ctx.moveTo(cx - T * 0.06, cy - T * 0.08); ctx.lineTo(cx - T * 0.02, cy - T * 0.22);
+        ctx.lineWidth = T * 0.09; ctx.strokeStyle = '#173033'; ctx.stroke();
+        ctx.lineWidth = T * 0.05; ctx.strokeStyle = `rgb(${acc})`; ctx.stroke();
+      } else {                    // a starfish
+        ctx.beginPath();
+        for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = (i % 2 ? 0.07 : 0.18) * T; ctx[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); }
+        ctx.closePath(); ctx.fillStyle = '#ff9a6b'; ctx.fill(); ctx.lineWidth = Math.max(1.5, T * 0.035); ctx.strokeStyle = '#173033'; ctx.stroke();
+      }
     }
-    ctx.strokeStyle = '#173033'; ctx.lineWidth = 2.5; ctx.lineCap = 'round';
-    ctx.beginPath();
-    for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
-      if (!V[r][c]) continue;
-      const x = M + c * T, y = M + r * T;
-      if (r > 0 && !gap(r - 1, c)) { ctx.moveTo(x, y); ctx.lineTo(x + T, y); }
-      if (r < 6 && !gap(r + 1, c)) { ctx.moveTo(x, y + T); ctx.lineTo(x + T, y + T); }
-      if (c > 0 && !gap(r, c - 1)) { ctx.moveTo(x, y); ctx.lineTo(x, y + T); }
-      if (c < 6 && !gap(r, c + 1)) { ctx.moveTo(x + T, y); ctx.lineTo(x + T, y + T); }
-    }
-    ctx.stroke();
+    // a soft shadow on the water side, then the ink shoreline
+    ctx.lineCap = 'round';
+    const edges = () => {
+      ctx.beginPath();
+      for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
+        if (!V[r][c]) continue;
+        const x = M + c * T, y = M + r * T;
+        if (r > 0 && !gap(r - 1, c)) { ctx.moveTo(x, y); ctx.lineTo(x + T, y); }
+        if (r < 6 && !gap(r + 1, c)) { ctx.moveTo(x, y + T); ctx.lineTo(x + T, y + T); }
+        if (c > 0 && !gap(r, c - 1)) { ctx.moveTo(x, y); ctx.lineTo(x, y + T); }
+        if (c < 6 && !gap(r, c + 1)) { ctx.moveTo(x + T, y); ctx.lineTo(x + T, y + T); }
+      }
+    };
+    edges(); ctx.strokeStyle = 'rgba(6,22,28,0.28)'; ctx.lineWidth = Math.max(5, T * 0.14); ctx.stroke();
+    edges(); ctx.strokeStyle = '#173033'; ctx.lineWidth = 2.5; ctx.stroke();
     ctx.restore();
   }
   // the shore: a strip of sand along the one side where pearls wash up

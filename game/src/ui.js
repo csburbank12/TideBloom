@@ -363,6 +363,11 @@ function refreshTitle() {
   $('#t-stars').textContent = Save.totalStars();
   const nx = Save.nextLevel();
   $('#adv-sub').textContent = 'Level ' + (nx + 1) + ' in ' + C.WORLDS[Math.floor(nx / 10)].name;
+  // how far this world has come: levels cleared out of its ten
+  const wi = Math.min(6, Math.floor(nx / 10)), cleared = Array.from({ length: 10 }, (_, j) => Save.data.stars[wi * 10 + j] || 0).filter(Boolean).length;
+  const prog = $('#adv-prog');
+  if (cleared) { prog.querySelector('i').style.setProperty('--p', cleared * 10 + '%'); prog.querySelector('b').textContent = cleared + '/10'; prog.hidden = false; }
+  else prog.hidden = true;
   $('#sub-endless').textContent = 'Best ' + fmt(Save.data.endlessBest);
   const dk = C.localDateKey();
   const wk = Save.weekDone(dk);
@@ -533,7 +538,23 @@ function renderMap() {
     sec.appendChild(nodes);
     box.appendChild(sec);
   });
-  if (curEl) requestAnimationFrame(() => { box.scrollTop = Math.max(0, curEl.offsetTop + curEl.parentElement.offsetTop - box.clientHeight / 2); });
+  if (curEl) requestAnimationFrame(() => { box.scrollTop = Math.max(0, curEl.offsetTop + curEl.parentElement.offsetTop - box.clientHeight / 2); nameWorld(); });
+  else nameWorld();
+  // one tap from anywhere on the map back into your next level
+  const go = $('#map-go');
+  if (Save.unlocked(next) && next < C.LEVEL_COUNT) {
+    go.innerHTML = '';
+    go.append(document.createTextNode('Play level ' + (next + 1)), el('small', null, C.WORLDS[Math.floor(next / 10)].name));
+    go.onclick = () => { Sound.ui(); startLevel(next); };
+    go.classList.remove('hidden');
+  } else go.classList.add('hidden');
+}
+// the map's bar names whichever world fills the middle of the screen
+function nameWorld() {
+  const box = $('#map-scroll'), mid = box.scrollTop + box.clientHeight * 0.45;
+  let name = 'Adventure';
+  box.querySelectorAll('.world').forEach((sec, wi) => { if (sec.offsetTop <= mid) name = C.WORLDS[wi].name; });
+  const h = $('#m-title'); if (h.textContent !== name) h.textContent = name;
 }
 
 /* ---------------- One Move puzzle select ---------------- */
@@ -1135,12 +1156,12 @@ class Session {
       const two = el('div', 'two');
       if (this.opt.challenge) {
         if (Challenge.can()) acts.appendChild(btn('Challenge back', 'btn-gold', () => Challenge.send(this, e.score)));
-        two.append(btn('Try again', 'btn-glass', () => this.again()), btn('Menu', 'btn-glass', () => { Modal.close(); UI.show('title'); }));
+        two.append(btn('Try again', 'btn-glass', () => this.again()), btn('Home', 'btn-glass', () => { Modal.close(); UI.show('title'); }));
         acts.appendChild(two);
       } else {
         const hasNext = i + 1 < C.LEVEL_COUNT;
-        if (hasNext) acts.appendChild(btn('Next level', 'btn-gold', () => { Modal.close(); startLevel(i + 1); }));
-        two.append(btn('Play again', 'btn-glass', () => { Modal.close(); startLevel(i); }), btn('Map', 'btn-glass', () => { Modal.close(); UI.show('map'); }));
+        if (hasNext) { const nb = btn('Next level', 'btn-gold has-sub', () => { Modal.close(); startLevel(i + 1); }); nb.appendChild(el('small', null, 'Level ' + (i + 2) + (Math.floor((i + 1) / 10) !== L.world ? ' in ' + C.WORLDS[Math.floor((i + 1) / 10)].name : ''))); acts.appendChild(nb); }
+        two.append(btn('Play again', 'btn-glass', () => { Modal.close(); startLevel(i); }), btn('World map', 'btn-glass', () => { Modal.close(); UI.show('map'); }));
         acts.appendChild(two);
         if (Challenge.can()) acts.appendChild(btn('Challenge a friend', 'btn-glass', () => Challenge.send(this, e.score)));
       }
@@ -1181,7 +1202,7 @@ class Session {
       bestMoveRow(card, this);
       const acts = el('div', 'acts');
       acts.appendChild(btn('Try again', 'btn-gold', () => this.again()));
-      acts.appendChild(btn(this.opt.challenge ? 'Menu' : 'Map', 'btn-glass', () => { Modal.close(); UI.show(this.opt.challenge ? 'title' : 'map'); }));
+      acts.appendChild(btn(this.opt.challenge ? 'Home' : 'World map', 'btn-glass', () => { Modal.close(); UI.show(this.opt.challenge ? 'title' : 'map'); }));
       card.appendChild(acts);
     }, { locked: true });
     this.show();
@@ -1204,7 +1225,7 @@ class Session {
       const acts = el('div', 'acts');
       if (this.opt.challenge && Challenge.can()) acts.appendChild(btn('Challenge back', 'btn-gold', () => Challenge.send(this, e.score)));
       const two = el('div', 'two');
-      two.append(btn(this.opt.challenge ? 'Try again' : 'Dive again', this.opt.challenge ? 'btn-glass' : 'btn-gold', () => this.again()), btn('Menu', 'btn-glass', () => { Modal.close(); UI.show('title'); }));
+      two.append(btn(this.opt.challenge ? 'Try again' : 'Dive again', this.opt.challenge ? 'btn-glass' : 'btn-gold', () => this.again()), btn('Home', 'btn-glass', () => { Modal.close(); UI.show('title'); }));
       acts.appendChild(two);
       if (!this.opt.challenge && Challenge.can()) acts.appendChild(btn('Challenge a friend', 'btn-glass', () => Challenge.send(this, e.score)));
       card.appendChild(acts);
@@ -1247,7 +1268,7 @@ class Session {
       if (this.opt.challenge && Challenge.can()) acts.appendChild(btn('Challenge back', 'btn-gold', () => Challenge.send(this, e.score)));
       else acts.appendChild(btn('Share today’s tide', 'btn-gold', () => Share.result({ kind: 'daily', score: best, chain: stats.chain, cascade: stats.cascade, date: this.dateKey, grid })));
       const two = el('div', 'two');
-      two.append(btn('Try again', 'btn-glass', () => this.again()), btn('Menu', 'btn-glass', () => { Modal.close(); UI.show('title'); }));
+      two.append(btn('Try again', 'btn-glass', () => this.again()), btn('Home', 'btn-glass', () => { Modal.close(); UI.show('title'); }));
       acts.appendChild(two);
       if (!this.opt.challenge && Challenge.can()) acts.appendChild(btn('Challenge a friend', 'btn-glass', () => Challenge.send(this, best)));
       card.appendChild(acts);
@@ -1273,7 +1294,7 @@ class Session {
       const acts = el('div', 'acts');
       if (Challenge.can()) acts.appendChild(btn(this.opt.challenge ? 'Challenge back' : 'Challenge a friend', 'btn-gold', () => Challenge.send(this, Math.max(e.score, this.opt.challenge ? 0 : prev))));
       const two = el('div', 'two');
-      two.append(btn('Try again', Challenge.can() ? 'btn-glass' : 'btn-gold', () => this.again()), btn('Menu', 'btn-glass', () => { Modal.close(); UI.show('title'); }));
+      two.append(btn('Try again', Challenge.can() ? 'btn-glass' : 'btn-gold', () => this.again()), btn('Home', 'btn-glass', () => { Modal.close(); UI.show('title'); }));
       acts.appendChild(two);
       card.appendChild(acts);
     }, { locked: true });
@@ -2313,9 +2334,9 @@ function pauseModal() {
     const acts = el('div', 'acts');
     acts.appendChild(btn('Resume', 'btn-gold', () => Modal.close()));
     const two = el('div', 'two');
-    two.append(btn('Restart', 'btn-glass', () => { Modal.close(); s.restart(); }), btn(s.mode === 'adventure' ? 'Map' : s.mode === 'onemove' ? 'Puzzles' : 'Menu', 'btn-glass', () => { Modal.close(); s.quit(); }));
+    two.append(btn('Restart', 'btn-glass', () => { Modal.close(); s.restart(); }), btn(s.mode === 'adventure' ? 'World map' : s.mode === 'onemove' ? 'Puzzles' : 'Home', 'btn-glass', () => { Modal.close(); s.quit(); }));
     acts.appendChild(two);
-    if (s.mode === 'adventure' || s.mode === 'onemove') acts.appendChild(btn('Home screen', 'btn-glass', () => { Modal.close(); s.quit(true); }));
+    if (s.mode === 'adventure' || s.mode === 'onemove') acts.appendChild(btn('Home', 'btn-glass', () => { Modal.close(); s.quit(true); }));
     if (s.mode === 'zen' || s.mode === 'endless') acts.appendChild(btn(s.mode === 'zen' ? 'Finish session' : 'End dive', 'btn-glass', () => { Modal.close(); if (s.mode === 'endless') { s.engine.movesLeft = 0; s.endlessEnd(); } else s.quit(); }));
     acts.appendChild(btn('More settings', 'btn-glass', () => { Modal.close(); settingsModal(true); }));
     card.appendChild(acts);
@@ -2508,6 +2529,7 @@ function wire() {
   $('#btn-onemove').addEventListener('click', () => { Sound.unlock(); Sound.ui(); UI.show('puzzles'); });
   document.addEventListener('keydown', () => { App.lastInput = 'key'; }, true);
   document.addEventListener('pointerdown', () => { App.lastInput = 'pointer'; }, true);
+  $('#map-scroll').addEventListener('scroll', () => requestAnimationFrame(nameWorld), { passive: true });
   $('#btn-journal').addEventListener('click', () => { Sound.unlock(); Sound.ui(); UI.show('journal'); renderJournal('bloom'); });
   $('#btn-howto').addEventListener('click', () => { Sound.unlock(); Sound.ui(); howtoModal(); });
   $('#btn-settings').addEventListener('click', () => { Sound.unlock(); Sound.ui(); settingsModal(false); });

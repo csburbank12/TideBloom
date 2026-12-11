@@ -41,7 +41,11 @@ with sync_playwright() as p:
         if not size:
             safe(lambda: (pg.click('#btn-pause'), snap(pg, '05-pause')))
             safe(lambda: (pg.evaluate("() => { const s = __tide.App.cur; s.engine.score = 99999; s.win(); }"), snap(pg, '06-win', 6000)))
-            for sid, name in [('puzzles', '07-puzzles'), ('pool', '08-pool'), ('journal', '09-journal')]:
+            safe(lambda: (pg.evaluate("() => { document.querySelectorAll('#modal').forEach(m => m.classList.remove('on')); if (__tide.App.cur) { __tide.App.cur.over = true; __tide.App.cur = null; } __tide.UI.show('title'); }"), pg.wait_for_timeout(500), pg.click('#btn-journal'), snap(pg, '09-journal', 1200)))
+            safe(lambda: (pg.evaluate("() => { __tide.UI.show('title'); }"), pg.wait_for_timeout(400), pg.evaluate("() => __tide.Session && new __tide.Session('adventure', { index: 5 }).start()"), snap(pg, '13-shaped', 2500)))
+            safe(lambda: (pg.evaluate("() => { if (__tide.App.cur) { __tide.App.cur.over = true; __tide.App.cur = null; } __tide.UI.show('map'); }"), pg.wait_for_timeout(600), pg.evaluate("() => { const b = document.querySelector('#map-scroll'); b.scrollTop = 2600; }"), snap(pg, '14-map-scrolled', 900)))
+            safe(lambda: (pg.evaluate("() => { if (__tide.App.cur) { __tide.App.cur.over = true; __tide.App.cur = null; } new __tide.Session('adventure', { index: 27 }).start(); }"), snap(pg, '15-zigzag', 2500)))
+            for sid, name in [('puzzles', '07-puzzles'), ('pool', '08-pool')]:
                 safe(lambda: (pg.evaluate("() => { document.querySelectorAll('#modal').forEach(m => m.classList.remove('on')); if (__tide.App.cur) { __tide.App.cur.over = true; __tide.App.cur = null; } __tide.UI.show('%s'); }" % sid), snap(pg, name, 1200)))
             safe(lambda: (pg.evaluate("() => __tide.UI.show('title')"), pg.click('#btn-settings'), snap(pg, '10-settings')))
             safe(lambda: (pg.evaluate("() => __tide.UI.show('title')"), pg.keyboard.press('Escape'), pg.click('#btn-howto'), snap(pg, '11-howto')))
