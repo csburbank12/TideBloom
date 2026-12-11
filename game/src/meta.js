@@ -187,6 +187,9 @@ function mergeProgress(a, b) {
   o.life.tides = Math.max(+(a.life || {}).tides || 0, +(b.life || {}).tides || 0);
   // spare shells and the days they covered; today's little tides keep the further-along count of each goal
   o.shells = Math.max(+a.shells || 0, +b.shells || 0);
+  // levels cleared in a row: the longest ever only grows; the current run comes from this device
+  o.runBest = Math.max(+a.runBest || 0, +b.runBest || 0);
+  o.run = +a.run || 0;
   o.omdSaved = Object.assign({}, b.omdSaved || {}, a.omdSaved || {});
   const aq = a.quests, bq = b.quests;
   if (aq && bq && aq.d === bq.d && Array.isArray(aq.g) && Array.isArray(bq.g)) o.quests = Object.assign({}, aq, { g: aq.g.map((g, i) => Object.assign({}, g, { have: Math.max(+g.have || 0, +((bq.g[i] || {}).have) || 0) })), all: aq.all || bq.all || 0 });
