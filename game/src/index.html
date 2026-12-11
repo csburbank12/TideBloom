@@ -172,7 +172,20 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 .restore{flex:1;height:12px;border-radius:6px;background:var(--paper2);border:2px solid var(--ink);overflow:hidden}
 .restore i{display:block;height:100%;background:var(--kelp)}
 .w-lock{position:relative;display:inline-block;margin-top:12px;padding:6px 10px;font-weight:800;font-size:15px;background:var(--paper);border:3px solid var(--ink);border-radius:var(--cut2)}
-.nodes{position:relative;height:var(--h);margin-top:6px}
+.nodes{position:relative;height:var(--h);margin-top:6px;border:3px solid var(--ink);border-radius:var(--cut3);box-shadow:var(--lift)}
+.nodes.dim .prop{filter:saturate(.3) brightness(.75)}
+/* scenery beside each world's trail, so no two worlds' maps look alike */
+.nodes .prop{position:absolute;margin:-22px 0 0 -22px;pointer-events:none;opacity:.92}
+.nodes .prop svg{width:100%;height:100%;overflow:visible}
+/* a pebble's mark: what that level brings (bubbles, rocks, kelp, frost, pearls, a shaped reef or its goal) */
+.node .mk{position:absolute;top:-10px;left:-10px;width:26px;height:26px;border-radius:50%;background:var(--paper);border:2.5px solid var(--ink);display:grid;place-items:center}
+.node .mk svg{width:20px;height:20px}
+.node.locked .mk{opacity:.55}
+/* each world's last level is its guardian's: a bigger pebble in the guardian's colour, with a crown */
+.nodes .node.boss{width:80px;height:80px;margin:-40px 0 0 -40px;font-size:26px;background-color:var(--gc);color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill}
+.nodes .node.boss.locked{background-color:var(--paper2);color:rgba(23,48,51,.4);-webkit-text-stroke:0}
+.node.boss .crown{position:absolute;top:-20px;left:50%;width:40px;height:24px;translate:-50% 0}
+.node.boss .crown svg{width:100%;height:100%}
 .nodes svg.trail{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 /* levels are pebbles on a dotted path: paper if open, sand once you have stars, coral for the next one */
 .node{position:absolute;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:var(--pebble);font-size:22px;font-weight:900;display:grid;place-items:center;color:var(--ink);background:var(--paper) var(--grain);border:3px solid var(--ink);box-shadow:var(--lift)}

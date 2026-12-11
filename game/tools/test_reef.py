@@ -218,7 +218,7 @@ with sync_playwright() as p:
     fx = pg.evaluate("() => __tide.backdrop.fx")
     check('the chosen sea fills the title', fx == __import__('json').loads(json.dumps(pg.evaluate(f"() => __tide.SEAS.find(x => x.id === '{sea['id']}').fx"))), fx)
     pg.evaluate("() => __tide.Session && new __tide.Session('adventure', { index: 0 }).start()"); pg.wait_for_timeout(600)
-    check('Adventure levels keep their world’s own paper', pg.evaluate("() => __tide.backdrop.seaSkip && __tide.backdrop.fx === null"))
+    check('Adventure levels keep their world’s own scene', pg.evaluate("() => __tide.backdrop.seaSkip && __tide.backdrop.fx === 'shallows' && !!__tide.backdrop.lv"))
     pg.evaluate("() => { __tide.App.cur.quit(); __tide.UI.show('title'); }"); pg.wait_for_timeout(300)
     check('the sea comes back outside the level', pg.evaluate("() => !__tide.backdrop.seaSkip && !!__tide.backdrop.fx"))
     pg.evaluate("() => { __tide.UI.show('journal'); __tide.renderJournal('style'); }"); pg.wait_for_timeout(300)

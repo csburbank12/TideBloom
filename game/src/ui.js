@@ -317,7 +317,7 @@ const UI = {
     this.cur = id;
     if (id !== 'game') { Sound.setWorld(-1); Sound.setEnergy(0); Sound.setMood('game'); }
     if (id !== 'game' && typeof Coach !== 'undefined') Coach.cancel();
-    if (id !== 'game' && backdrop.seaSkip) { backdrop.seaSkip = false; backdrop.reapply(); }
+    if (id !== 'game' && backdrop.seaSkip) { backdrop.seaSkip = false; backdrop.lv = null; backdrop.reapply(); }
     if (id === 'title') refreshTitle();
     if (id === 'map') renderMap();
     if (id === 'puzzles') renderPuzzles();
@@ -397,6 +397,69 @@ const BANNER_ART = [
   // lost ocean: whirlpool
   (a) => `<g transform="translate(270 76)" fill="none" stroke="${a}" stroke-width="4" stroke-linecap="round" opacity=".8"><path d="M0 0 a8 8 0 0 1 16 0 a16 16 0 0 1 -32 0 a24 24 0 0 1 48 0 a32 32 0 0 1 -64 0 a40 40 0 0 1 80 0"/></g>`,
 ];
+/* every world's trail winds its own way (x in % of the width for the j-th level), and has its own scenery beside it */
+const MAP_PATHS = [
+  j => 50 + Math.sin(j * 1.05) * 30,                                   // Coral Cove: an easy S
+  j => (j % 2 ? 74 : 26) + Math.sin(j * 2.1) * 4,                      // Jellyfish Gardens: drifting side to side
+  j => (Math.floor(j / 2) % 2 ? 72 : 28) + (j % 2 ? 6 : -6),           // The Forgotten Reef: steps between the ruins
+  j => 22 + [0, 1, 2, 3, 2, 1][j % 6] * 19,                            // Glacier Depths: switchbacks down the ice
+  j => 50 + Math.sin(j * 0.8) * 32 + Math.cos(j * 1.6) * 6,            // The Midnight Sea: a wandering loop
+  j => [50, 24, 50, 76][j % 4],                                        // Leviathan's Kingdom: up through the halls
+  j => 50 + Math.sin(j * 0.75) * 34 * (1 - j / 16),                    // The Lost Ocean: a whirl closing in on its heart
+];
+const MAP_PROPS = [
+  // coral cove: branching coral, a fan, a little fish
+  [(a) => `<path d="M30 58V36M30 44l-10-12M30 38l10-14M20 32l-4-10M40 24l6-8" stroke="${a}" stroke-width="6" stroke-linecap="round" fill="none"/>`,
+   () => `<path d="M30 58V40M30 40C12 38 8 20 16 10c8 6 12 4 14-2 2 6 6 8 14 2 8 10 4 28-14 30z" fill="#ffcf33" stroke="#173033" stroke-width="3" stroke-linejoin="round"/>`,
+   () => `<path d="M10 30c8-10 24-10 32 0-8 10-24 10-32 0zM42 30l10-8v16z" fill="#ff8c3a" stroke="#173033" stroke-width="3" stroke-linejoin="round"/><circle cx="20" cy="28" r="2.5" fill="#173033"/>`],
+  // jellyfish gardens: jellies and bubbles
+  [(a) => `<path d="M12 30a18 16 0 0 1 36 0q-9 6-18 1-9 5-18-1z" fill="${a}" stroke="#173033" stroke-width="3"/><path d="M20 34q4 10-2 20M30 34q-4 12 2 22M40 34q4 10-2 20" stroke="${a}" stroke-width="3" fill="none" stroke-linecap="round"/>`,
+   () => `<circle cx="22" cy="36" r="12" fill="rgba(230,250,255,.7)" stroke="#173033" stroke-width="3"/><circle cx="42" cy="18" r="7" fill="rgba(230,250,255,.7)" stroke="#173033" stroke-width="3"/><circle cx="18" cy="32" r="3" fill="#fff"/>`],
+  // forgotten reef: an arch, a column, a mossy rock
+  [() => `<path d="M8 58V30a22 22 0 0 1 44 0v28H42V32a12 12 0 0 0-24 0v26z" fill="#4c6b6a" stroke="#173033" stroke-width="3" stroke-linejoin="round"/>`,
+   (a) => `<path d="M22 58V16h16v42zM16 18h28v-6H16z" fill="#5f8078" stroke="#173033" stroke-width="3" stroke-linejoin="round"/><path d="M22 30c6 4 10 0 16 4" stroke="${a}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+   (a) => `<path d="M8 54c0-14 10-22 22-22s22 8 22 22z" fill="#6f8a86" stroke="#173033" stroke-width="3" stroke-linejoin="round"/><path d="M16 40c6-6 14-8 22-4" stroke="${a}" stroke-width="5" fill="none" stroke-linecap="round"/>`],
+  // glacier depths: icebergs and snowflakes
+  [() => `<path d="M6 56L22 18l10 14 8-20 14 44z" fill="#eefbff" stroke="#173033" stroke-width="3" stroke-linejoin="round"/><path d="M22 18l4 22 6-8z" fill="#a8f0ff"/>`,
+   (a) => `<path d="M30 8v44M11 19l38 22M11 41l38-22" stroke="#173033" stroke-width="7" stroke-linecap="round"/><path d="M30 8v44M11 19l38 22M11 41l38-22" stroke="${a}" stroke-width="3.5" stroke-linecap="round"/>`],
+  // midnight sea: stars and a lantern pearl
+  [(a) => `<path d="M30 6l6 16 17 1-13 11 5 17-15-10-15 10 5-17L7 23l17-1z" fill="${a}" stroke="#173033" stroke-width="3" stroke-linejoin="round"/>`,
+   () => `<circle cx="30" cy="34" r="14" fill="#fff8e6" stroke="#173033" stroke-width="3"/><circle cx="25" cy="29" r="4" fill="#fff"/><path d="M14 12l3 6M46 12l-3 6M30 6v6" stroke="#ffe08a" stroke-width="3" stroke-linecap="round"/>`],
+  // leviathan's kingdom: towers and a banner
+  [(a) => `<path d="M14 58V24l4-6 4 6v-8l8-10 8 10v8l4-6 4 6v34z" fill="#4a2030" stroke="#173033" stroke-width="3" stroke-linejoin="round"/><path d="M26 58V44a4 4 0 0 1 8 0v14z" fill="${a}"/>`,
+   (a) => `<path d="M18 58V6" stroke="#173033" stroke-width="4" stroke-linecap="round"/><path d="M20 8h26l-6 9 6 9H20z" fill="${a}" stroke="#173033" stroke-width="3" stroke-linejoin="round"/>`],
+  // lost ocean: whirls and a glowing heart shell
+  [(a) => `<path d="M30 30a4 4 0 0 1 8 0 10 10 0 0 1-20 0 16 16 0 0 1 32 0 22 22 0 0 1-44 0" stroke="${a}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
+   (a) => `<path d="M30 54L8 28C4 18 14 8 22 12l8 8 8-8c8-4 18 6 14 16z" fill="${a}" stroke="#173033" stroke-width="3" stroke-linejoin="round"/>`],
+];
+/* a little mark on each pebble that says what the level brings: what's on its board, its reef's shape, or its goal */
+function levelMark(i) {
+  const [, it, extra, , o = {}] = C.RECIPES[i];
+  if (o.boss) return null;
+  if (it.p) return o.shore ? ['shore', 'Pearls to one shore'] : ['pearl', 'Pearls'];
+  if (it.f1 || it.f2) return ['frost', 'Frost'];
+  if (it.g) return ['kelp', 'Kelp'];
+  if (it.r || it.R || it.K) return ['rock', 'Reef rocks'];
+  if (it.b) return ['bubble', 'Bubbles'];
+  if (o.shape) return ['shape', 'A new reef shape'];
+  const g = (extra || [])[0] || {};
+  return g.t === 'color' ? ['color', 'Colours', ['#ff4f7a', '#ffcf33', '#43dd7a', '#3aa8ff', '#845aed', '#ff8c3a'][g.col]] : g.t === 'loop' ? ['loop', 'Whirlpools'] : g.t === 'chain' ? ['chain', 'Long chains'] : ['special', 'Specials'];
+}
+const MARK_SVG = {
+  bubble: '<circle cx="12" cy="12" r="8" fill="#d8f6ff" stroke="#173033" stroke-width="2.2"/><circle cx="9" cy="9" r="2.4" fill="#fff"/>',
+  rock: '<path d="M4 17c-1-6 3-11 8-11s9 4 8 11z" fill="#8fa3a8" stroke="#173033" stroke-width="2.2" stroke-linejoin="round"/>',
+  kelp: '<path d="M12 21C8 15 15 11 11 4" stroke="#173033" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M12 21C8 15 15 11 11 4" stroke="#43dd7a" stroke-width="2.6" fill="none" stroke-linecap="round"/>',
+  frost: '<path d="M12 3v18M4 7.5l16 9M4 16.5l16-9" stroke="#173033" stroke-width="4" stroke-linecap="round"/><path d="M12 3v18M4 7.5l16 9M4 16.5l16-9" stroke="#bff3ff" stroke-width="2" stroke-linecap="round"/>',
+  pearl: '<circle cx="12" cy="12" r="7.5" fill="#fff8e6" stroke="#173033" stroke-width="2.2"/><circle cx="9.5" cy="9.5" r="2" fill="#fff"/>',
+  shore: '<path d="M2 17c4-3 7 1 10-1s6-3 10 0v5H2z" fill="#f3d58a" stroke="#173033" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="9" r="5" fill="#fff8e6" stroke="#173033" stroke-width="2"/>',
+  shape: '<path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7z" fill="#5ff6ff" stroke="#173033" stroke-width="2" stroke-linejoin="round"/><path d="M4 15l5 5M9 15l-5 5" stroke="#173033" stroke-width="2" stroke-linecap="round"/>',
+  loop: '<path d="M12 12a2 2 0 0 1 4 0 5 5 0 0 1-10 0 8 8 0 0 1 16 0" stroke="#173033" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M12 12a2 2 0 0 1 4 0 5 5 0 0 1-10 0 8 8 0 0 1 16 0" stroke="#3aa8ff" stroke-width="2" fill="none" stroke-linecap="round"/>',
+  chain: '<circle cx="5" cy="14" r="3.4" fill="#ff7eb0" stroke="#173033" stroke-width="2"/><circle cx="12" cy="9" r="3.4" fill="#ff7eb0" stroke="#173033" stroke-width="2"/><circle cx="19" cy="14" r="3.4" fill="#ff7eb0" stroke="#173033" stroke-width="2"/>',
+  special: '<path d="M12 2.5l2.6 6.3 6.8.5-5.2 4.4 1.6 6.6L12 16.7l-5.8 3.6 1.6-6.6L2.6 9.3l6.8-.5z" fill="#ffd84d" stroke="#173033" stroke-width="2" stroke-linejoin="round"/>',
+  color: '<circle cx="12" cy="12" r="7.5" fill="COL" stroke="#173033" stroke-width="2.2"/>',
+};
+const CROWN = '<svg viewBox="0 0 40 24" aria-hidden="true"><path d="M3 21L5 5l9 8 6-11 6 11 9-8 2 16z" fill="#ffd84d" stroke="#173033" stroke-width="2.6" stroke-linejoin="round"/></svg>';
+function hexA(h, a) { return `rgba(${[1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)).join(',')},${a})`; }
 function renderMap() {
   const box = $('#map-scroll');
   box.innerHTML = '';
@@ -428,10 +491,22 @@ function renderMap() {
       ban.appendChild(pc);
     }
     sec.appendChild(ban);
-    const nodes = el('div', 'nodes');
+    const nodes = el('div', 'nodes w' + wi);
     const H = 10 * 82 + 30; nodes.style.setProperty('--h', H + 'px');
+    const pap = PAPER[w.key] || PAPER.coral;
+    nodes.style.background = `linear-gradient(180deg, ${hexA(pap[0], 0.55)}, ${hexA(pap[4], 0.55)})`;
+    if (!unlockedW) nodes.classList.add('dim');
     const pts = [];
-    for (let j = 0; j < 10; j++) pts.push([50 + Math.sin(j * 1.05 + wi) * 30, 40 + j * 82]);
+    for (let j = 0; j < 10; j++) pts.push([MAP_PATHS[wi](j), 40 + j * 82]);
+    // scenery between the pebbles, on the open side of the trail
+    let ss = 101 + wi * 977; const rnd = () => (ss = ss * 16807 % 2147483647) / 2147483647;
+    for (let j = 0; j < 10; j++) {
+      const x0 = pts[j][0], left = x0 > 50, art = MAP_PROPS[wi][Math.floor(rnd() * MAP_PROPS[wi].length)];
+      const pr = el('span', 'prop'), sz = 40 + Math.round(rnd() * 22);
+      pr.style.cssText = `left:${(left ? 6 + rnd() * 16 : 78 + rnd() * 14).toFixed(1)}%;top:${Math.round(40 + j * 82 + (rnd() - 0.5) * 40)}px;width:${sz}px;height:${sz}px;rotate:${Math.round((rnd() - 0.5) * 24)}deg`;
+      pr.innerHTML = `<svg viewBox="0 0 60 60" aria-hidden="true">${art(w.accent)}</svg>`;
+      nodes.appendChild(pr);
+    }
     const svgNS = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(svgNS, 'svg'); svg.setAttribute('class', 'trail'); svg.setAttribute('viewBox', `0 0 100 ${H}`); svg.setAttribute('preserveAspectRatio', 'none');
     const pth = document.createElementNS(svgNS, 'path');
@@ -441,9 +516,12 @@ function renderMap() {
     for (let j = 0; j < 10; j++) {
       const i = wi * 10 + j, st = Save.data.stars[i] || 0, open = Save.unlocked(i);
       const ms = !!Save.data.mastery[i];
-      const b = el('button', 'node' + (st ? ' done' : '') + (ms ? ' mastered' : '') + (open ? '' : ' locked') + (i === next && open ? ' cur' : ''), String(i + 1));
+      const boss = j === 9, mk = levelMark(i);
+      const b = el('button', 'node' + (boss ? ' boss' : '') + (st ? ' done' : '') + (ms ? ' mastered' : '') + (open ? '' : ' locked') + (i === next && open ? ' cur' : ''), String(i + 1));
       b.style.left = pts[j][0] + '%'; b.style.top = pts[j][1] + 'px';
-      b.setAttribute('aria-label', `Level ${i + 1}${st ? `, ${st} stars` : ''}${ms ? ', mastered' : ''}${open ? '' : ', locked'}`);
+      if (boss) { const g = C.GUARDIANS[w.guardian]; b.style.setProperty('--gc', g.color); b.insertAdjacentHTML('afterbegin', `<span class="crown">${CROWN}</span>`); }
+      if (mk) { const m = el('span', 'mk'); m.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${MARK_SVG[mk[0]].replace('COL', mk[2] || '#fff')}</svg>`; b.appendChild(m); }
+      b.setAttribute('aria-label', `Level ${i + 1}${boss ? `, ${C.GUARDIANS[w.guardian].name}` : mk ? `, ${mk[1]}` : ''}${st ? `, ${st} stars` : ''}${ms ? ', mastered' : ''}${open ? '' : ', locked'}`);
       if (st) { const s = el('span', 'st'); s.innerHTML = STAR.repeat(st); b.appendChild(s); }
       b.addEventListener('click', () => {
         if (!open) { Sound.deny(); b.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(0)' }], { duration: 260 }); return; }
@@ -787,7 +865,8 @@ class Session {
     Coach.cancel();
     if (!Save.data.tutorial) { Save.data.tutorial = true; Save.save(); }
     backdrop.seaSkip = this.mode === 'adventure';
-    backdrop.setWorld(world);
+    backdrop.setWorld(world, this.mode === 'adventure' ? this.level : null);
+    view.waterKey = world.key;
     view.raresOn = !this.opt.guided;
     document.documentElement.style.setProperty('--accent', world.accent);
     const studyingDaily = this.mode === 'onemove' && this.opt.daily;
@@ -963,7 +1042,7 @@ class Session {
       if (d > this.depth) {
         this.depth = d;
         const w = C.WORLDS[Math.min(6, d - 1)];
-        backdrop.setWorld(w);
+        backdrop.setWorld(w); view.waterKey = w.key;
         $('#hud-title').textContent = this.title();
         setTimeout(() => announce('Depth ' + d, w.name, w.glow), 400);
         if (d >= 5) unlock('deep5');
