@@ -81,7 +81,8 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 <style>
 #scr-title{align-items:center;justify-content:space-between;padding-bottom:max(18px,env(safe-area-inset-bottom))}
 .t-top{width:100%;display:flex;justify-content:space-between;align-items:center;padding:14px 16px 0}
-.logo{display:flex;flex-direction:column;align-items:center;margin-top:3vh}
+.logo{display:flex;flex-direction:column;align-items:center;margin-top:3vh;position:relative;z-index:1}
+/* the name stays tappable above the friends' canvas, whose headroom reaches up behind it */
 .emblem{display:none}
 /* the name: paper letters laid down by hand, a little crooked, two of them cut from sand */
 .wordmark{margin:0;display:flex;font-size:clamp(60px,17.5vw,96px);line-height:.92;font-weight:900;letter-spacing:-.01em;color:var(--paper)}
@@ -5285,7 +5286,7 @@ const Speak = {
 
 /* ---------------- telemetry: local-first funnel events ---------------- */
 const Telemetry = {
-  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261211-ca9d172',
+  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261211-d7f8d7e',
   init() {
     try { const raw = localStorage.getItem(this.key); this.events = raw ? JSON.parse(raw) : []; } catch (e) { this.events = []; }
     if (!Array.isArray(this.events)) this.events = [];
