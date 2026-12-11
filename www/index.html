@@ -642,7 +642,8 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 .streak{display:inline-block;margin-top:10px;padding:5px 14px;border-radius:999px;background:#ffe9a8;border:2px solid var(--ink);font-weight:800;font-size:15px;color:var(--ink);rotate:-1.5deg}
 .streak b{font-size:18px}.streak span{margin-left:4px;color:#c0392b}
 .streak.big{background:#ffd84d;animation:chipIn .5s cubic-bezier(.2,1.6,.4,1) .9s both}
-.upnext{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:var(--cut2);background:var(--sand);border:2px dashed var(--ink);text-align:left;font-size:15px;font-weight:700;color:var(--ink)}
+.mcard .acts.stick{position:sticky;bottom:-20px;margin:14px -20px -20px;padding:12px 20px 18px;background:var(--paper) var(--grain);border-top:2px dashed rgba(23,48,51,.22);z-index:2}
+.upnext{display:flex;align-items:center;gap:10px;margin-top:12px;padding:8px 12px;border-radius:var(--cut2);background:var(--sand);border:2px dashed var(--ink);text-align:left;font-size:15px;font-weight:700;color:var(--ink)}
 .upnext small{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.7}
 .upnext canvas,.upnext svg,.upnext img{flex:none}
 .mystery{filter:brightness(0) opacity(.55)}
@@ -5296,7 +5297,7 @@ const Speak = {
 
 /* ---------------- telemetry: local-first funnel events ---------------- */
 const Telemetry = {
-  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261211-d08fc38',
+  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261211-924e78e',
   init() {
     try { const raw = localStorage.getItem(this.key); this.events = raw ? JSON.parse(raw) : []; } catch (e) { this.events = []; }
     if (!Array.isArray(this.events)) this.events = [];
@@ -5464,6 +5465,9 @@ function mergeProgress(a, b) {
   o.life.tides = Math.max(+(a.life || {}).tides || 0, +(b.life || {}).tides || 0);
   // spare shells and the days they covered; today's little tides keep the further-along count of each goal
   o.shells = Math.max(+a.shells || 0, +b.shells || 0);
+  // levels cleared in a row: the longest ever only grows; the current run comes from this device
+  o.runBest = Math.max(+a.runBest || 0, +b.runBest || 0);
+  o.run = +a.run || 0;
   o.omdSaved = Object.assign({}, b.omdSaved || {}, a.omdSaved || {});
   const aq = a.quests, bq = b.quests;
   if (aq && bq && aq.d === bq.d && Array.isArray(aq.g) && Array.isArray(bq.g)) o.quests = Object.assign({}, aq, { g: aq.g.map((g, i) => Object.assign({}, g, { have: Math.max(+g.have || 0, +((bq.g[i] || {}).have) || 0) })), all: aq.all || bq.all || 0 });
@@ -8255,7 +8259,8 @@ class Session {
         if (chase && stars === 2) pa.appendChild(el('small', null, 'Go for 3 stars'));
         two.append(pa, btn('World map', 'btn-glass', () => { Modal.close(); UI.show('map'); }));
         acts.appendChild(two);
-        if (hasNext) { const up = upNext(i + 1); if (up) acts.insertBefore(up, acts.firstChild); }
+        if (hasNext) { const up = upNext(i + 1); if (up) card.appendChild(up); }
+        acts.classList.add('stick');   // Next level stays in reach on a short screen, however long the card
         if (Challenge.can()) acts.appendChild(btn('Challenge a friend', 'btn-glass', () => Challenge.send(this, e.score)));
       }
       card.appendChild(acts);

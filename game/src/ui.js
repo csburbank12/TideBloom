@@ -1186,7 +1186,8 @@ class Session {
         if (chase && stars === 2) pa.appendChild(el('small', null, 'Go for 3 stars'));
         two.append(pa, btn('World map', 'btn-glass', () => { Modal.close(); UI.show('map'); }));
         acts.appendChild(two);
-        if (hasNext) { const up = upNext(i + 1); if (up) acts.insertBefore(up, acts.firstChild); }
+        if (hasNext) { const up = upNext(i + 1); if (up) card.appendChild(up); }
+        acts.classList.add('stick');   // Next level stays in reach on a short screen, however long the card
         if (Challenge.can()) acts.appendChild(btn('Challenge a friend', 'btn-glass', () => Challenge.send(this, e.score)));
       }
       card.appendChild(acts);
