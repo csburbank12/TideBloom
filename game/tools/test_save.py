@@ -40,7 +40,12 @@ with sync_playwright() as p:
     ctx, pg, err = page_with(b)
     d = pg.evaluate('() => __tide.Save.data')
     check('fresh save has defaults', d['v'] == 1 and d['stars'] == [] and d['tutorial'] is False and d['settings']['symbols'] is False)
-    check('first visit shows only Play', pg.evaluate("() => document.querySelector('#scr-title').classList.contains('first') && getComputedStyle(document.querySelector('.modes')).display === 'none' && getComputedStyle(document.querySelector('.first-note')).display !== 'none'"))
+    check('first visit shows every mode and offers the tutorial', pg.evaluate("() => document.querySelector('#scr-title').classList.contains('first') && getComputedStyle(document.querySelector('.modes')).display !== 'none' && getComputedStyle(document.querySelector('#btn-learn')).display !== 'none'"))
+    pg.click('#btn-adventure'); pg.wait_for_timeout(400)
+    s0 = pg.evaluate("() => ({ mode: __tide.App.cur && __tide.App.cur.mode, lvl: __tide.App.cur && __tide.App.cur.level && __tide.App.cur.level.index, done: __tide.Save.data.tutorial })")
+    check('Play goes straight to level 1, no forced tutorial', s0 == {'mode': 'adventure', 'lvl': 0, 'done': True}, s0)
+    pg.evaluate("() => { __tide.App.cur.quit(true); }"); pg.wait_for_timeout(300)
+    check('after a first game the tutorial offer goes away', pg.evaluate("() => __tide.UI.cur === 'title' && getComputedStyle(document.querySelector('#btn-learn')).display === 'none'"))
     check('no script errors on first visit', not err, '; '.join(err))
     ctx.close()
 

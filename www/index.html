@@ -70,7 +70,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 .icon-btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
 .icon-btn svg{width:24px;height:24px}
 .icon-btn svg [stroke]{stroke:var(--ink)}
-.icon-btn svg [fill="#fff"]{fill:var(--ink)}
+.icon-btn svg [fill="#fff"],.icon-btn svg[fill="#fff"]{fill:var(--ink)}
 .pill{display:inline-flex;align-items:center;gap:6px;height:42px;padding:0 14px 0 8px;border-radius:var(--cut2);background:var(--paper) var(--grain);border:3px solid var(--ink);box-shadow:var(--lift);font-weight:900;font-size:18px}
 .pill svg{width:26px;height:26px}
 .panel{background:var(--paper) var(--grain);color:var(--ink);border:3px solid var(--ink);border-radius:var(--cut3);box-shadow:var(--lift-big)}
@@ -126,10 +126,8 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 .t-row .btn:nth-child(2){border-radius:20px 12px 18px 14px/14px 20px 12px 18px}
 @media (max-height:700px){.wordmark{font-size:50px}.tagline{font-size:15px;margin-top:10px}#title-cast{--h:70px}.btn-play{min-height:60px;font-size:28px}.mode{min-height:50px;font-size:17px}.modes{gap:9px 10px}.t-actions{gap:10px}.logo{margin-top:0}}
 @media (max-height:780px) and (min-height:701px){#title-cast{--h:96px}.mode{min-height:54px}}
-/* first visit: one big Play button; the other modes appear once the 20-second tutorial is done */
-#scr-title.first .modes,#scr-title.first .t-row{display:none}
-#scr-title.first .t-actions{gap:14px}
-.first-note{display:none;margin:0 auto;padding:6px 14px;max-width:34ch;text-align:center;font-size:15px;font-weight:700;color:var(--ink);background:var(--paper) var(--grain);border:3px solid var(--ink);border-radius:var(--cut2);box-shadow:0 3px 0 var(--ink);rotate:.8deg}
+/* first visit: every mode is open, and a small button offers the 20-second tutorial */
+.first-note{display:none;cursor:pointer;font-family:inherit;margin:0 auto;padding:6px 14px;max-width:34ch;text-align:center;font-size:15px;font-weight:700;color:var(--ink);background:var(--paper) var(--grain);border:3px solid var(--ink);border-radius:var(--cut2);box-shadow:0 3px 0 var(--ink);rotate:.8deg}
 #scr-title.first .first-note{display:block}
 </style>
 <div class="t-top">
@@ -148,7 +146,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 <canvas id="title-cast" aria-hidden="true"></canvas>
 <div class="t-actions">
   <button class="btn btn-gold btn-play" id="btn-adventure">Play<small id="adv-sub">Learn the tide in 20 seconds</small></button>
-  <p class="first-note">Daily Tide, Endless, puzzles and Zen open after your first dive.</p>
+  <button class="first-note" id="btn-learn">New here? <u>Learn to play in 20 seconds</u></button>
   <div class="modes">
     <button class="btn btn-glass mode" id="btn-daily"><svg viewBox="0 0 24 24" fill="none" stroke="#ffd84d" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7L7 17M17 7l1.7-1.7"/></svg><span class="ml">Daily Tide<small id="sub-daily">New today</small></span></button>
     <button class="btn btn-glass mode" id="btn-weekly"><svg viewBox="0 0 24 24" fill="none" stroke="#845aed" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8c3-4 9-4 11 0s-1 8-5 7-3-6 1-6 7 3 9 8"/><path d="M18 13.5l2 3.5-3.8.6"/></svg><span class="ml">Weekly Twist<small id="sub-weekly">New rules</small></span></button>
@@ -4981,7 +4979,7 @@ const Speak = {
 
 /* ---------------- telemetry: local-first funnel events ---------------- */
 const Telemetry = {
-  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261209-48eeb2e',
+  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261211-cf9553f',
   init() {
     try { const raw = localStorage.getItem(this.key); this.events = raw ? JSON.parse(raw) : []; } catch (e) { this.events = []; }
     if (!Array.isArray(this.events)) this.events = [];
@@ -7027,7 +7025,7 @@ function refreshTitle() {
   }
   $('#t-stars').textContent = Save.totalStars();
   const nx = Save.nextLevel();
-  $('#adv-sub').textContent = Save.data.tutorial ? 'Level ' + (nx + 1) + ' in ' + C.WORLDS[Math.floor(nx / 10)].name : 'Learn the tide in 20 seconds';
+  $('#adv-sub').textContent = 'Level ' + (nx + 1) + ' in ' + C.WORLDS[Math.floor(nx / 10)].name;
   $('#sub-endless').textContent = 'Best ' + fmt(Save.data.endlessBest);
   const dk = C.localDateKey();
   const wk = Save.weekDone(dk);
@@ -7443,6 +7441,7 @@ class Session {
     this.banks = !(this.opt.challenge && this.mode === 'adventure' && !Save.unlocked(this.opt.index));
     this.moveLog = '';   // Daily Tide: one character per move, for the shareable grid
     Coach.cancel();
+    if (!Save.data.tutorial) { Save.data.tutorial = true; Save.save(); }
     backdrop.seaSkip = this.mode === 'adventure';
     backdrop.setWorld(world);
     view.raresOn = !this.opt.guided;
@@ -7988,10 +7987,10 @@ class Session {
     if (this.mode === 'adventure') Telemetry.track('level_quit', { n: this.level.number, used: this.engine.movesUsed });
     else if (this.mode !== 'onemove') Telemetry.track('mode_end', { mode: this.mode, score: this.engine.score, moves: this.engine.movesUsed, quit: true });
   }
-  quit() {
+  quit(home) {
     if (!this.over) this.trackQuit();
     this.settleWin();
-    if (this.mode === 'adventure' && !this.opt.challenge) UI.show('map'); else if (this.mode === 'onemove') UI.show('puzzles'); else UI.show('title');
+    if (home) UI.show('title'); else if (this.mode === 'adventure' && !this.opt.challenge) UI.show('map'); else if (this.mode === 'onemove') UI.show('puzzles'); else UI.show('title');
     App.cur = null;
   }
 }
@@ -8261,12 +8260,12 @@ const Challenge = {
       const p = el('p'); p.append('Score more than ', el('b', null, fmt(c.p)), c.m === 'o' ? ` on ${this.where(c)} (${dayName(c.d, true)}, ${dayName(c.d)}). Same board, one swipe.` : ` on ${this.where(c)}. Same board, same moves.`); card.appendChild(p);
       if (c.m === 'o' && c.d === C.localDateKey() && !Save.omdToday(c.d) && Save.data.tutorial) card.appendChild(el('p', 'small-note', 'You haven’t played today’s board yet, so this swipe is your score for the day.'));
       const fresh = !Save.data.tutorial;
-      if (fresh) card.appendChild(el('p', 'small-note', 'New to Reefturn? A 20-second lesson comes first.'));
       const acts = el('div', 'acts');
       acts.appendChild(btn('Take the challenge', 'btn-gold', () => {
         Sound.unlock(); Modal.close();
-        if (fresh) { App.afterTutorial = () => this.start(c); new Tutorial().start(); } else this.start(c);
+        this.start(c);
       }));
+      if (fresh) acts.appendChild(btn('New here? Learn first (20 seconds)', 'btn-glass', () => { Sound.unlock(); Modal.close(); App.afterTutorial = () => this.start(c); new Tutorial().start(); }));
       acts.appendChild(btn('Not now', 'btn-glass', () => Modal.close()));
       card.appendChild(acts);
     });
@@ -8454,7 +8453,6 @@ function goalText(g) {
   return '';
 }
 function startLevel(i) {
-  if (i === 0 && !Save.data.tutorial) { new Tutorial().start(); return; }
   new Session('adventure', { index: i }).start();
 }
 
@@ -8542,7 +8540,6 @@ class Tutorial {
   finish(skipped) {
     clearTimeout(this.timer); this.next = null;
     if (!skipped) Telemetry.track('tutorial_done', { sec: Math.round((performance.now() - this.t0) / 1000) });
-    if (!Save.data.tutorial) Save.data.tips.modes_new = 1;   // the title shows its other modes from now on
     Save.data.tutorial = true; Save.save();
     $('#tut').classList.add('hidden'); view.guide = null; App.cur = null;
     // a new player who opened a friend's challenge goes straight to it after the lesson
@@ -8884,6 +8881,7 @@ function pauseModal() {
     const two = el('div', 'two');
     two.append(btn('Restart', 'btn-glass', () => { Modal.close(); s.restart(); }), btn(s.mode === 'adventure' ? 'Map' : s.mode === 'onemove' ? 'Puzzles' : 'Menu', 'btn-glass', () => { Modal.close(); s.quit(); }));
     acts.appendChild(two);
+    if (s.mode === 'adventure' || s.mode === 'onemove') acts.appendChild(btn('Home screen', 'btn-glass', () => { Modal.close(); s.quit(true); }));
     if (s.mode === 'zen' || s.mode === 'endless') acts.appendChild(btn(s.mode === 'zen' ? 'Finish session' : 'End dive', 'btn-glass', () => { Modal.close(); if (s.mode === 'endless') { s.engine.movesLeft = 0; s.endlessEnd(); } else s.quit(); }));
     acts.appendChild(btn('More settings', 'btn-glass', () => { Modal.close(); settingsModal(true); }));
     card.appendChild(acts);
@@ -9063,7 +9061,8 @@ view.cb = {
 };
 
 function wire() {
-  $('#btn-adventure').addEventListener('click', () => { Sound.unlock(); if (!Save.data.tutorial) new Tutorial().start(); else startLevel(Save.nextLevel()); Sound.theme(); });
+  $('#btn-adventure').addEventListener('click', () => { Sound.unlock(); startLevel(Save.nextLevel()); Sound.theme(); });
+  $('#btn-learn').addEventListener('click', () => { Sound.unlock(); Sound.ui(); new Tutorial().start(); });
   $('#btn-map').addEventListener('click', () => { Sound.unlock(); Sound.ui(); UI.show('map'); });
   $('#btn-endless').addEventListener('click', () => { Sound.unlock(); Sound.ui(); new Session('endless').start(); });
   $('#btn-daily').addEventListener('click', () => { Sound.unlock(); Sound.ui(); new Session('daily').start(); });

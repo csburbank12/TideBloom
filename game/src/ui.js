@@ -362,7 +362,7 @@ function refreshTitle() {
   }
   $('#t-stars').textContent = Save.totalStars();
   const nx = Save.nextLevel();
-  $('#adv-sub').textContent = Save.data.tutorial ? 'Level ' + (nx + 1) + ' in ' + C.WORLDS[Math.floor(nx / 10)].name : 'Learn the tide in 20 seconds';
+  $('#adv-sub').textContent = 'Level ' + (nx + 1) + ' in ' + C.WORLDS[Math.floor(nx / 10)].name;
   $('#sub-endless').textContent = 'Best ' + fmt(Save.data.endlessBest);
   const dk = C.localDateKey();
   const wk = Save.weekDone(dk);
@@ -778,6 +778,7 @@ class Session {
     this.banks = !(this.opt.challenge && this.mode === 'adventure' && !Save.unlocked(this.opt.index));
     this.moveLog = '';   // Daily Tide: one character per move, for the shareable grid
     Coach.cancel();
+    if (!Save.data.tutorial) { Save.data.tutorial = true; Save.save(); }
     backdrop.seaSkip = this.mode === 'adventure';
     backdrop.setWorld(world);
     view.raresOn = !this.opt.guided;
@@ -1323,10 +1324,10 @@ class Session {
     if (this.mode === 'adventure') Telemetry.track('level_quit', { n: this.level.number, used: this.engine.movesUsed });
     else if (this.mode !== 'onemove') Telemetry.track('mode_end', { mode: this.mode, score: this.engine.score, moves: this.engine.movesUsed, quit: true });
   }
-  quit() {
+  quit(home) {
     if (!this.over) this.trackQuit();
     this.settleWin();
-    if (this.mode === 'adventure' && !this.opt.challenge) UI.show('map'); else if (this.mode === 'onemove') UI.show('puzzles'); else UI.show('title');
+    if (home) UI.show('title'); else if (this.mode === 'adventure' && !this.opt.challenge) UI.show('map'); else if (this.mode === 'onemove') UI.show('puzzles'); else UI.show('title');
     App.cur = null;
   }
 }
@@ -1596,12 +1597,12 @@ const Challenge = {
       const p = el('p'); p.append('Score more than ', el('b', null, fmt(c.p)), c.m === 'o' ? ` on ${this.where(c)} (${dayName(c.d, true)}, ${dayName(c.d)}). Same board, one swipe.` : ` on ${this.where(c)}. Same board, same moves.`); card.appendChild(p);
       if (c.m === 'o' && c.d === C.localDateKey() && !Save.omdToday(c.d) && Save.data.tutorial) card.appendChild(el('p', 'small-note', 'You haven’t played today’s board yet, so this swipe is your score for the day.'));
       const fresh = !Save.data.tutorial;
-      if (fresh) card.appendChild(el('p', 'small-note', 'New to Reefturn? A 20-second lesson comes first.'));
       const acts = el('div', 'acts');
       acts.appendChild(btn('Take the challenge', 'btn-gold', () => {
         Sound.unlock(); Modal.close();
-        if (fresh) { App.afterTutorial = () => this.start(c); new Tutorial().start(); } else this.start(c);
+        this.start(c);
       }));
+      if (fresh) acts.appendChild(btn('New here? Learn first (20 seconds)', 'btn-glass', () => { Sound.unlock(); Modal.close(); App.afterTutorial = () => this.start(c); new Tutorial().start(); }));
       acts.appendChild(btn('Not now', 'btn-glass', () => Modal.close()));
       card.appendChild(acts);
     });
@@ -1789,7 +1790,6 @@ function goalText(g) {
   return '';
 }
 function startLevel(i) {
-  if (i === 0 && !Save.data.tutorial) { new Tutorial().start(); return; }
   new Session('adventure', { index: i }).start();
 }
 
@@ -1877,7 +1877,6 @@ class Tutorial {
   finish(skipped) {
     clearTimeout(this.timer); this.next = null;
     if (!skipped) Telemetry.track('tutorial_done', { sec: Math.round((performance.now() - this.t0) / 1000) });
-    if (!Save.data.tutorial) Save.data.tips.modes_new = 1;   // the title shows its other modes from now on
     Save.data.tutorial = true; Save.save();
     $('#tut').classList.add('hidden'); view.guide = null; App.cur = null;
     // a new player who opened a friend's challenge goes straight to it after the lesson
@@ -2219,6 +2218,7 @@ function pauseModal() {
     const two = el('div', 'two');
     two.append(btn('Restart', 'btn-glass', () => { Modal.close(); s.restart(); }), btn(s.mode === 'adventure' ? 'Map' : s.mode === 'onemove' ? 'Puzzles' : 'Menu', 'btn-glass', () => { Modal.close(); s.quit(); }));
     acts.appendChild(two);
+    if (s.mode === 'adventure' || s.mode === 'onemove') acts.appendChild(btn('Home screen', 'btn-glass', () => { Modal.close(); s.quit(true); }));
     if (s.mode === 'zen' || s.mode === 'endless') acts.appendChild(btn(s.mode === 'zen' ? 'Finish session' : 'End dive', 'btn-glass', () => { Modal.close(); if (s.mode === 'endless') { s.engine.movesLeft = 0; s.endlessEnd(); } else s.quit(); }));
     acts.appendChild(btn('More settings', 'btn-glass', () => { Modal.close(); settingsModal(true); }));
     card.appendChild(acts);
@@ -2398,7 +2398,8 @@ view.cb = {
 };
 
 function wire() {
-  $('#btn-adventure').addEventListener('click', () => { Sound.unlock(); if (!Save.data.tutorial) new Tutorial().start(); else startLevel(Save.nextLevel()); Sound.theme(); });
+  $('#btn-adventure').addEventListener('click', () => { Sound.unlock(); startLevel(Save.nextLevel()); Sound.theme(); });
+  $('#btn-learn').addEventListener('click', () => { Sound.unlock(); Sound.ui(); new Tutorial().start(); });
   $('#btn-map').addEventListener('click', () => { Sound.unlock(); Sound.ui(); UI.show('map'); });
   $('#btn-endless').addEventListener('click', () => { Sound.unlock(); Sound.ui(); new Session('endless').start(); });
   $('#btn-daily').addEventListener('click', () => { Sound.unlock(); Sound.ui(); new Session('daily').start(); });

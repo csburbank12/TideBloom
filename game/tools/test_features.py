@@ -153,11 +153,11 @@ with sync_playwright() as p:
     check('no script errors in a level challenge', not err, '; '.join(err))
     ctx.close()
 
-    # a brand-new player: the lesson first, then straight into the challenge
+    # a brand-new player: the lesson is offered, and after it the challenge starts
     ctx, pg, err = page_with(b, None, '#c=' + code)
     pg.wait_for_timeout(700)
-    check('a new player is told the lesson comes first', 'lesson comes first' in pg.evaluate("() => document.querySelector('#mcard').textContent"))
-    pg.click('text=Take the challenge'); pg.wait_for_timeout(500)
+    check('a new player is offered the lesson first', 'Learn first' in pg.evaluate("() => document.querySelector('#mcard').textContent"))
+    pg.click('text=Learn first'); pg.wait_for_timeout(500)
     tut = pg.evaluate("() => __tide.App.cur && __tide.App.cur.mode")
     pg.evaluate("() => __tide.App.cur.finish(true)"); pg.wait_for_timeout(400)
     after = pg.evaluate("() => { const s = __tide.App.cur; return { mode: s.mode, ch: !!(s.opt && s.opt.challenge), level: s.level && s.level.index }; }")

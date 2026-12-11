@@ -60,7 +60,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 .icon-btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
 .icon-btn svg{width:24px;height:24px}
 .icon-btn svg [stroke]{stroke:var(--ink)}
-.icon-btn svg [fill="#fff"]{fill:var(--ink)}
+.icon-btn svg [fill="#fff"],.icon-btn svg[fill="#fff"]{fill:var(--ink)}
 .pill{display:inline-flex;align-items:center;gap:6px;height:42px;padding:0 14px 0 8px;border-radius:var(--cut2);background:var(--paper) var(--grain);border:3px solid var(--ink);box-shadow:var(--lift);font-weight:900;font-size:18px}
 .pill svg{width:26px;height:26px}
 .panel{background:var(--paper) var(--grain);color:var(--ink);border:3px solid var(--ink);border-radius:var(--cut3);box-shadow:var(--lift-big)}
@@ -116,10 +116,8 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 .t-row .btn:nth-child(2){border-radius:20px 12px 18px 14px/14px 20px 12px 18px}
 @media (max-height:700px){.wordmark{font-size:50px}.tagline{font-size:15px;margin-top:10px}#title-cast{--h:70px}.btn-play{min-height:60px;font-size:28px}.mode{min-height:50px;font-size:17px}.modes{gap:9px 10px}.t-actions{gap:10px}.logo{margin-top:0}}
 @media (max-height:780px) and (min-height:701px){#title-cast{--h:96px}.mode{min-height:54px}}
-/* first visit: one big Play button; the other modes appear once the 20-second tutorial is done */
-#scr-title.first .modes,#scr-title.first .t-row{display:none}
-#scr-title.first .t-actions{gap:14px}
-.first-note{display:none;margin:0 auto;padding:6px 14px;max-width:34ch;text-align:center;font-size:15px;font-weight:700;color:var(--ink);background:var(--paper) var(--grain);border:3px solid var(--ink);border-radius:var(--cut2);box-shadow:0 3px 0 var(--ink);rotate:.8deg}
+/* first visit: every mode is open, and a small button offers the 20-second tutorial */
+.first-note{display:none;cursor:pointer;font-family:inherit;margin:0 auto;padding:6px 14px;max-width:34ch;text-align:center;font-size:15px;font-weight:700;color:var(--ink);background:var(--paper) var(--grain);border:3px solid var(--ink);border-radius:var(--cut2);box-shadow:0 3px 0 var(--ink);rotate:.8deg}
 #scr-title.first .first-note{display:block}
 </style>
 <div class="t-top">
@@ -138,7 +136,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 <canvas id="title-cast" aria-hidden="true"></canvas>
 <div class="t-actions">
   <button class="btn btn-gold btn-play" id="btn-adventure">Play<small id="adv-sub">Learn the tide in 20 seconds</small></button>
-  <p class="first-note">Daily Tide, Endless, puzzles and Zen open after your first dive.</p>
+  <button class="first-note" id="btn-learn">New here? <u>Learn to play in 20 seconds</u></button>
   <div class="modes">
     <button class="btn btn-glass mode" id="btn-daily"><svg viewBox="0 0 24 24" fill="none" stroke="#ffd84d" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M5.3 18.7L7 17M17 7l1.7-1.7"/></svg><span class="ml">Daily Tide<small id="sub-daily">New today</small></span></button>
     <button class="btn btn-glass mode" id="btn-weekly"><svg viewBox="0 0 24 24" fill="none" stroke="#845aed" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8c3-4 9-4 11 0s-1 8-5 7-3-6 1-6 7 3 9 8"/><path d="M18 13.5l2 3.5-3.8.6"/></svg><span class="ml">Weekly Twist<small id="sub-weekly">New rules</small></span></button>
