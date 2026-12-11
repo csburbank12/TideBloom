@@ -21,7 +21,7 @@ SAVE = {'v': 1, 'tutorial': True, 'stars': [3, 3, 2, 3, 3, 2, 3, 3, 3, 2, 3, 2, 
         'bond': {'pip': 1600, 'inka': 330, 'fenn': 140, 'nubi': 320, 'lumo': 60}, 'rares': {'pip.shimmer': 1, 'nubi.glow': 1}, 'looks': {'pip': 'shimmer', 'nubi': 'glow'},
         'life': {'stageSeen': 9, 'gift': '2999-01-01', 'waved': 1}, 'oneMove': {'stars': [3, 3, 2, 3, 1, 2, 3, 2], 'best': [900] * 8},
         'settings': {'sfx': False, 'music': False, 'haptics': False, 'graphics': 'high'}}
-DEVICES = [('iphone-6.3in', 402, 874, 3, 1206, 2622), ('iphone-6.9in', 430, 932, 3, 1290, 2796), ('android-phone', 412, 824, 2.625, 1080, 2160)]
+DEVICES = [('ipad-13in', 1032, 1376, 2, 2064, 2752), ('iphone-6.3in', 402, 874, 3, 1206, 2622),('iphone-6.9in', 430, 932, 3, 1290, 2796), ('android-phone', 412, 824, 2.625, 1080, 2160)]
 _only = __import__('os').environ.get('DEVICES')   # e.g. DEVICES=iphone-6.3in to make one set
 if _only: DEVICES = [d for d in DEVICES if d[0] in _only.split(',')]
 SHOTS = [('01-chain', 'Your last swipe', 'picks the tide.'), ('02-cascade', 'Then watch', 'the reef bloom.'), ('03-whirlpool', 'Close a loop.', 'Unleash a Whirlpool.'),
@@ -58,7 +58,8 @@ def frame(pg, raw, cap1, cap2, W, H):
       p.style.cssText = `position:fixed;left:0;top:0;width:${W}px;height:${H}px;z-index:999;overflow:hidden;background:#2a9f9a;font-family:Grandstander,sans-serif;display:block`;
       const blob = (x, y, w, h, c) => `<div style="position:absolute;left:${x * u}px;top:${y * u}px;width:${w * u}px;height:${h * u}px;border-radius:50%;background:${c}"></div>`;
       const line = (t, col, top) => `<div style="position:absolute;left:0;right:0;top:${top * u}px;text-align:center;font-weight:900;font-size:${118 * u}px;line-height:1;color:${col};-webkit-text-stroke:${14 * u}px #173033;paint-order:stroke fill;text-shadow:0 ${9 * u}px 0 #173033;white-space:nowrap">${t}</div>`;
-      const fw = 1010 * u, fh = fw * (H / W) * 1.0;
+      let fw = 1010 * u; if (fw * H / W > H - 600 * u) fw = (H - 600 * u) * W / H;   // wider screens (iPad): shrink the frame so it fits
+      const fh = fw * (H / W);
       p.innerHTML = blob(-260, 90, 760, 300, 'rgba(255,255,255,.1)') + blob(880, 360, 640, 230, 'rgba(255,255,255,.1)') + blob(-300, H / u - 520, 1900, 900, 'rgba(8,60,66,.28)')
         + line(a, '#eef8f2', 132) + line(b, '#f0c06a', 262)
         + `<div style="position:absolute;left:${(W - fw) / 2}px;top:${520 * u}px;width:${fw}px;height:${fh}px;rotate:-1.2deg;border:${12 * u}px solid #173033;border-radius:${72 * u}px ${56 * u}px ${66 * u}px ${60 * u}px;overflow:hidden;box-shadow:0 ${16 * u}px 0 #173033;background:#173033"><img src="${uri}" style="width:100%;display:block"></div>`;
