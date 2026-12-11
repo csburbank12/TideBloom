@@ -124,9 +124,10 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 .t-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .t-row .btn{font-size:16px;min-height:48px;padding:8px 6px;white-space:nowrap;background-color:var(--sand);border-radius:var(--cut2)}
 .t-row .btn:nth-child(2){border-radius:20px 12px 18px 14px/14px 20px 12px 18px}
-.t-row .btn{gap:5px;padding:8px 4px}
-.t-row .btn svg{width:19px;height:19px;flex:none}
-@media (max-width:360px){.t-row .btn svg{display:none}}
+.t-row{display:flex}
+.t-row .btn{flex:1 1 auto;gap:4px;padding:8px 6px;font-size:15.5px}
+.t-row .btn svg{width:17px;height:17px;flex:none}
+@media (max-width:370px){.t-row .btn svg{display:none}}
 /* a mode's note can take two lines, so the Weekly Twist's rule is never cut off */
 .mode small{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.15;font-size:13.5px}
 /* Play shows how far the current world has come: ten pebbles, filled as levels are cleared */
@@ -192,7 +193,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 .bar h2{margin:0;flex:1;font-size:28px;font-weight:900;line-height:1.1;color:var(--paper);-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;text-shadow:0 3px 0 var(--ink)}
 .map-scroll{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:6px 16px 110px;touch-action:pan-y}
 /* the bar names the world you're looking at; the button below always takes you to your next level */
-#m-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(20px,6.4vw,28px)}
+#m-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(17px,5vw,26px)}
 .map-go{position:absolute;left:50%;bottom:max(16px,env(safe-area-inset-bottom));translate:-50% 0;width:min(calc(100% - 40px),360px);flex-direction:column;gap:0;min-height:60px;font-size:22px;font-weight:900;line-height:1.1;rotate:-1deg;z-index:3}
 .map-go small{font-size:14px;font-weight:800}
 .map-go.hidden{display:none}
@@ -5284,7 +5285,7 @@ const Speak = {
 
 /* ---------------- telemetry: local-first funnel events ---------------- */
 const Telemetry = {
-  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261211-0489f1a',
+  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261211-ca9d172',
   init() {
     try { const raw = localStorage.getItem(this.key); this.events = raw ? JSON.parse(raw) : []; } catch (e) { this.events = []; }
     if (!Array.isArray(this.events)) this.events = [];
