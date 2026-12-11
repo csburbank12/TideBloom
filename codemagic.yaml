@@ -45,7 +45,9 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_testflight: true
+        # internal testers (you) get every build without Apple's beta review; set true only for
+        # external testers, after filling in TestFlight > Test Information in App Store Connect
+        submit_to_testflight: false
 
   reefturn-ios-check:
     name: Reefturn iPhone check (no signing needed)
