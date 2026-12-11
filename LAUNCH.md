@@ -17,13 +17,13 @@ Optional, and best done before you share any links: rename the repository to `Re
 
 ## 2. iPhone: TestFlight, then the App Store
 
-Reefturn reuses what you set up for Pastlight: the App Store Connect API key integration in Codemagic (`PastlightKey`) and your Apple Distribution certificate.
+Codemagic signs with the team's App Store Connect API key integration (named `Codemagic`). The iPhone app's ID is `com.csburbank.reefturn`; Android keeps `com.chrisburbank.tidebloom`. Players never see either.
 
-1. **developer.apple.com > Certificates, Identifiers & Profiles > Identifiers > +**: App IDs > App. Description `Reefturn`, explicit Bundle ID `com.chrisburbank.tidebloom` (the ID keeps the game's first name; players never see it). No extra capabilities.
-2. **Profiles > +**: Distribution > **App Store Connect**. Pick the `com.chrisburbank.tidebloom` App ID and the same Apple Distribution certificate Pastlight uses. Name it `Reefturn App Store`.
-3. **App Store Connect > Apps > + > New App**: iOS, name `Reefturn: Choose the Tide`, primary language English (U.S.), bundle ID `com.chrisburbank.tidebloom`, SKU `reefturn`.
-4. **Codemagic > Add application > GitHub > csburbank12/TideBloom**, project type "codemagic.yaml".
-5. **Codemagic > Team settings > codemagic.yaml settings > Code signing identities > iOS provisioning profiles > Fetch profiles**: choose `Reefturn App Store`. The certificate is already there from Pastlight.
+1. **developer.apple.com > Certificates, Identifiers & Profiles > Identifiers > +**: App IDs > App. Description `Reefturn`, explicit Bundle ID `com.csburbank.reefturn`. No extra capabilities.
+2. **Codemagic > Team settings > codemagic.yaml settings > Code signing identities > iOS certificates > Generate certificate**: an Apple Distribution certificate whose private key Codemagic keeps. (A certificate made elsewhere only works if its private key is uploaded too.)
+3. **developer.apple.com > Profiles > +**: Distribution > **App Store Connect**, the `com.csburbank.reefturn` App ID and the certificate from step 2. Name it `Reefturn`.
+4. **App Store Connect > Apps > + > New App**: iOS, name `Reefturn: Choose the Tide`, primary language English (U.S.), bundle ID `com.csburbank.reefturn`, SKU `reefturn`.
+5. **Codemagic > Add application > GitHub > csburbank12/TideBloom**, project type "codemagic.yaml", then **Code signing identities > iOS provisioning profiles > Fetch profiles**: choose `Reefturn`. It should show its certificate as uploaded.
 6. Optional sanity check: start **Reefturn iPhone check**. It compiles the app without signing and needs none of the steps above.
 7. Start **Reefturn iOS**. When it finishes, the build appears in App Store Connect > TestFlight after Apple processes it (often 10 to 30 minutes). Export compliance is answered in the app (`ITSAppUsesNonExemptEncryption = NO`), so there is no prompt.
 

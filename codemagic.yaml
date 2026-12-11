@@ -1,12 +1,12 @@
 # Codemagic builds Reefturn on a cloud Mac. Start each build by hand from the Codemagic dashboard.
 #
-# Before the first iPhone build (see LAUNCH.md):
-#   1. App Store Connect API key: Reefturn reuses the team integration you already made for
-#      Pastlight, named PastlightKey. Nothing new to add.
-#   2. On developer.apple.com: register the App ID com.chrisburbank.tidebloom and make an
-#      App Store provisioning profile for it. (The ID keeps its first name; players never see it.)
-#   3. In Codemagic: codemagic.yaml settings > Code signing identities > iOS provisioning profiles >
-#      fetch that profile. The Apple Distribution certificate you made for Pastlight covers it.
+# iPhone signing (see LAUNCH.md):
+#   - App Store Connect API key: the team integration named "Codemagic".
+#   - App ID com.csburbank.reefturn, with an App Store profile named "Reefturn" fetched into
+#     codemagic.yaml settings > Code signing identities. The iPhone app uses this ID; Android
+#     keeps com.chrisburbank.tidebloom. Players never see either.
+#   - The profile must be made with an Apple Distribution certificate whose private key Codemagic
+#     holds (Code signing identities > iOS certificates > Generate certificate).
 #
 # Android (reefturn-android): builds the file you upload to Google Play (.aab). Download it from
 # the build's Artifacts list. Before its first build, in Codemagic: codemagic.yaml settings >
@@ -19,11 +19,11 @@ workflows:
     max_build_duration: 60
     instance_type: mac_mini_m2
     integrations:
-      app_store_connect: PastlightKey
+      app_store_connect: Codemagic
     environment:
       ios_signing:
         distribution_type: app_store
-        bundle_identifier: com.chrisburbank.tidebloom
+        bundle_identifier: com.csburbank.reefturn
       node: latest
       xcode: latest
     scripts:

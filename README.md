@@ -1,6 +1,6 @@
 # Reefturn
 
-A calm, clever puzzle game in a paper tide pool. (Formerly Tidebloom: the repository, the app ID `com.chrisburbank.tidebloom`, save keys and the Android key keep that name; everything players see says Reefturn.)
+A calm, clever puzzle game in a paper tide pool. (Formerly Tidebloom: the repository, the Android app ID `com.chrisburbank.tidebloom`, save keys and the Android key keep that name; everything players see says Reefturn.)
 
 Draw through three or more matching sea creatures, then choose which way the tide falls.
 
@@ -35,7 +35,7 @@ You don't need a Mac or Android Studio. Codemagic builds both apps in the cloud 
 | Store text, keywords, age rating and privacy answers | `STORE-LISTING.md` |
 | Store screenshots, Play icon and feature graphic, trailer and App Store preview video | `store/` (retake the screenshots with `game/tools/screens.py`, film a new trailer with `game/tools/trailer.py`) |
 | Link in shared results from the apps | `SITE_URL` near the top of the Share section in `game/src/ui.js` (the website uses its own address) |
-| App ID / package name | `capacitor.config.json`, `ios/App/App.xcodeproj/project.pbxproj`, `android/app/build.gradle`, `codemagic.yaml` (all `com.chrisburbank.tidebloom`) |
+| App ID / package name | iPhone: `ios/App/App.xcodeproj/project.pbxproj` and `codemagic.yaml` (`com.csburbank.reefturn`). Android: `android/app/build.gradle` and `capacitor.config.json` (`com.chrisburbank.tidebloom`) |
 | Version shown in the stores | iPhone: `MARKETING_VERSION` in `ios/App/App.xcodeproj/project.pbxproj`. Android: `versionName` in `android/app/build.gradle`. Build numbers are set automatically. |
 | App icon and splash | Source art in `assets/`. Generated copies: iPhone `ios/App/App/Assets.xcassets/`, Android `android/app/src/main/res/mipmap-*` and `drawable*/splash.png`, website `site/icons/` and `www/icons/`. |
 

@@ -3,7 +3,7 @@
 **Name (both stores, 30 chars max):** Reefturn: Choose the Tide  
 (No ™ in the store name, so it stays easy to search. The description carries it.)
 **Subtitle (App Store, 30 chars max):** Calm chain puzzle. No ads.
-(The app's internal ID stays `com.chrisburbank.tidebloom`; players never see it.)
+(Internal IDs: iPhone `com.csburbank.reefturn`, Android `com.chrisburbank.tidebloom`; players never see them.)
 **Short description (Play, 80 chars max):** Draw chains of glowing sea creatures, then choose which way the tide falls.
 
 **Promotional text (App Store, 170 chars max):**
