@@ -1,7 +1,9 @@
 """Takes the store screenshots from the real game (www/) and frames each with its caption:
-  store/screenshots/iphone-6.9in/NN-name.jpg   1290 x 2796 (App Store)
+  store/screenshots/iphone-6.3in/NN-name.jpg   1206 x 2622 (App Store, the required iPhone size)
+  store/screenshots/iphone-6.9in/NN-name.jpg   1290 x 2796 (App Store, optional larger iPhones)
   store/screenshots/android-phone/NN-name.jpg  1080 x 2160 (Google Play)
 usage: python3 game/tools/make_www.py && python3 game/tools/screens.py [RAW_DIR]
+       (DEVICES=iphone-6.3in,... makes only those sets)
 (RAW_DIR, if given, also keeps the uncaptioned phone screenshots, e.g. for tools/promo.py)"""
 import base64, json, pathlib, sys, threading, http.server, functools, socketserver
 from playwright.sync_api import sync_playwright
@@ -19,7 +21,9 @@ SAVE = {'v': 1, 'tutorial': True, 'stars': [3, 3, 2, 3, 3, 2, 3, 3, 3, 2, 3, 2, 
         'bond': {'pip': 1600, 'inka': 330, 'fenn': 140, 'nubi': 320, 'lumo': 60}, 'rares': {'pip.shimmer': 1, 'nubi.glow': 1}, 'looks': {'pip': 'shimmer', 'nubi': 'glow'},
         'life': {'stageSeen': 9, 'gift': '2999-01-01', 'waved': 1}, 'oneMove': {'stars': [3, 3, 2, 3, 1, 2, 3, 2], 'best': [900] * 8},
         'settings': {'sfx': False, 'music': False, 'haptics': False, 'graphics': 'high'}}
-DEVICES = [('iphone-6.9in', 430, 932, 3, 1290, 2796), ('android-phone', 412, 824, 2.625, 1080, 2160)]
+DEVICES = [('iphone-6.3in', 402, 874, 3, 1206, 2622), ('iphone-6.9in', 430, 932, 3, 1290, 2796), ('android-phone', 412, 824, 2.625, 1080, 2160)]
+_only = __import__('os').environ.get('DEVICES')   # e.g. DEVICES=iphone-6.3in to make one set
+if _only: DEVICES = [d for d in DEVICES if d[0] in _only.split(',')]
 SHOTS = [('01-chain', 'Your last swipe', 'picks the tide.'), ('02-cascade', 'Then watch', 'the reef bloom.'), ('03-whirlpool', 'Close a loop.', 'Unleash a Whirlpool.'),
          ('04-daily', 'One board a day.', 'One swipe. Everyone.'), ('05-pool', 'Make friends.', 'Grow your reef back.'), ('06-surge', 'Fill the meter.', 'Send a Tide Surge.'),
          ('07-title', 'No ads. No lives.', 'No paywalls.'), ('08-map', '70 levels', 'across 7 worlds')]

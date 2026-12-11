@@ -46,15 +46,33 @@ cascade after cascade.
 
 Reefturn™ is a trademark of Chris Burbank.
 
-**Keywords (App Store, 100 chars max):** puzzle,match,chain,relaxing,ocean,cascade,brain,casual,offline,calm,sea,gravity,swipe,zen
+**Keywords (App Store, 100 chars max):** match,relaxing,ocean,cascade,brain,casual,offline,sea,gravity,swipe,zen,coral,fish,logic,teaser,cute
+(Words already in the name or subtitle, such as puzzle, chain, calm and tide, are searchable already, so they are left out here.)
 **Category:** Games → Puzzle (secondary: Casual)
+**Price:** Free. **Availability:** every country or region except China mainland, which requires a government game
+licence Reefturn doesn't have.
+**Copyright:** 2026 Chris Burbank
+**Made for Kids:** No. Reefturn suits everyone but isn't in the Kids category, which has stricter rules.
 
-**Age rating answers:** no violence, no frightening content, no gambling or simulated gambling, no chat, no web
-browsing, no purchases. Expected result: 4+ (Apple), Everyone or PEGI 3 (IARC).
-One thing to mention if a questionnaire asks whether players can share content or interact: challenge links. A player
-can put a short display name (letters and numbers, 16 characters at most) on a score and send the link to a friend
-outside the app. There are no accounts, no chat and no public lists; the app only shows a name from a link the player
-chose to open.
+**Age rating answers (App Store Connect › App Information › Age Rating):**
+- Every content question (violence, horror, profanity, mature or suggestive themes, alcohol/tobacco/drugs,
+  gambling, contests, medical or wellness topics): **None** / **No**.
+- In-app controls (parental controls, age assurance): **No**.
+- Capabilities: unrestricted web access **No**; user-generated content **No**; messaging or chat **No**;
+  social media capabilities **No**; advertising **No**; loot boxes or simulated gambling **No** (rare Bloomlings turn up
+  by chance during play and can't be bought); shared location **No**; dating **No**.
+- Expected result: **4+**. Google Play (IARC): Everyone / PEGI 3.
+- If a question asks whether players can share content or interact: challenge links. A player can put a short display
+  name (letters and numbers, 16 characters at most) on a score and send the link to a friend outside the app. There are
+  no accounts, no chat and no public lists; the app only shows a name from a link the player chose to open.
+
+**App Review notes (App Store Connect › version page › App Review Information):**
+No sign-in is needed; the whole game works offline. Tap Play to start Level 1, or "New here? Learn to play in 20
+seconds" for the tutorial. Every mode is open from the first launch. The app collects no data, has no ads and no
+purchases. The daily reminder in Settings is optional and only asks for notification permission when switched on.
+
+**EU Digital Services Act:** App Store Connect asks once per account whether you're a "trader". Reefturn is free, with
+no purchases or ads. Apple publishes a trader's address, phone and email on the EU product page.
 
 **App Store privacy ("nutrition label"):**
 - Analytics off (the default): **Data Not Collected**.
@@ -71,7 +89,10 @@ chose to open.
 **App preview video (App Store, 6.9-inch):** `store/video/reefturn-app-preview-6.9in.mp4` (886 × 1920, 19 seconds, real gameplay).
 **Promo video (Google Play):** upload `store/video/reefturn-trailer.mp4` to YouTube (public or unlisted) and paste the link. The same file works for TikTok, Reels and Shorts.
 
-**Screenshots:** eight per device (upload them in their numbered order), in `store/screenshots/iphone-6.9in` (App Store, 1290 × 2796) and `store/screenshots/android-phone` (Google Play).
+**Screenshots:** eight per device (upload them in their numbered order). App Store: `store/screenshots/iphone-6.3in`
+(1206 × 2622) is the required "iPhone with Dynamic Island (medium display)" set and is uploaded;
+`store/screenshots/iphone-6.9in` (1290 × 2796) is optional, for the large-display slot. Google Play:
+`store/screenshots/android-phone`.
 **Icon:** the App Store takes it from the build. Google Play: `store/play-icon-512.png`. **Play feature graphic:** `store/play-feature-graphic-1024x500.png`.
 
 **Privacy policy and support URL (both stores):** `https://csburbank12.github.io/TideBloom/privacy/` once the website is on.
