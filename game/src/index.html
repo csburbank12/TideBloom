@@ -124,7 +124,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 /* Play shows how far the current world has come: ten pebbles, filled as levels are cleared */
 .btn-play{overflow:hidden}
 .pl-prog{display:flex;align-items:center;gap:8px;margin-top:5px;font-size:14px;font-weight:900;color:#fff}
-.pl-prog:empty,.first .pl-prog{display:none}
+.pl-prog:empty,.pl-prog[hidden],.first .pl-prog{display:none}
 .pl-track{width:120px;height:10px;border-radius:6px;background:rgba(23,48,51,.35);border:2px solid var(--ink);overflow:hidden}
 .pl-track i{display:block;height:100%;width:var(--p,0%);background:var(--sand);transition:width .6s ease}
 /* a slow sheen across Play, so the eye goes there first */
