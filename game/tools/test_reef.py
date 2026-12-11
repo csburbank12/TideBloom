@@ -53,7 +53,7 @@ def modal_open(pg):
 
 
 FIND3 = """() => {
-  const e = __tide.App.cur.engine, D = [[1,0],[0,1],[-1,0],[0,-1]];
+  const e = __tide.App.cur.engine, D = [[1,0],[0,1],[-1,0],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];   // corners link too, so a random board always has a move
   const dirOf = (a, b) => b[0] > a[0] ? 'down' : b[0] < a[0] ? 'up' : b[1] > a[1] ? 'right' : 'left';
   for (let r = 0; r < 7; r++) for (let c = 0; c < 7; c++) {
     if (!e.canExtend([], r, c)) continue;
