@@ -363,7 +363,8 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 .announce span{display:block;font-size:clamp(40px,12vw,68px);font-weight:900;line-height:1;color:var(--ac,#ffd84d);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;text-shadow:0 5px 0 var(--ink);rotate:-4deg;animation:ann 1.15s cubic-bezier(.2,1.4,.4,1) forwards}
 .announce small{display:inline-block;margin-top:6px;padding:2px 10px 4px;font-size:18px;font-weight:900;color:var(--ink);background:var(--paper);border:3px solid var(--ink);border-radius:var(--cut2);rotate:2deg;animation:ann 1.15s ease forwards}
 @keyframes ann{0%{transform:scale(.3);opacity:0}18%{transform:scale(1.12);opacity:1}30%{transform:scale(1)}80%{opacity:1;transform:scale(1) translateY(0)}100%{opacity:0;transform:scale(1.05) translateY(-26px)}}
-.foot{display:flex;align-items:center;gap:10px;justify-content:center;padding:4px 14px;min-height:58px;flex:none;width:min(100%,max(588px,calc(var(--board-w,560px) + 28px)))}
+/* one fixed height in portrait (room for a three-line tip), so a tip that changes length mid-swipe never moves the board under the finger */
+.foot{display:flex;align-items:center;gap:10px;justify-content:center;padding:4px 14px;height:90px;flex:none;width:min(100%,max(588px,calc(var(--board-w,560px) + 28px)))}
 .compass{width:48px;height:48px;border-radius:var(--pebble);display:grid;place-items:center;background:var(--paper) var(--grain);border:3px solid var(--ink);box-shadow:0 3px 0 var(--ink);flex:none}
 .compass svg{width:26px;height:26px;transition:transform .3s cubic-bezier(.3,1.5,.5,1)}
 .compass svg path{stroke:var(--ink)}
@@ -433,7 +434,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
   .hud-bar .hud-score{text-align:center}
   .scorebar{flex:none}
   .board-wrap{grid-area:board}
-  .foot{grid-area:foot;justify-self:start;flex-direction:column;align-items:flex-start;justify-content:center;width:100%;max-width:236px;padding:0 10px 0 0;gap:12px}
+  .foot{grid-area:foot;justify-self:start;flex-direction:column;align-items:flex-start;justify-content:center;width:100%;max-width:236px;height:auto;padding:0 10px 0 0;gap:12px}
   .foot .tip{flex:none}
   .surge{margin-left:0}
 }
@@ -5297,7 +5298,7 @@ const Speak = {
 
 /* ---------------- telemetry: local-first funnel events ---------------- */
 const Telemetry = {
-  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261212-4a7ea7a',
+  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261212-c8d93f7',
   init() {
     try { const raw = localStorage.getItem(this.key); this.events = raw ? JSON.parse(raw) : []; } catch (e) { this.events = []; }
     if (!Array.isArray(this.events)) this.events = [];
@@ -7395,7 +7396,7 @@ const UI = {
     if (id === 'map') renderMap();
     if (id === 'puzzles') renderPuzzles();
     if (id === 'pool') Pool.open(); else if (typeof Pool !== 'undefined') Pool.close();
-    if (id === 'game') requestAnimationFrame(() => { view.resize(); });
+    if (id === 'game') requestAnimationFrame(() => { HUD.fitTip(); view.resize(); });
   },
 };
 // A note for Sophia and Owen: tap the name on the title screen three times quickly
@@ -7766,9 +7767,10 @@ const HUD = {
     this.surge(e.surgeCharge, true);
   },
   surge(charge, instant) {
-    const e = this.sess && this.sess.engine, b = $('#btn-surge');
-    if (!e || !e.surgeOn) { b.classList.add('hidden'); return; }
+    const e = this.sess && this.sess.engine, b = $('#btn-surge'), wasHidden = b.classList.contains('hidden');
+    if (!e || !e.surgeOn) { b.classList.add('hidden'); if (!wasHidden) this.fitTip(); return; }
     b.classList.remove('hidden');
+    if (wasHidden) this.fitTip();   // the button takes width from the tip
     const p = Math.min(1, charge / e.surgeNeed), ready = p >= 1;
     b.style.setProperty('--p', p.toFixed(3));
     b.classList.toggle('ready', ready);
@@ -7853,7 +7855,16 @@ const HUD = {
     const rot = { up: 0, right: 90, down: 180, left: 270 }[dir];
     $('#compass-arrow').style.transform = `rotate(${rot}deg)`;
   },
-  tip(html) { $('#tip').innerHTML = html; },
+  tip(html) { $('#tip').innerHTML = html; this.fitTip(); },
+  // in portrait the tide footer keeps one height, so the board never shifts under a finger when the tip changes;
+  // a tip too long for its three lines gets smaller type instead
+  fitTip() {
+    const t = $('#tip'), foot = t.parentElement;
+    t.style.fontSize = '';
+    if (!foot || !foot.clientHeight || matchMedia('(min-aspect-ratio: 4/3)').matches) return;
+    const room = foot.clientHeight - 8;
+    for (let fs = 15; fs >= 12 && t.offsetHeight > room; fs--) t.style.fontSize = fs + 'px';
+  },
 };
 let annTimer = 0;
 function announce(text, sub, color) {
@@ -9686,7 +9697,7 @@ function wire() {
   document.addEventListener('touchmove', e => { if (UI.cur === 'game' || UI.cur === 'title' || UI.cur === 'pool') { if (!e.target.closest('.mcard') && !e.target.closest('.tray')) e.preventDefault(); } }, { passive: false });
   document.addEventListener('gesturestart', e => e.preventDefault());
   document.addEventListener('dblclick', e => e.preventDefault());
-  window.addEventListener('resize', () => { backdrop.resize(); if (UI.cur === 'game') view.resize(); });
+  window.addEventListener('resize', () => { backdrop.resize(); if (UI.cur === 'game') { HUD.fitTip(); view.resize(); } });
   // emblem petals
   const petals = $('#petals');
   C.BLOOMLINGS.forEach((b, i) => {

@@ -322,7 +322,7 @@ const UI = {
     if (id === 'map') renderMap();
     if (id === 'puzzles') renderPuzzles();
     if (id === 'pool') Pool.open(); else if (typeof Pool !== 'undefined') Pool.close();
-    if (id === 'game') requestAnimationFrame(() => { view.resize(); });
+    if (id === 'game') requestAnimationFrame(() => { HUD.fitTip(); view.resize(); });
   },
 };
 // A note for Sophia and Owen: tap the name on the title screen three times quickly
@@ -693,9 +693,10 @@ const HUD = {
     this.surge(e.surgeCharge, true);
   },
   surge(charge, instant) {
-    const e = this.sess && this.sess.engine, b = $('#btn-surge');
-    if (!e || !e.surgeOn) { b.classList.add('hidden'); return; }
+    const e = this.sess && this.sess.engine, b = $('#btn-surge'), wasHidden = b.classList.contains('hidden');
+    if (!e || !e.surgeOn) { b.classList.add('hidden'); if (!wasHidden) this.fitTip(); return; }
     b.classList.remove('hidden');
+    if (wasHidden) this.fitTip();   // the button takes width from the tip
     const p = Math.min(1, charge / e.surgeNeed), ready = p >= 1;
     b.style.setProperty('--p', p.toFixed(3));
     b.classList.toggle('ready', ready);
@@ -780,7 +781,16 @@ const HUD = {
     const rot = { up: 0, right: 90, down: 180, left: 270 }[dir];
     $('#compass-arrow').style.transform = `rotate(${rot}deg)`;
   },
-  tip(html) { $('#tip').innerHTML = html; },
+  tip(html) { $('#tip').innerHTML = html; this.fitTip(); },
+  // in portrait the tide footer keeps one height, so the board never shifts under a finger when the tip changes;
+  // a tip too long for its three lines gets smaller type instead
+  fitTip() {
+    const t = $('#tip'), foot = t.parentElement;
+    t.style.fontSize = '';
+    if (!foot || !foot.clientHeight || matchMedia('(min-aspect-ratio: 4/3)').matches) return;
+    const room = foot.clientHeight - 8;
+    for (let fs = 15; fs >= 12 && t.offsetHeight > room; fs--) t.style.fontSize = fs + 'px';
+  },
 };
 let annTimer = 0;
 function announce(text, sub, color) {
@@ -2613,7 +2623,7 @@ function wire() {
   document.addEventListener('touchmove', e => { if (UI.cur === 'game' || UI.cur === 'title' || UI.cur === 'pool') { if (!e.target.closest('.mcard') && !e.target.closest('.tray')) e.preventDefault(); } }, { passive: false });
   document.addEventListener('gesturestart', e => e.preventDefault());
   document.addEventListener('dblclick', e => e.preventDefault());
-  window.addEventListener('resize', () => { backdrop.resize(); if (UI.cur === 'game') view.resize(); });
+  window.addEventListener('resize', () => { backdrop.resize(); if (UI.cur === 'game') { HUD.fitTip(); view.resize(); } });
   // emblem petals
   const petals = $('#petals');
   C.BLOOMLINGS.forEach((b, i) => {
