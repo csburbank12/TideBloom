@@ -23,7 +23,7 @@ cascade after cascade.
 • Close a loop to unleash a Whirlpool that swallows everything around it
 • Set off three cascades to leave an Urchin behind, which fires along both diagonals
 • Fill the Surge meter, then send a Tide Surge crashing in from any side
-• Fourteen specials and combos to discover, from the Compass Rose to the Legendary Tide
+• Fifteen specials and combos to discover, from the Compass Rose to the Legendary Tide
 • The Daily One Move: the same board for everyone, every day, and one swipe to read it. Share your score as a link that challenges a friend to beat it on the same board
 • One Move: thirty more puzzles with one swipe each. Can you find the best tide?
 • Endless dives, a fresh Daily Tide every day, and Zen mode for no goals and no limits

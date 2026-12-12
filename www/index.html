@@ -5300,7 +5300,7 @@ const Speak = {
 
 /* ---------------- telemetry: local-first funnel events ---------------- */
 const Telemetry = {
-  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261212-c12f927',
+  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261212-c8507b2',
   init() {
     try { const raw = localStorage.getItem(this.key); this.events = raw ? JSON.parse(raw) : []; } catch (e) { this.events = []; }
     if (!Array.isArray(this.events)) this.events = [];
@@ -7432,10 +7432,6 @@ function refreshTitle() {
   $('#scr-title').classList.toggle('first', first);
   Shells.mend();
   Quests.paint();
-  if (!first && Save.data.tips.modes_new && UI.cur === 'title') {
-    delete Save.data.tips.modes_new; Save.save();
-    setTimeout(() => toast('More ways to play', 'Daily Tide, Endless, One Move puzzles and Zen are open'), 500);
-  }
   $('#t-stars').textContent = Save.totalStars();
   const nx = Save.nextLevel();
   $('#adv-sub').textContent = 'Level ' + (nx + 1) + ' in ' + C.WORLDS[Math.floor(nx / 10)].name;

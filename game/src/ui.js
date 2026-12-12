@@ -356,10 +356,6 @@ function refreshTitle() {
   $('#scr-title').classList.toggle('first', first);
   Shells.mend();
   Quests.paint();
-  if (!first && Save.data.tips.modes_new && UI.cur === 'title') {
-    delete Save.data.tips.modes_new; Save.save();
-    setTimeout(() => toast('More ways to play', 'Daily Tide, Endless, One Move puzzles and Zen are open'), 500);
-  }
   $('#t-stars').textContent = Save.totalStars();
   const nx = Save.nextLevel();
   $('#adv-sub').textContent = 'Level ' + (nx + 1) + ' in ' + C.WORLDS[Math.floor(nx / 10)].name;
