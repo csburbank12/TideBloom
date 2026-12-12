@@ -647,6 +647,8 @@ button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--ink);outli
 .upnext{display:flex;align-items:center;gap:10px;margin-top:12px;padding:8px 12px;border-radius:var(--cut2);background:var(--sand);border:2px dashed var(--ink);text-align:left;font-size:15px;font-weight:700;color:var(--ink)}
 .upnext small{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;opacity:.7}
 .upnext canvas,.upnext svg,.upnext img{flex:none}
+.acts .upnext{margin:0;padding:5px 10px;font-size:14px;line-height:1.2}
+.acts .upnext small{font-size:11px}
 .mystery{filter:brightness(0) opacity(.55)}
 .found{margin-top:12px;padding:10px;border-radius:var(--cut2);background:var(--sand);border:2px dashed var(--ink);font-size:15px;font-weight:700;color:var(--ink)}
 .m-ico{display:inline-block;flex:none}
@@ -5298,7 +5300,7 @@ const Speak = {
 
 /* ---------------- telemetry: local-first funnel events ---------------- */
 const Telemetry = {
-  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261212-c8d93f7',
+  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261212-8e2fbdc',
   init() {
     try { const raw = localStorage.getItem(this.key); this.events = raw ? JSON.parse(raw) : []; } catch (e) { this.events = []; }
     if (!Array.isArray(this.events)) this.events = [];
@@ -8270,7 +8272,8 @@ class Session {
         if (chase && stars === 2) pa.appendChild(el('small', null, 'Go for 3 stars'));
         two.append(pa, btn('World map', 'btn-glass', () => { Modal.close(); UI.show('map'); }));
         acts.appendChild(two);
-        if (hasNext) { const up = upNext(i + 1); if (up) card.appendChild(up); }
+        // the peek at the next level rides with the pinned buttons, so it is never hidden behind them
+        if (hasNext) { const up = upNext(i + 1); if (up) acts.insertBefore(up, acts.firstChild); }
         acts.classList.add('stick');   // Next level stays in reach on a short screen, however long the card
         if (Challenge.can()) acts.appendChild(btn('Challenge a friend', 'btn-glass', () => Challenge.send(this, e.score)));
       }
