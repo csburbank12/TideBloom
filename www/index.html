@@ -5300,7 +5300,7 @@ const Speak = {
 
 /* ---------------- telemetry: local-first funnel events ---------------- */
 const Telemetry = {
-  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261212-8e2fbdc',
+  key: 'tidebloom.telemetry.v1', max: 800, events: [], session: '', saveT: 0, endpoint: null, outbox: [], shipT: 0, install: '', build: '20261212-c12f927',
   init() {
     try { const raw = localStorage.getItem(this.key); this.events = raw ? JSON.parse(raw) : []; } catch (e) { this.events = []; }
     if (!Array.isArray(this.events)) this.events = [];
@@ -7903,6 +7903,10 @@ const LEVEL_TIPS = {
   42: 'Aim the tide at the <b>sand</b> to wash pearls up',
 };
 // animated coach cards shown the first time a level needs a new idea
+// Play opens level 1 straight away and the lesson is optional, so a player's first board of any kind shows the
+// basics the lesson would have taught: linking 3, the tide following the last swipe, and corners. Anyone who
+// took the lesson, or saw these on an earlier version (which showed the corner card alone), has coach_diagonal.
+function basicCards() { return Save.data.tips.coach_diagonal ? [] : ['chain', 'tide', 'diagonal']; }
 const LEVEL_COACH = { 1: ['ripple', 'fire'], 2: ['pulse'], 3: ['aim'], 4: ['combo'], 5: ['prism'], 6: ['loop'], 8: ['surge'] };
 const SP_SHORT = { ripple: 'Link it to fire a whole line', pulse: 'Link it to burst everything nearby', prism: 'Joins any colour and clears it all', lev: 'Link it to clear a huge area', star: 'Link it to clear both diagonals' };
 const OBSTACLE_TIPS = {
@@ -8008,7 +8012,7 @@ class Session {
     else if (this.mode === 'weekly') { Telemetry.track('mode_start', { mode: 'weekly', twist: this.twist.key }); this.introWeekly(); }
     else {
       Telemetry.track('mode_start', { mode: this.mode });
-      const cards = (Save.data.tips.coach_diagonal ? [] : ['diagonal']).concat(e.surgeOn ? ['surge'] : []);
+      const cards = basicCards().concat(e.surgeOn ? ['surge'] : []);
       setTimeout(() => { if (App.cur === this && !this.over) Coach.show(cards); }, 500);
     }
     if (App.lastInput === 'key') setTimeout(() => view.wrap.focus({ preventScroll: true }), 50);
@@ -8021,7 +8025,7 @@ class Session {
     bn.appendChild(el('div', 'note', `${C.WEEKLY_MOVES} moves. Same board for everyone this week.`));
     void bn.offsetWidth; bn.classList.add('show', 'long');
     Speak.say(`Weekly Twist, ${T.name}. ${T.plain} ${C.WEEKLY_MOVES} moves.`);
-    const cards = (Save.data.tips.coach_diagonal ? [] : ['diagonal']).concat(this.engine.surgeOn && !Save.data.tips.coach_surge ? ['surge'] : []);
+    const cards = basicCards().concat(this.engine.surgeOn && !Save.data.tips.coach_surge ? ['surge'] : []);
     if (cards.length) setTimeout(() => { if (App.cur === this && !this.over) Coach.show(cards); }, 3600);
   }
   introPuzzle() {
@@ -8066,9 +8070,11 @@ class Session {
       setTimeout(() => toast('New friend', `${b.name} the ${b.kind} joins the reef`, Art.portrait(b, 40)), 900);
     }
     Save.save();
-    if (!this.opt.challenge) this.tipText = LEVEL_TIPS[L.index] || (firstOfWorld ? w.blurb : TIPS[0]);
+    const basics = basicCards();
+    // a player who skipped the lesson keeps the one rule that matters most under the board on level 1
+    if (!this.opt.challenge) this.tipText = (L.index === 0 && basics.length ? TIPS[0] : LEVEL_TIPS[L.index]) || (firstOfWorld ? w.blurb : TIPS[0]);
     HUD.tip(this.tipText);
-    const cards = (Save.data.tips.coach_diagonal ? [] : ['diagonal']).concat(LEVEL_COACH[L.index] || []);
+    const cards = basics.concat(LEVEL_COACH[L.index] || []);
     if (cards.length) setTimeout(() => { if (App.cur === this && !this.over) Coach.show(cards); }, firstOfWorld ? 3500 : 1900);
     Speak.say(`Level ${L.number}, ${w.name}. ${L.goals.map(goalText).join('. ')}. ${L.moves} moves.`);
   }
@@ -9122,7 +9128,7 @@ class Tutorial {
     view.play(res.steps, () => {
       if (App.cur !== this) return;
       view.blocked = true;
-      if (this.i === 0) { Save.data.tips.coach_diagonal = 1; Save.save(); }
+      if (this.i === 0) { Object.assign(Save.data.tips, { coach_chain: 1, coach_tide: 1, coach_diagonal: 1 }); Save.save(); }
       this.coach(LESSONS[this.i].after, true);
       Speak.say(LESSONS[this.i].after.replace(/<[^>]+>/g, ''));
       this.next = () => {
