@@ -22,7 +22,7 @@ const Save = {
       oneMove: { stars: [], best: [] }, omSet: C.ONE_MOVE_SET, tips: {},
       weekly: {}, mastery: [], pool: {}, name: '', duels: 0,
       omd: {}, bond: {}, rares: {}, looks: {}, sea: 'world', seasons: {}, spect: {}, life: {},
-      quests: null, shells: 0, omdSaved: {},
+      quests: null, shells: 0, omdSaved: {}, run: 0, runBest: 0,
       settings: { sfx: true, music: true, sfxVolume: 100, musicVolume: 100, haptics: true, reduced: reduce, graphics: 'auto', symbols: false } };
   },
   load(fallback) {
@@ -720,7 +720,14 @@ const HUD = {
         const txt = o.goal.t === 'score' ? fmt(left) : o.goal.t === 'chain' ? (left ? String(o.goal.n) : '0') : String(left);
         if (o.cnt.textContent !== txt && !instant) { o.chip.classList.remove('bump'); void o.chip.offsetWidth; o.chip.classList.add('bump'); }
         o.cnt.textContent = txt;
+        // one goal of several just finished: a pop, a chime and a word, so it lands before the level ends
+        const justDone = left === 0 && !instant && !o.chip.classList.contains('done') && this.goalEls.length > 1;
         o.chip.classList.toggle('done', left === 0);
+        if (justDone && haves.some((h, j) => this.goalEls[j] && h < this.goalEls[j].goal.n)) {
+          o.chip.classList.remove('got'); void o.chip.offsetWidth; o.chip.classList.add('got');
+          Sound.star(1); Haptic.tap(18);
+          Speak.say(goalText(o.goal) + ': done');
+        }
       });
     } else if (this.infoEl && s.infoText) {
       this.infoEl.textContent = s.infoText();
@@ -1121,10 +1128,11 @@ class Session {
     if (!this.banks) return { stars, worldNow: false, M, mastered: false, fresh: false };
     if (L.index === 0) unlock('first');
     if (stars === 3) unlock('perfect');
+    if (!this.opt.challenge) { Save.data.run = (Save.data.run || 0) + 1; this.runRecord = Save.data.run >= 3 && Save.data.run > (Save.data.runBest || 0); Save.data.runBest = Math.max(Save.data.runBest || 0, Save.data.run); Save.save(); }
     const worldNow = !this.prev.wasDone && Save.worldDone(L.world);
     if (worldNow) unlock('w' + L.world);
     checkStarAch();
-    const mastered = C.masteryMet(M, this.stats, this.spare != null ? this.spare : this.engine.movesLeft, this.engine.score);
+    const mastered = !this.continued && C.masteryMet(M, this.stats, this.spare != null ? this.spare : this.engine.movesLeft, this.engine.score);
     const fresh = mastered && !Save.data.mastery[L.index];
     if (mastered) {
       Save.data.mastery[L.index] = 1; Save.save();
@@ -1148,7 +1156,20 @@ class Session {
       const st = el('div', 'big-stars'); st.innerHTML = STAR.repeat(3); card.appendChild(st);
       const sc = el('div', 'score-big', '0'); card.appendChild(sc);
       if (this.banks) card.appendChild(el('p', null, e.score > prevBest && prevBest ? 'New best!' : 'Best ' + fmt(Math.max(prevBest, e.score))));
+      // how far off the next star is, while this run is the player's best so far
+      const kept = Save.data.stars[i] || 0, chase = this.banks && !this.opt.challenge && stars < 3 && kept === stars;
+      if (chase) {
+        const need = Math.max(1, L.stars[stars - 1] - e.score);
+        const nudge = el('p', 'chase'); nudge.innerHTML = `<b>${fmt(need)}</b> more points for ${stars + 1} stars`; card.appendChild(nudge);
+      }
       if (this.banks) card.appendChild(masteryChip(M, mastered, fresh));
+      if (this.continued) card.appendChild(el('p', 'small-note', 'Cleared with 3 extra moves. Mastery waits for a clear without them.'));
+      const inRow = this.opt.challenge ? 0 : Save.data.run || 0;
+      if (inRow >= 2) {
+        const sk = el('div', 'streak' + ([3, 5, 10, 20, 30, 50, 70].includes(inRow) ? ' big' : ''));
+        sk.innerHTML = `<b>${inRow}</b> levels in a row` + (this.runRecord ? ' <span>Best yet!</span>' : '');
+        card.appendChild(sk);
+      }
       if (this.found.length) card.appendChild(el('div', 'found', 'Discovered: ' + this.found.map(k => C.SPECIALS.find(s => s.key === k).name).join(', ')));
       if (this.banks) reefRow(card, this.reefBefore);
       bestMoveRow(card, this);
@@ -1161,8 +1182,12 @@ class Session {
       } else {
         const hasNext = i + 1 < C.LEVEL_COUNT;
         if (hasNext) { const nb = btn('Next level', 'btn-gold has-sub', () => { Modal.close(); startLevel(i + 1); }); nb.appendChild(el('small', null, 'Level ' + (i + 2) + (Math.floor((i + 1) / 10) !== L.world ? ' in ' + C.WORLDS[Math.floor((i + 1) / 10)].name : ''))); acts.appendChild(nb); }
-        two.append(btn('Play again', 'btn-glass', () => { Modal.close(); startLevel(i); }), btn('World map', 'btn-glass', () => { Modal.close(); UI.show('map'); }));
+        const pa = btn('Play again', 'btn-glass' + (chase && stars === 2 ? ' has-sub' : ''), () => { Modal.close(); startLevel(i); });
+        if (chase && stars === 2) pa.appendChild(el('small', null, 'Go for 3 stars'));
+        two.append(pa, btn('World map', 'btn-glass', () => { Modal.close(); UI.show('map'); }));
         acts.appendChild(two);
+        if (hasNext) { const up = upNext(i + 1); if (up) card.appendChild(up); }
+        acts.classList.add('stick');   // Next level stays in reach on a short screen, however long the card
         if (Challenge.can()) acts.appendChild(btn('Challenge a friend', 'btn-glass', () => Challenge.send(this, e.score)));
       }
       card.appendChild(acts);
@@ -1191,6 +1216,8 @@ class Session {
     Sound.lose();
     const left = e.goals.filter(g => g.have < g.n);
     Telemetry.track('level_lose', { n: L.number, left: left.map(g => `${goalText(g)}: ${g.n - g.have} left`).join('; ') });
+    // running out ends the run of clears in a row; Keep going puts it back
+    if (!this.opt.challenge) { this.runBefore = Save.data.run || 0; Save.data.run = 0; Save.save(); }
     this.show = () => Modal.open(card => {
       card.append(el('p', null, 'Level ' + L.number), el('h2', null, 'Out of moves'));
       if (this.opt.challenge) challengeResult(card, this, e.score, false);
@@ -1198,14 +1225,36 @@ class Session {
       left.forEach(g => { const chip = el('div', 'goal'); chip.append(Art.goalIcon(g, 30), el('span', null, (g.t === 'score' ? fmt(g.n - g.have) : g.n - g.have) + ' left')); gl.appendChild(chip); });
       card.appendChild(gl);
       const close = left.length === 1 && (left[0].n - left[0].have) <= Math.max(2, left[0].n * 0.15);
-      card.appendChild(el('p', null, close ? 'So close! A different tide might do it.' : 'Try aiming the tide toward your goals.'));
+      // nearly there: one free chance per try to finish with three more moves
+      const near = left.every(g => (g.n - g.have) <= Math.max(3, Math.ceil(g.n * 0.25)));
+      const keep = !this.opt.challenge && !this.continued && near;
+      card.appendChild(el('p', null, keep ? 'So close! Three more moves could finish it.' : close ? 'So close! A different tide might do it.' : 'Try aiming the tide toward your goals.'));
       bestMoveRow(card, this);
       const acts = el('div', 'acts');
-      acts.appendChild(btn('Try again', 'btn-gold', () => this.again()));
+      if (keep) {
+        const kg = btn('Keep going', 'btn-gold has-sub', () => this.keepGoing()); kg.appendChild(el('small', null, '+3 moves, once per try'));
+        acts.appendChild(kg);
+        acts.appendChild(btn('Try again', 'btn-glass', () => this.again()));
+      } else acts.appendChild(btn('Try again', 'btn-gold', () => this.again()));
       acts.appendChild(btn(this.opt.challenge ? 'Home' : 'World map', 'btn-glass', () => { Modal.close(); UI.show(this.opt.challenge ? 'title' : 'map'); }));
       card.appendChild(acts);
     }, { locked: true });
     this.show();
+  }
+  keepGoing() {
+    if (!this.over || this.continued || App.cur !== this) return;
+    Modal.close();
+    const e = this.engine;
+    this.continued = true; this.over = false;
+    if (this.runBefore != null) { Save.data.run = this.runBefore; Save.save(); }
+    e.movesLeft += 3;
+    HUD.moves(e.movesLeft);
+    view.blocked = false;
+    announce('+3 moves', 'Make them count', '#ffd84d');
+    Sound.star(2); Haptic.tap([20, 30]);
+    Speak.say('Three more moves.');
+    Telemetry.track('level_continue', { n: this.level.number });
+    App.idleSince = performance.now();
   }
   endlessEnd() {
     this.over = true;
@@ -1906,6 +1955,18 @@ function goalText(g) {
     case 'chain': return `Link ${g.n} in one swipe`;
   }
   return '';
+}
+// the win card's peek at the next level: a guardian, a friend not met yet, a new world, or a new idea
+function upNext(i) {
+  if (i >= C.LEVEL_COUNT) return null;
+  const N = C.buildLevel(i), w = C.WORLDS[N.world], box = el('div', 'upnext');
+  const add = (art, html) => { if (art) box.appendChild(art); const t = el('span'); t.innerHTML = '<small>Up next</small>' + html; box.appendChild(t); return box; };
+  if (N.boss) { const G = C.GUARDIANS[N.world]; return add(Art.portrait(G, 40), `${esc(G.name)} waits at the heart of the reef`); }
+  const fresh = N.palette.map(c => C.BLOOMLINGS[c]).find(b => b && !Save.data.seen.includes(b.key));
+  if (fresh) { const pc = Art.portrait(fresh, 40); pc.classList.add('mystery'); return add(pc, 'A new friend joins the reef'); }
+  if (i % 10 === 0) return add(null, `A new world: <b>${esc(w.name)}</b>`);
+  if (LEVEL_TIPS[i]) return add(null, LEVEL_TIPS[i]);
+  return null;
 }
 function startLevel(i) {
   new Session('adventure', { index: i }).start();
