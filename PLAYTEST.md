@@ -69,7 +69,7 @@ If one early level makes many people quit, look at it on its own before changing
 
 You can run these with two small groups each (10 people per side is enough to spot a big difference):
 
-1. **Title screen.** The game now shows only Play on a first visit and opens the other modes after the 20-second tutorial. If testers feel lost later, try showing Daily Tide earlier.
+1. **First launch.** The game opens the full title screen: Play goes straight to level 1 (which shows the three basics as animated cards), and a "New here?" button offers the 20-second lesson. Compare that with a group whose Play starts the lesson first, and watch whether either group can say what the last swipe does.
 2. **Trailer.** Show half your group `store/video/reefturn-trailer.mp4` (it shows the same chain played with two tides) and the other half only a screenshot. Ask which made them want to try it.
 3. **Price.** Ask question 4 before and after they play. Write down both answers.
 

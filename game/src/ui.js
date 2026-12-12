@@ -322,7 +322,7 @@ const UI = {
     if (id === 'map') renderMap();
     if (id === 'puzzles') renderPuzzles();
     if (id === 'pool') Pool.open(); else if (typeof Pool !== 'undefined') Pool.close();
-    if (id === 'game') requestAnimationFrame(() => { view.resize(); });
+    if (id === 'game') requestAnimationFrame(() => { HUD.fitTip(); view.resize(); });
   },
 };
 // A note for Sophia and Owen: tap the name on the title screen three times quickly
@@ -356,10 +356,6 @@ function refreshTitle() {
   $('#scr-title').classList.toggle('first', first);
   Shells.mend();
   Quests.paint();
-  if (!first && Save.data.tips.modes_new && UI.cur === 'title') {
-    delete Save.data.tips.modes_new; Save.save();
-    setTimeout(() => toast('More ways to play', 'Daily Tide, Endless, One Move puzzles and Zen are open'), 500);
-  }
   $('#t-stars').textContent = Save.totalStars();
   const nx = Save.nextLevel();
   $('#adv-sub').textContent = 'Level ' + (nx + 1) + ' in ' + C.WORLDS[Math.floor(nx / 10)].name;
@@ -693,9 +689,10 @@ const HUD = {
     this.surge(e.surgeCharge, true);
   },
   surge(charge, instant) {
-    const e = this.sess && this.sess.engine, b = $('#btn-surge');
-    if (!e || !e.surgeOn) { b.classList.add('hidden'); return; }
+    const e = this.sess && this.sess.engine, b = $('#btn-surge'), wasHidden = b.classList.contains('hidden');
+    if (!e || !e.surgeOn) { b.classList.add('hidden'); if (!wasHidden) this.fitTip(); return; }
     b.classList.remove('hidden');
+    if (wasHidden) this.fitTip();   // the button takes width from the tip
     const p = Math.min(1, charge / e.surgeNeed), ready = p >= 1;
     b.style.setProperty('--p', p.toFixed(3));
     b.classList.toggle('ready', ready);
@@ -780,7 +777,16 @@ const HUD = {
     const rot = { up: 0, right: 90, down: 180, left: 270 }[dir];
     $('#compass-arrow').style.transform = `rotate(${rot}deg)`;
   },
-  tip(html) { $('#tip').innerHTML = html; },
+  tip(html) { $('#tip').innerHTML = html; this.fitTip(); },
+  // in portrait the tide footer keeps one height, so the board never shifts under a finger when the tip changes;
+  // a tip too long for its three lines gets smaller type instead
+  fitTip() {
+    const t = $('#tip'), foot = t.parentElement;
+    t.style.fontSize = '';
+    if (!foot || !foot.clientHeight || matchMedia('(min-aspect-ratio: 4/3)').matches) return;
+    const room = foot.clientHeight - 8;
+    for (let fs = 15; fs >= 12 && t.offsetHeight > room; fs--) t.style.fontSize = fs + 'px';
+  },
 };
 let annTimer = 0;
 function announce(text, sub, color) {
@@ -817,6 +823,10 @@ const LEVEL_TIPS = {
   42: 'Aim the tide at the <b>sand</b> to wash pearls up',
 };
 // animated coach cards shown the first time a level needs a new idea
+// Play opens level 1 straight away and the lesson is optional, so a player's first board of any kind shows the
+// basics the lesson would have taught: linking 3, the tide following the last swipe, and corners. Anyone who
+// took the lesson, or saw these on an earlier version (which showed the corner card alone), has coach_diagonal.
+function basicCards() { return Save.data.tips.coach_diagonal ? [] : ['chain', 'tide', 'diagonal']; }
 const LEVEL_COACH = { 1: ['ripple', 'fire'], 2: ['pulse'], 3: ['aim'], 4: ['combo'], 5: ['prism'], 6: ['loop'], 8: ['surge'] };
 const SP_SHORT = { ripple: 'Link it to fire a whole line', pulse: 'Link it to burst everything nearby', prism: 'Joins any colour and clears it all', lev: 'Link it to clear a huge area', star: 'Link it to clear both diagonals' };
 const OBSTACLE_TIPS = {
@@ -922,7 +932,7 @@ class Session {
     else if (this.mode === 'weekly') { Telemetry.track('mode_start', { mode: 'weekly', twist: this.twist.key }); this.introWeekly(); }
     else {
       Telemetry.track('mode_start', { mode: this.mode });
-      const cards = (Save.data.tips.coach_diagonal ? [] : ['diagonal']).concat(e.surgeOn ? ['surge'] : []);
+      const cards = basicCards().concat(e.surgeOn ? ['surge'] : []);
       setTimeout(() => { if (App.cur === this && !this.over) Coach.show(cards); }, 500);
     }
     if (App.lastInput === 'key') setTimeout(() => view.wrap.focus({ preventScroll: true }), 50);
@@ -935,7 +945,7 @@ class Session {
     bn.appendChild(el('div', 'note', `${C.WEEKLY_MOVES} moves. Same board for everyone this week.`));
     void bn.offsetWidth; bn.classList.add('show', 'long');
     Speak.say(`Weekly Twist, ${T.name}. ${T.plain} ${C.WEEKLY_MOVES} moves.`);
-    const cards = (Save.data.tips.coach_diagonal ? [] : ['diagonal']).concat(this.engine.surgeOn && !Save.data.tips.coach_surge ? ['surge'] : []);
+    const cards = basicCards().concat(this.engine.surgeOn && !Save.data.tips.coach_surge ? ['surge'] : []);
     if (cards.length) setTimeout(() => { if (App.cur === this && !this.over) Coach.show(cards); }, 3600);
   }
   introPuzzle() {
@@ -980,9 +990,11 @@ class Session {
       setTimeout(() => toast('New friend', `${b.name} the ${b.kind} joins the reef`, Art.portrait(b, 40)), 900);
     }
     Save.save();
-    if (!this.opt.challenge) this.tipText = LEVEL_TIPS[L.index] || (firstOfWorld ? w.blurb : TIPS[0]);
+    const basics = basicCards();
+    // a player who skipped the lesson keeps the one rule that matters most under the board on level 1
+    if (!this.opt.challenge) this.tipText = (L.index === 0 && basics.length ? TIPS[0] : LEVEL_TIPS[L.index]) || (firstOfWorld ? w.blurb : TIPS[0]);
     HUD.tip(this.tipText);
-    const cards = (Save.data.tips.coach_diagonal ? [] : ['diagonal']).concat(LEVEL_COACH[L.index] || []);
+    const cards = basics.concat(LEVEL_COACH[L.index] || []);
     if (cards.length) setTimeout(() => { if (App.cur === this && !this.over) Coach.show(cards); }, firstOfWorld ? 3500 : 1900);
     Speak.say(`Level ${L.number}, ${w.name}. ${L.goals.map(goalText).join('. ')}. ${L.moves} moves.`);
   }
@@ -1186,7 +1198,8 @@ class Session {
         if (chase && stars === 2) pa.appendChild(el('small', null, 'Go for 3 stars'));
         two.append(pa, btn('World map', 'btn-glass', () => { Modal.close(); UI.show('map'); }));
         acts.appendChild(two);
-        if (hasNext) { const up = upNext(i + 1); if (up) card.appendChild(up); }
+        // the peek at the next level rides with the pinned buttons, so it is never hidden behind them
+        if (hasNext) { const up = upNext(i + 1); if (up) acts.insertBefore(up, acts.firstChild); }
         acts.classList.add('stick');   // Next level stays in reach on a short screen, however long the card
         if (Challenge.can()) acts.appendChild(btn('Challenge a friend', 'btn-glass', () => Challenge.send(this, e.score)));
       }
@@ -1962,7 +1975,8 @@ function upNext(i) {
   const N = C.buildLevel(i), w = C.WORLDS[N.world], box = el('div', 'upnext');
   const add = (art, html) => { if (art) box.appendChild(art); const t = el('span'); t.innerHTML = '<small>Up next</small>' + html; box.appendChild(t); return box; };
   if (N.boss) { const G = C.GUARDIANS[N.world]; return add(Art.portrait(G, 40), `${esc(G.name)} waits at the heart of the reef`); }
-  const fresh = N.palette.map(c => C.BLOOMLINGS[c]).find(b => b && !Save.data.seen.includes(b.key));
+  // the next level's own cast: C.BLOOMLINGS still holds this level's until the next one starts
+  const keys = C.castKeys(N.world, i), fresh = N.palette.map(c => C.CAST.find(b => b.key === keys[c])).find(b => b && !Save.data.seen.includes(b.key));
   if (fresh) { const pc = Art.portrait(fresh, 40); pc.classList.add('mystery'); return add(pc, 'A new friend joins the reef'); }
   if (i % 10 === 0) return add(null, `A new world: <b>${esc(w.name)}</b>`);
   if (LEVEL_TIPS[i]) return add(null, LEVEL_TIPS[i]);
@@ -2034,7 +2048,7 @@ class Tutorial {
     view.play(res.steps, () => {
       if (App.cur !== this) return;
       view.blocked = true;
-      if (this.i === 0) { Save.data.tips.coach_diagonal = 1; Save.save(); }
+      if (this.i === 0) { Object.assign(Save.data.tips, { coach_chain: 1, coach_tide: 1, coach_diagonal: 1 }); Save.save(); }
       this.coach(LESSONS[this.i].after, true);
       Speak.say(LESSONS[this.i].after.replace(/<[^>]+>/g, ''));
       this.next = () => {
@@ -2612,7 +2626,7 @@ function wire() {
   document.addEventListener('touchmove', e => { if (UI.cur === 'game' || UI.cur === 'title' || UI.cur === 'pool') { if (!e.target.closest('.mcard') && !e.target.closest('.tray')) e.preventDefault(); } }, { passive: false });
   document.addEventListener('gesturestart', e => e.preventDefault());
   document.addEventListener('dblclick', e => e.preventDefault());
-  window.addEventListener('resize', () => { backdrop.resize(); if (UI.cur === 'game') view.resize(); });
+  window.addEventListener('resize', () => { backdrop.resize(); if (UI.cur === 'game') { HUD.fitTip(); view.resize(); } });
   // emblem petals
   const petals = $('#petals');
   C.BLOOMLINGS.forEach((b, i) => {
