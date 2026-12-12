@@ -1962,7 +1962,8 @@ function upNext(i) {
   const N = C.buildLevel(i), w = C.WORLDS[N.world], box = el('div', 'upnext');
   const add = (art, html) => { if (art) box.appendChild(art); const t = el('span'); t.innerHTML = '<small>Up next</small>' + html; box.appendChild(t); return box; };
   if (N.boss) { const G = C.GUARDIANS[N.world]; return add(Art.portrait(G, 40), `${esc(G.name)} waits at the heart of the reef`); }
-  const fresh = N.palette.map(c => C.BLOOMLINGS[c]).find(b => b && !Save.data.seen.includes(b.key));
+  // the next level's own cast: C.BLOOMLINGS still holds this level's until the next one starts
+  const keys = C.castKeys(N.world, i), fresh = N.palette.map(c => C.CAST.find(b => b.key === keys[c])).find(b => b && !Save.data.seen.includes(b.key));
   if (fresh) { const pc = Art.portrait(fresh, 40); pc.classList.add('mystery'); return add(pc, 'A new friend joins the reef'); }
   if (i % 10 === 0) return add(null, `A new world: <b>${esc(w.name)}</b>`);
   if (LEVEL_TIPS[i]) return add(null, LEVEL_TIPS[i]);
